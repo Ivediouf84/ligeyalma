@@ -154,7 +154,7 @@ export function MapExplorer({ mode }: MapExplorerProps) {
 
   const handleToggleFavorite = async (targetId: string) => {
     if (!user) {
-      alert("Connectez-vous (ou cliquez sur 'Essayer Démo' en haut) pour enregistrer vos favoris.");
+      alert("Connectez-vous pour enregistrer vos favoris.");
       return;
     }
     const res = await fetch("/api/favorites", {

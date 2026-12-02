@@ -69,7 +69,7 @@ interface RequestItem {
 
 function OffresContent() {
   const searchParams = useSearchParams();
-  const { user, loginDemo, refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
 
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -127,7 +127,7 @@ function OffresContent() {
     e.preventDefault();
     setFeedback(null);
     if (!user) {
-      setFeedback("Connectez-vous ou utilisez le compte démo pour publier.");
+      setFeedback("Connectez-vous ou créez un compte pour publier un besoin.");
       return;
     }
     setSubmitting(true);
@@ -167,7 +167,7 @@ function OffresContent() {
     e.preventDefault();
     if (!selectedRequest) return;
     if (!user) {
-      setFeedback("Connectez-vous ou cliquez sur Essayer Démo pour envoyer un devis.");
+      setFeedback("Connectez-vous ou créez un compte pour envoyer un devis.");
       return;
     }
     setSendingProp(true);
@@ -269,13 +269,12 @@ function OffresContent() {
               Publier un nouveau besoin ou offre d&apos;emploi
             </h2>
             {!user && (
-              <button
-                type="button"
-                onClick={() => loginDemo()}
+              <Link
+                href="/connexion"
                 className="text-xs font-bold text-brand-600 hover:underline"
               >
-                Utiliser le compte démo Ibou Diouf
-              </button>
+                Se connecter pour publier →
+              </Link>
             )}
           </div>
 

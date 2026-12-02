@@ -47,7 +47,7 @@ interface ProfileProposalItem {
 }
 
 export default function ProfilPage() {
-  const { user, loginDemo, refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [locationId, setLocationId] = useState(SENEGAL_LOCATIONS[0]?.id || "");
@@ -171,12 +171,20 @@ export default function ProfilPage() {
         <p className="mt-2 text-sm text-slate-600">
           Connectez-vous pour gérer votre statut Disponible, vos offres/besoins et vos devis.
         </p>
-        <button
-          onClick={() => loginDemo()}
-          className="mt-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5"
-        >
-          Ouvrir avec le compte démo (Ibou Diouf)
-        </button>
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <Link
+            href="/connexion"
+            className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5 shadow-sm"
+          >
+            Se connecter
+          </Link>
+          <Link
+            href="/inscription"
+            className="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-sm px-5 py-2.5"
+          >
+            Créer un compte
+          </Link>
+        </div>
       </div>
     );
   }

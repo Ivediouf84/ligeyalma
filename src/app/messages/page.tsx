@@ -45,7 +45,7 @@ interface ActivePeer {
 function MessagesContent() {
   const searchParams = useSearchParams();
   const initialPeerId = searchParams.get("peerId");
-  const { user, quota, loginDemo, refreshUser } = useAuth();
+  const { user, quota, refreshUser } = useAuth();
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activePeer, setActivePeer] = useState<ActivePeer | null>(null);
@@ -106,17 +106,17 @@ function MessagesContent() {
           Sénégal.
         </p>
         <div className="mt-5 flex justify-center gap-3">
-          <button
-            onClick={() => loginDemo()}
-            className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5"
-          >
-            Ouvrir avec le compte démo
-          </button>
           <Link
             href="/connexion"
-            className="rounded-xl border border-slate-200 font-bold text-sm px-5 py-2.5 text-slate-700"
+            className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5"
           >
             Se connecter
+          </Link>
+          <Link
+            href="/inscription"
+            className="rounded-xl border border-slate-200 font-bold text-sm px-5 py-2.5 text-slate-700"
+          >
+            Créer un compte
           </Link>
         </div>
       </div>

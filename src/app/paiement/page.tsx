@@ -41,7 +41,7 @@ function PaiementContent() {
     | "ENTREPRISE_5000"
     | null;
 
-  const { user, loginDemo, refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [planCode, setPlanCode] = useState<"TALENT_1000" | "PARTICULIER_1000" | "ENTREPRISE_5000">(
     initialCode && LIGEYALMA_PLANS.some((p) => p.code === initialCode)
       ? initialCode
@@ -76,7 +76,9 @@ function PaiementContent() {
     setPaying(true);
 
     if (!user) {
-      await loginDemo();
+      setPaying(false);
+      setError("Veuillez vous connecter ou créer un compte avant de payer.");
+      return;
     }
 
     const res = await fetch("/api/payments", {

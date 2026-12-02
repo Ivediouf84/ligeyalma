@@ -21,7 +21,7 @@ interface FavItem {
 }
 
 export default function FavorisPage() {
-  const { user, loginDemo, refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [favorites, setFavorites] = useState<FavItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -58,12 +58,20 @@ export default function FavorisPage() {
         <p className="mt-2 text-sm text-slate-600">
           Connectez-vous pour retrouver vos artisans, talents et recruteurs enregistrés.
         </p>
-        <button
-          onClick={() => loginDemo()}
-          className="mt-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5"
-        >
-          Ouvrir avec le compte démo
-        </button>
+        <div className="mt-5 flex justify-center gap-3">
+          <Link
+            href="/connexion"
+            className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5"
+          >
+            Se connecter
+          </Link>
+          <Link
+            href="/inscription"
+            className="rounded-xl border border-slate-200 font-bold text-sm px-5 py-2.5 text-slate-700"
+          >
+            Créer un compte
+          </Link>
+        </div>
       </div>
     );
   }
