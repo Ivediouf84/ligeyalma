@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   MapPin,
@@ -13,10 +13,18 @@ import {
   PlusCircle,
   Clock,
   Lock,
+  Camera,
+  ImagePlus,
+  Trash2,
+  ShieldCheck,
+  Award,
+  Circle,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { JOB_CATEGORIES, SENEGAL_LOCATIONS, formatFCFA } from "@/lib/senegal";
 import { AvailabilityToggle } from "@/components/AvailabilityToggle";
+import { compressImageToDataUrl } from "@/lib/image-compress";
+import { computeProfileCredibility } from "@/lib/credibility";
 
 interface ProfileRequestItem {
   id: string;
@@ -48,8 +56,13 @@ interface ProfileProposalItem {
 
 export default function ProfilPage() {
   const { user, refreshUser } = useAuth();
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const photo1InputRef = useRef<HTMLInputElement | null>(null);
+  const photo2InputRef = useRef<HTMLInputElement | null>(null);
+
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string>("");
   const [locationId, setLocationId] = useState(SENEGAL_LOCATIONS[0]?.id || "");
   const [lat, setLat] = useState(14.6752);
   const [lng, setLng] = useState(-17.4412);
@@ -60,17 +73,22 @@ export default function ProfilPage() {
   const [category, setCategory] = useState("Bâtiment, Construction & BTP");
   const [skills, setSkills] = useState("");
   const [bio, setBio] = useState("");
+  const [experienceYears, setExperienceYears] = useState("0");
+  const [achievements, setAchievements] = useState("");
+  const [portfolioImage1, setPortfolioImage1] = useState<string | null>(null);
+  const [portfolioImage2, setPortfolioImage2] = useState<string | null>(null);
   const [hourlyRate, setHourlyRate] = useState("0");
   const [radiusKm, setRadiusKm] = useState("15");
   const [availability, setAvailability] = useState("Disponible maintenant");
 
-  // Profile mini-lists (offers/needs + sent proposals)
+  // Profile mini-lists
   const [myRequests, setMyRequests] = useState<ProfileRequestItem[]>([]);
   const [myProposals, setMyProposals] = useState<ProfileProposalItem[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(true);
 
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [imgError, setImgError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -79,6 +97,7 @@ export default function ProfilPage() {
     }
     setFullName(user.fullName);
     setPhone(user.phone || "");
+    setAvatarUrl(user.avatarUrl || "");
     setLat(user.lat);
     setLng(user.lng);
     setIsOnline(user.isOnline);
@@ -92,7 +111,11 @@ export default function ProfilPage() {
       setCategory(user.talentProfile.category);
       setSkills(user.talentProfile.skills);
       setBio(user.talentProfile.bio);
-      setHourlyRate(String(user.talentProfile.hourlyRate));
+      setExperienceYears(String(user.talentProfile.experienceYears ?? 0));
+      setAchievements(user.talentProfile.achievements || "");
+      setPortfolioImage1(user.talentProfile.portfolioImage1 || null);
+      setPortfolioImage2(user.talentProfile.portfolioImage2 || null);
+      setHourlyRate(String(user.talentProfile.hourlyRate ?? 0));
       setRadiusKm(String(user.talentProfile.radiusKm));
       setAvailability(user.talentProfile.availability);
     }
@@ -106,6 +129,67 @@ export default function ProfilPage() {
       .catch(() => {})
       .finally(() => setLoadingActivity(false));
   }, [user]);
+
+  // Live Profile Credibility Progress Bar (0% -> 100%)
+  const credibility = useMemo(
+    () =>
+      computeProfileCredibility({
+        avatarUrl,
+        phone,
+        fullName,
+        jobTitle,
+        skills,
+        bio,
+        experienceYears: Number(experienceYears) || 0,
+        achievements,
+        portfolioImage1,
+        portfolioImage2,
+      }),
+    [
+      avatarUrl,
+      phone,
+      fullName,
+      jobTitle,
+      skills,
+      bio,
+      experienceYears,
+      achievements,
+      portfolioImage1,
+      portfolioImage2,
+    ]
+  );
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImgError(null);
+    try {
+      const compressed = await compressImageToDataUrl(file, 360, 360, 0.82);
+      setAvatarUrl(compressed);
+      setSavedMsg("Photo de profil prête ! Cliquez sur « Enregistrer mon profil » pour valider.");
+    } catch (err) {
+      setImgError(err instanceof Error ? err.message : "Erreur image");
+    }
+  };
+
+  const handlePortfolioUpload = async (
+    slot: 1 | 2,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImgError(null);
+    try {
+      const compressed = await compressImageToDataUrl(file, 900, 700, 0.78);
+      if (slot === 1) setPortfolioImage1(compressed);
+      else setPortfolioImage2(compressed);
+      setSavedMsg(
+        `Photo réalisation / logo n°${slot} ajoutée ! Cliquez sur « Enregistrer mon profil » pour sauvegarder.`
+      );
+    } catch (err) {
+      setImgError(err instanceof Error ? err.message : "Erreur image");
+    }
+  };
 
   const handleLocChange = (id: string) => {
     setLocationId(id);
@@ -129,6 +213,7 @@ export default function ProfilPage() {
     e.preventDefault();
     setSaving(true);
     setSavedMsg(null);
+    setImgError(null);
     const loc = SENEGAL_LOCATIONS.find((l) => l.id === locationId);
     const canBeTalent = user?.role !== "RECRUITER";
     const res = await fetch("/api/profile", {
@@ -137,18 +222,23 @@ export default function ProfilPage() {
       body: JSON.stringify({
         fullName,
         phone,
+        avatarUrl,
         city: loc?.city || user?.city || "Dakar",
         neighborhood: loc?.neighborhood || user?.neighborhood || "Plateau",
         lat,
         lng,
         isOnline,
         talentProfile:
-          canBeTalent && jobTitle.trim()
+          canBeTalent && (jobTitle.trim() || achievements.trim() || portfolioImage1 || portfolioImage2)
             ? {
-                title: jobTitle.trim(),
+                title: jobTitle.trim() || "Prestataire",
                 category,
                 skills,
                 bio,
+                achievements: achievements.trim(),
+                portfolioImage1,
+                portfolioImage2,
+                experienceYears: Math.max(0, Number(experienceYears) || 0),
                 hourlyRate: hourlyRate.trim() === "" ? 0 : Math.max(0, Number(hourlyRate) || 0),
                 radiusKm: Number(radiusKm) || 15,
                 availability,
@@ -156,11 +246,14 @@ export default function ProfilPage() {
             : undefined,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     setSaving(false);
-    if (res.ok) {
-      await refreshUser();
-      setSavedMsg("Profil et position sur la carte mis à jour avec succès !");
+    if (!res.ok) {
+      setImgError(data.error || "Erreur lors de l'enregistrement.");
+      return;
     }
+    await refreshUser();
+    setSavedMsg("Profil, photos et réalisations enregistrés avec succès !");
   };
 
   if (!user) {
@@ -169,7 +262,8 @@ export default function ProfilPage() {
         <UserCircle className="h-12 w-12 text-brand-600 mx-auto" />
         <h1 className="mt-3 text-xl font-extrabold text-slate-900">Mon Profil Ligéyalma</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Connectez-vous pour gérer votre statut Disponible, vos offres/besoins et vos devis.
+          Connectez-vous pour gérer votre statut Disponible, vos photos, vos réalisations et votre
+          crédibilité.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <Link
@@ -200,29 +294,67 @@ export default function ProfilPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      {/* Header Identity */}
+      {/* Header Identity + Upload Profile Photo */}
       <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <img
-            src={user.avatarUrl || ""}
-            alt={user.fullName}
-            className="h-14 w-14 rounded-2xl object-cover"
-          />
+        <div className="flex items-center gap-4">
+          <div className="relative group shrink-0">
+            <img
+              src={avatarUrl || user.avatarUrl || ""}
+              alt={user.fullName}
+              className="h-20 w-20 rounded-2xl object-cover ring-4 ring-brand-50"
+            />
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              className="absolute -bottom-1.5 -right-1.5 h-8 w-8 rounded-xl bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shadow-md border-2 border-white transition"
+              title="Changer ma photo de profil"
+            >
+              <Camera className="h-4 w-4" />
+            </button>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleAvatarUpload}
+              className="hidden"
+            />
+          </div>
+
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-extrabold text-slate-900">{user.fullName}</h1>
               <span className="rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-bold text-brand-800">
                 {roleLabel}
               </span>
+              {credibility.isCertifiedCredible && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Certifié Crédible
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               {user.phone || user.email}
               {user.isAdmin ? (
-                <> • <strong className="text-brand-700">Administrateur Ligéyalma</strong></>
+                <>
+                  {" "}
+                  • <strong className="text-brand-700">Administrateur Ligéyalma</strong>
+                </>
               ) : (
-                <> • Forfait <strong className="text-brand-700">{user.plan}</strong></>
+                <>
+                  {" "}
+                  • Forfait <strong className="text-brand-700">{user.plan}</strong>
+                </>
               )}
             </p>
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:underline"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              <span>Insérer / changer ma photo de profil</span>
+            </button>
           </div>
         </div>
 
@@ -233,6 +365,84 @@ export default function ProfilPage() {
         >
           {isOnline ? "● Disponible" : "● Indisponible"}
         </span>
+      </div>
+
+      {/* Live Credibility Progress Bar (0% -> 100%) */}
+      <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                credibility.isCertifiedCredible
+                  ? "bg-emerald-100 text-brand-700"
+                  : "bg-amber-50 text-amber-600"
+              }`}
+            >
+              <Award className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Effectivité du profil pour être Certifié Crédible
+              </h2>
+              <p className="text-xs text-slate-500">
+                {credibility.isCertifiedCredible
+                  ? "Félicitations ! Votre profil inspire confiance et porte le badge Certifié Crédible."
+                  : "Atteignez au moins 85 % en complétant votre photo, expérience et réalisations."}
+              </p>
+            </div>
+          </div>
+
+          <div className="text-right">
+            <span
+              className={`text-2xl font-extrabold ${
+                credibility.score >= 85
+                  ? "text-brand-600"
+                  : credibility.score >= 50
+                  ? "text-amber-600"
+                  : "text-rose-600"
+              }`}
+            >
+              {credibility.score}%
+            </span>
+            <p className="text-[11px] font-bold text-slate-500">{credibility.levelLabel}</p>
+          </div>
+        </div>
+
+        {/* Animated Percentage Bar */}
+        <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden border border-slate-200/70">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              credibility.score >= 85
+                ? "bg-gradient-to-r from-brand-600 to-emerald-400"
+                : credibility.score >= 50
+                ? "bg-gradient-to-r from-amber-500 to-amber-400"
+                : "bg-gradient-to-r from-rose-600 to-rose-400"
+            }`}
+            style={{ width: `${credibility.score}%` }}
+          />
+        </div>
+
+        {/* Checklist */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+          {credibility.items.map((item) => (
+            <div
+              key={item.id}
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border ${
+                item.done
+                  ? "bg-emerald-50/80 border-brand-200 text-brand-800"
+                  : "bg-slate-50 border-slate-200/80 text-slate-500"
+              }`}
+            >
+              {item.done ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+              ) : (
+                <Circle className="h-3.5 w-3.5 text-slate-300 shrink-0" />
+              )}
+              <span className="truncate flex-1">{item.label}</span>
+              <span className="text-[10px] font-bold shrink-0">+{item.points}%</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Grand Bouton Disponible (Vert) / Indisponible (Rouge) avec GPS obligatoire */}
@@ -260,13 +470,18 @@ export default function ProfilPage() {
         </div>
       )}
 
-      {/* Compact Lists in Profile: Mes offres & besoins (Recruteur) + Mes devis & missions (Talent) */}
+      {imgError && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-bold text-rose-700">
+          {imgError}
+        </div>
+      )}
+
+      {/* Compact Lists in Profile */}
       <div
         className={`grid grid-cols-1 ${
           isRecruiterCapable && isTalentCapable ? "lg:grid-cols-2" : ""
         } gap-4`}
       >
-        {/* Recruiter / Client Mini-List */}
         {isRecruiterCapable && (
           <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -320,7 +535,6 @@ export default function ProfilPage() {
           </div>
         )}
 
-        {/* Talent / Job Seeker Mini-List */}
         {isTalentCapable && (
           <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -442,87 +656,213 @@ export default function ProfilPage() {
           </div>
         </div>
 
-        {/* Talent Showcase Form (only if TALENT or BOTH) */}
+        {/* Talent Showcase + Experience + Réalisations + 2-Photo Box */}
         {isTalentCapable ? (
-          <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
-            <h2 className="text-base font-extrabold text-slate-900">
-              Ma vitrine métier (pour vendre mes compétences sur la Carte des Talents)
-            </h2>
+          <>
+            <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
+              <h2 className="text-base font-extrabold text-slate-900">
+                Ma vitrine métier, expérience &amp; réalisations
+              </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Métier / Titre</label>
-                <input
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
-                  placeholder="Ex: Plombier, Électricien, Développeur Web..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Domaine</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-                >
-                  {JOB_CATEGORIES.filter((c) => c !== "Tous les domaines").map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Votre tarif (FCFA — laissez 0 ou vide si à négocier)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={hourlyRate}
-                  onChange={(e) => setHourlyRate(e.target.value)}
-                  placeholder="0"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Mon rayon d&apos;intervention (km)
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={700}
-                  value={radiusKm}
-                  onChange={(e) => setRadiusKm(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Compétences (séparées par des virgules)
-                </label>
-                <input
-                  value={skills}
-                  onChange={(e) => setSkills(e.target.value)}
-                  placeholder="Plomberie, Fuite d'eau, Chauffe-eau..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Présentation / Bio
-                </label>
-                <textarea
-                  rows={3}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Métier / Titre
+                  </label>
+                  <input
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="Ex: Plombier, Électricien, Développeur Web..."
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Domaine</label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                  >
+                    {JOB_CATEGORIES.filter((c) => c !== "Tous les domaines").map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Nombre d&apos;années d&apos;expérience *
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={60}
+                    value={experienceYears}
+                    onChange={(e) => setExperienceYears(e.target.value)}
+                    placeholder="Ex: 5"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Votre tarif (FCFA — laissez 0 ou vide si à négocier)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={hourlyRate}
+                    onChange={(e) => setHourlyRate(e.target.value)}
+                    placeholder="0"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Compétences (séparées par des virgules)
+                  </label>
+                  <input
+                    value={skills}
+                    onChange={(e) => setSkills(e.target.value)}
+                    placeholder="Plomberie, Fuite d'eau, Chauffe-eau..."
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Mon rayon d&apos;intervention (km)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={700}
+                    value={radiusKm}
+                    onChange={(e) => setRadiusKm(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Présentation / Bio
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="Présentez votre savoir-faire, votre ponctualité et vos zones d'intervention..."
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Écrivez vos réalisations
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={achievements}
+                    onChange={(e) => setAchievements(e.target.value)}
+                    placeholder="Ex: Installation complète de 12 climatiseurs aux Almadies, rénovation plomberie villa R+2 à Mermoz, création de 5 boutiques e-commerce..."
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
               </div>
             </div>
-          </div>
+
+            {/* Dedicated 2-Photo Box: "Images de vos réalisations ou logo" */}
+            <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <ImagePlus className="h-5 w-5 text-brand-600" />
+                  <span>Images de vos réalisations ou logo</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Ajoutez jusqu&apos;à 2 photos de vos travaux réalisés (ou votre logo d&apos;entreprise)
+                  pour prouver votre sérieux et booster votre certification crédible (+25 %).
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[
+                  {
+                    slot: 1 as const,
+                    label: "Photo 1 — Réalisation ou Logo",
+                    src: portfolioImage1,
+                    inputRef: photo1InputRef,
+                    onRemove: () => setPortfolioImage1(null),
+                  },
+                  {
+                    slot: 2 as const,
+                    label: "Photo 2 — Réalisation ou Logo",
+                    src: portfolioImage2,
+                    inputRef: photo2InputRef,
+                    onRemove: () => setPortfolioImage2(null),
+                  },
+                ].map((box) => (
+                  <div
+                    key={box.slot}
+                    className="rounded-2xl border-2 border-dashed border-slate-200 hover:border-brand-400 bg-slate-50/70 p-3 transition flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-700">{box.label}</span>
+                      {box.src && (
+                        <button
+                          type="button"
+                          onClick={box.onRemove}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:underline"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Retirer
+                        </button>
+                      )}
+                    </div>
+
+                    {box.src ? (
+                      <div className="relative h-48 w-full rounded-xl overflow-hidden bg-white border border-slate-200">
+                        <img
+                          src={box.src}
+                          alt={box.label}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => box.inputRef.current?.click()}
+                        className="h-48 w-full rounded-xl bg-white border border-slate-200 hover:bg-brand-50/40 flex flex-col items-center justify-center gap-2 text-slate-500 transition"
+                      >
+                        <ImagePlus className="h-8 w-8 text-brand-600" />
+                        <span className="text-xs font-bold text-slate-700">
+                          Cliquez pour insérer une image
+                        </span>
+                        <span className="text-[11px] text-slate-400">JPG, PNG ou WebP</span>
+                      </button>
+                    )}
+
+                    <input
+                      ref={box.inputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handlePortfolioUpload(box.slot, e)}
+                      className="hidden"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => box.inputRef.current?.click()}
+                      className="w-full rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold py-2 transition"
+                    >
+                      {box.src ? "Remplacer cette image" : "Choisir une photo"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
         ) : (
           <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex items-start gap-2.5">
             <Lock className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />

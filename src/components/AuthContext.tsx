@@ -24,6 +24,9 @@ export interface AuthUser {
     category: string;
     skills: string;
     bio: string;
+    achievements?: string;
+    portfolioImage1?: string | null;
+    portfolioImage2?: string | null;
     hourlyRate: number;
     experienceYears: number;
     radiusKm: number;

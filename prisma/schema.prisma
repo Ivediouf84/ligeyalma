@@ -51,6 +51,9 @@ model TalentProfile {
   category        String   // Grand domaine (ex: "Bâtiment, Construction & BTP")
   skills          String   // Compétences séparées par virgules
   bio             String
+  achievements    String   @default("") // Texte libre décrivant les réalisations
+  portfolioImage1 String?  // Photo réalisation ou logo 1 (JPEG compressé)
+  portfolioImage2 String?  // Photo réalisation ou logo 2 (JPEG compressé)
   hourlyRate      Int      // FCFA
   experienceYears Int      @default(2)
   radiusKm        Int      @default(15)

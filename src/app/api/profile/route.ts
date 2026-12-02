@@ -54,6 +54,7 @@ export async function PATCH(req: Request) {
     const body = (await req.json()) as {
       fullName?: string;
       phone?: string;
+      avatarUrl?: string;
       region?: string;
       department?: string;
       city?: string;
@@ -67,6 +68,10 @@ export async function PATCH(req: Request) {
         category: string;
         skills: string;
         bio: string;
+        achievements?: string;
+        portfolioImage1?: string | null;
+        portfolioImage2?: string | null;
+        experienceYears?: number;
         hourlyRate: number;
         radiusKm: number;
         availability: string;
@@ -78,6 +83,21 @@ export async function PATCH(req: Request) {
         description: string;
       };
     };
+
+    // Guard against oversized payloads (compressed images are ~20-120KB)
+    const maxImgChars = 600_000;
+    if (
+      (body.avatarUrl && body.avatarUrl.length > maxImgChars) ||
+      (body.talentProfile?.portfolioImage1 &&
+        body.talentProfile.portfolioImage1.length > maxImgChars) ||
+      (body.talentProfile?.portfolioImage2 &&
+        body.talentProfile.portfolioImage2.length > maxImgChars)
+    ) {
+      return NextResponse.json(
+        { error: "Image trop lourde. Veuillez réessayer avec une photo plus légère." },
+        { status: 400 }
+      );
+    }
 
     if (body.isOnline === true && (typeof body.lat !== "number" || typeof body.lng !== "number")) {
       return NextResponse.json(
@@ -91,6 +111,7 @@ export async function PATCH(req: Request) {
       data: {
         ...(body.fullName ? { fullName: body.fullName.trim() } : {}),
         ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        ...(body.avatarUrl ? { avatarUrl: body.avatarUrl } : {}),
         ...(body.region ? { region: body.region } : {}),
         ...(body.department ? { department: body.department } : {}),
         ...(body.city ? { city: body.city } : {}),
@@ -104,12 +125,25 @@ export async function PATCH(req: Request) {
     });
 
     if (body.talentProfile) {
+      const tpData = {
+        title: body.talentProfile.title,
+        category: body.talentProfile.category,
+        skills: body.talentProfile.skills,
+        bio: body.talentProfile.bio,
+        achievements: body.talentProfile.achievements ?? "",
+        portfolioImage1: body.talentProfile.portfolioImage1 ?? null,
+        portfolioImage2: body.talentProfile.portfolioImage2 ?? null,
+        experienceYears: Math.max(0, Math.min(60, Number(body.talentProfile.experienceYears) || 0)),
+        hourlyRate: Math.max(0, Number(body.talentProfile.hourlyRate) || 0),
+        radiusKm: Math.max(1, Number(body.talentProfile.radiusKm) || 15),
+        availability: body.talentProfile.availability || "Disponible maintenant",
+      };
       await prisma.talentProfile.upsert({
         where: { userId: user.id },
-        update: body.talentProfile,
+        update: tpData,
         create: {
           userId: user.id,
-          ...body.talentProfile,
+          ...tpData,
         },
       });
     }

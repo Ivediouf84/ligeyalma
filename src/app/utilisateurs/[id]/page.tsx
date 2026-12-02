@@ -20,6 +20,7 @@ import {
 import { formatFCFA } from "@/lib/senegal";
 import { useAuth } from "@/components/AuthContext";
 import { AvailabilityToggle } from "@/components/AvailabilityToggle";
+import { computeProfileCredibility } from "@/lib/credibility";
 
 interface ProfileData {
   id: string;
@@ -36,6 +37,9 @@ interface ProfileData {
     category: string;
     skills: string;
     bio: string;
+    achievements?: string;
+    portfolioImage1?: string | null;
+    portfolioImage2?: string | null;
     hourlyRate: number;
     experienceYears: number;
     radiusKm: number;
@@ -154,6 +158,18 @@ export default function UserProfileDetailPage() {
 
   const tp = profile.talentProfile;
   const rp = profile.recruiterProfile;
+  const credibility = computeProfileCredibility({
+    avatarUrl: profile.avatarUrl,
+    phone: profile.phone,
+    fullName: profile.fullName,
+    jobTitle: tp?.title,
+    skills: tp?.skills,
+    bio: tp?.bio,
+    experienceYears: tp?.experienceYears,
+    achievements: tp?.achievements,
+    portfolioImage1: tp?.portfolioImage1,
+    portfolioImage2: tp?.portfolioImage2,
+  });
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
@@ -227,6 +243,11 @@ export default function UserProfileDetailPage() {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-2xl font-extrabold text-slate-900">{profile.fullName}</h1>
+                {credibility.isCertifiedCredible && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
+                    <ShieldCheck className="h-3.5 w-3.5" /> Certifié Crédible ({credibility.score}%)
+                  </span>
+                )}
                 {profile.isVerified && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-xs font-bold text-brand-700">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Vérifié
@@ -332,6 +353,45 @@ export default function UserProfileDetailPage() {
                     </span>
                   ))}
               </div>
+
+              {tp.achievements && (
+                <div className="pt-3 border-t border-slate-100">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Réalisations
+                  </h3>
+                  <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                    {tp.achievements}
+                  </p>
+                </div>
+              )}
+
+              {(tp.portfolioImage1 || tp.portfolioImage2) && (
+                <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    Images de ses réalisations ou logo
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {tp.portfolioImage1 && (
+                      <div className="h-52 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                        <img
+                          src={tp.portfolioImage1}
+                          alt="Réalisation ou logo 1"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                    {tp.portfolioImage2 && (
+                      <div className="h-52 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                        <img
+                          src={tp.portfolioImage2}
+                          alt="Réalisation ou logo 2"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
