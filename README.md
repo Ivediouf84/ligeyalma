@@ -11,6 +11,12 @@ Chaque utilisateur choisit sa ville/quartier (ou sa position GPS) et un rayon en
 - **Messagerie directe (`/messages`)** & **Favoris (`/favoris`)**.
 - **Abonnements SaaS (`/abonnement`)** : Gratuit, Pass Pro (5 000 FCFA/mois), Entreprise (15 000 FCFA/mois) — Wave / Orange Money / Yas.
 
+## Déploiement Production (100 % gratuit)
+- **Base de données** : Supabase PostgreSQL (`eu-west-3`, Paris)
+- **Hébergement HTTPS** : Vercel (déploiement continu depuis GitHub `Ivediouf84/ligeyalma`)
+- **Carte & Géocodage** : Leaflet + OpenStreetMap + Nominatim (100 % gratuit)
+- **Paiements Mobile Money** : Wave, Orange Money, Yas / Free Money, PayTech IPN Webhook
+
 ## Démarrage rapide
 ```bash
 npm install
