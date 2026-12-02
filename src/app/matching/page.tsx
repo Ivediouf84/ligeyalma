@@ -237,7 +237,7 @@ export default function MatchingPage() {
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 text-xs">
                   <span className="font-extrabold text-slate-900">
-                    {formatFCFA(m.hourlyRate)}/h
+                    {formatFCFA(m.hourlyRate ?? 0)}
                   </span>
                   <span className="flex items-center gap-0.5 font-bold text-slate-700">
                     <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />

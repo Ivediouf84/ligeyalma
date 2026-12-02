@@ -24,6 +24,25 @@ const FREE_PLAN = {
 export default function AbonnementPage() {
   const { user } = useAuth();
 
+  if (user?.isAdmin) {
+    return (
+      <div className="max-w-lg mx-auto mt-12 rounded-2xl bg-white p-8 border border-brand-200 shadow-card text-center space-y-4">
+        <h1 className="text-xl font-extrabold text-slate-900">Compte Administrateur</h1>
+        <p className="text-sm text-slate-600">
+          Les comptes Administrateurs disposent d&apos;un accès illimité sans abonnement. Gérez les
+          tarifs et paramètres depuis votre tableau de bord Administration.
+        </p>
+        <Link
+          href="/admin"
+          className="inline-flex items-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5"
+        >
+          <span>Ouvrir Administration</span>
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto py-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">

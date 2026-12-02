@@ -56,6 +56,23 @@ function PaiementContent() {
 
   const selectedPlan = LIGEYALMA_PLANS.find((p) => p.code === planCode) || LIGEYALMA_PLANS[0];
 
+  if (user?.isAdmin) {
+    return (
+      <div className="max-w-lg mx-auto mt-12 rounded-2xl bg-white p-8 border border-brand-200 shadow-card text-center space-y-4">
+        <h1 className="text-xl font-extrabold text-slate-900">Compte Administrateur</h1>
+        <p className="text-sm text-slate-600">
+          Aucun paiement requis pour un compte Administrateur.
+        </p>
+        <Link
+          href="/admin"
+          className="inline-block rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5"
+        >
+          Retour à l&apos;Administration
+        </Link>
+      </div>
+    );
+  }
+
   const loadHistory = useCallback(async () => {
     if (!user) return;
     const res = await fetch("/api/payments", { cache: "no-store" });

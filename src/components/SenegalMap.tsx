@@ -339,11 +339,9 @@ export default function SenegalMap({
                       <Briefcase className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                       <span className="truncate">{selectedItem.title}</span>
                     </p>
-                    {selectedItem.hourlyRate && (
-                      <p className="text-xs font-bold text-brand-700">
-                        À partir de {formatFCFA(selectedItem.hourlyRate)} / h
-                      </p>
-                    )}
+                    <p className="text-xs font-bold text-brand-700">
+                      Tarif : {formatFCFA(selectedItem.hourlyRate ?? 0)}
+                    </p>
                   </>
                 )}
 

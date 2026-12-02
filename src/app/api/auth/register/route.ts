@@ -124,7 +124,7 @@ export async function POST(req: Request) {
                   category: resolvedCategory,
                   skills: d.jobTitle.trim(),
                   bio: `${d.jobTitle.trim()} basé(e) à ${d.region} (${d.city}). Disponible sur Ligéyalma.`,
-                  hourlyRate: 5000,
+                  hourlyRate: 0,
                   experienceYears: 2,
                   radiusKm: 15,
                   availability: "Disponible sur demande",

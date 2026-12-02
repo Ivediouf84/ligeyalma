@@ -236,7 +236,7 @@ export default async function DashboardHomePage() {
                 </div>
                 <div className="text-right shrink-0">
                   <p className="text-xs font-extrabold text-slate-900">
-                    {formatFCFA(t.talentProfile?.hourlyRate || 5000)}/h
+                    {formatFCFA(t.talentProfile?.hourlyRate ?? 0)}
                   </p>
                   <Link
                     href={`/utilisateurs/${t.id}`}

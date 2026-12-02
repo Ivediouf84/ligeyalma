@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppSettings } from "@/lib/quotas";
+import { isAllowedAdminUser } from "@/lib/admin-guard";
 
 async function requireAdmin() {
   const user = await getCurrentUser();
-  if (!user || !user.isAdmin) {
+  if (!isAllowedAdminUser(user)) {
     return null;
   }
   return user;

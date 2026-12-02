@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserQuotaStatus } from "@/lib/quotas";
+import { isAllowedAdminUser } from "@/lib/admin-guard";
 
 export async function GET() {
   try {
@@ -31,8 +32,9 @@ export async function GET() {
     ]);
 
     const { passwordHash: _, ...safeUser } = user;
+    const strictIsAdmin = isAllowedAdminUser(user);
     return NextResponse.json({
-      user: safeUser,
+      user: { ...safeUser, isAdmin: strictIsAdmin },
       unreadMessages,
       pendingProposals,
       favoritesCount,

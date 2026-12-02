@@ -60,7 +60,7 @@ export default function ProfilPage() {
   const [category, setCategory] = useState("Bâtiment, Construction & BTP");
   const [skills, setSkills] = useState("");
   const [bio, setBio] = useState("");
-  const [hourlyRate, setHourlyRate] = useState("7000");
+  const [hourlyRate, setHourlyRate] = useState("0");
   const [radiusKm, setRadiusKm] = useState("15");
   const [availability, setAvailability] = useState("Disponible maintenant");
 
@@ -149,7 +149,7 @@ export default function ProfilPage() {
                 category,
                 skills,
                 bio,
-                hourlyRate: Number(hourlyRate) || 6000,
+                hourlyRate: hourlyRate.trim() === "" ? 0 : Math.max(0, Number(hourlyRate) || 0),
                 radiusKm: Number(radiusKm) || 15,
                 availability,
               }
@@ -216,7 +216,12 @@ export default function ProfilPage() {
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              {user.email} • Forfait <strong className="text-brand-700">{user.plan}</strong>
+              {user.phone || user.email}
+              {user.isAdmin ? (
+                <> • <strong className="text-brand-700">Administrateur Ligéyalma</strong></>
+              ) : (
+                <> • Forfait <strong className="text-brand-700">{user.plan}</strong></>
+              )}
             </p>
           </div>
         </div>
@@ -470,12 +475,14 @@ export default function ProfilPage() {
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Tarif indicatif (FCFA / h)
+                  Votre tarif (FCFA — laissez 0 ou vide si à négocier)
                 </label>
                 <input
                   type="number"
+                  min={0}
                   value={hourlyRate}
                   onChange={(e) => setHourlyRate(e.target.value)}
+                  placeholder="0"
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
                 />
               </div>

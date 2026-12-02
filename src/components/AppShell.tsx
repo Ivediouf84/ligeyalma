@@ -72,7 +72,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       badge: favoritesCount > 0 ? favoritesCount : undefined,
       badgeGreen: true,
     },
-    { href: "/abonnement", label: "Abonnement Pro", icon: Crown },
+    ...(!user?.isAdmin
+      ? [{ href: "/abonnement", label: "Abonnement Pro", icon: Crown }]
+      : []),
     { href: "/profil", label: "Mon profil", icon: UserCircle },
     ...(user?.isAdmin
       ? [{ href: "/admin", label: "Administration", icon: ShieldCheck }]
@@ -165,7 +167,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <p className="text-xs font-bold text-slate-900">{user.fullName}</p>
                   <p className="text-[11px] text-slate-500">
                     {user.city} •{" "}
-                    {user.plan === "ENTREPRISE_5000"
+                    {user.isAdmin
+                      ? "Administrateur"
+                      : user.plan === "ENTREPRISE_5000"
                       ? "Entreprise 5 000 F"
                       : user.plan === "TALENT_1000"
                       ? "Travailleur 1 000 F"
@@ -294,7 +298,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span>Ensemble pour l&apos;emploi</span>
                 </div>
                 <p className="mt-1 text-[11px] text-emerald-100/75 leading-relaxed">
-                  Plan Gratuit : 10 messages &amp; 10 publications inclus. Au-delà : 1 000 F / 5 000 F.
+                  {user?.isAdmin
+                    ? "Mode Administrateur Ligéyalma Sénégal — Contrôle total activé."
+                    : "Plan Gratuit : 10 messages & 10 publications inclus. Au-delà : 1 000 F / 5 000 F."}
                 </p>
               </div>
             )}

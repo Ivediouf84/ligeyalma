@@ -497,9 +497,9 @@ export function MapExplorer({ mode }: MapExplorerProps) {
                           </div>
 
                           <div className="mt-2.5 flex items-center justify-between gap-2">
-                            {isTalents && item.hourlyRate ? (
+                            {isTalents ? (
                               <span className="text-[11px] font-extrabold text-slate-800">
-                                {formatFCFA(item.hourlyRate)}/h
+                                {formatFCFA(item.hourlyRate ?? 0)}
                               </span>
                             ) : (
                               <span className="text-[11px] font-semibold text-brand-700">
@@ -596,8 +596,8 @@ export function MapExplorer({ mode }: MapExplorerProps) {
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-slate-900">
-                  {isTalents && item.hourlyRate
-                    ? `${formatFCFA(item.hourlyRate)}/h`
+                  {isTalents
+                    ? formatFCFA(item.hourlyRate ?? 0)
                     : `${item.activeNeeds} offres`}
                 </span>
                 <div className="flex gap-2">
@@ -662,14 +662,25 @@ export function MapExplorer({ mode }: MapExplorerProps) {
           </div>
         </div>
 
-        <Link
-          href="/abonnement"
-          className="w-full lg:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-6 py-3 shadow-glow transition"
-        >
-          <Briefcase className="h-4 w-4" />
-          <span>Activer mon Pass (1 000 F / 5 000 F)</span>
-          <ArrowRight className="h-4 w-4" />
-        </Link>
+        {user?.isAdmin ? (
+          <Link
+            href="/admin"
+            className="w-full lg:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm px-6 py-3 shadow-sm transition"
+          >
+            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            <span>Ouvrir l&apos;Administration</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        ) : (
+          <Link
+            href="/abonnement"
+            className="w-full lg:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-6 py-3 shadow-glow transition"
+          >
+            <Briefcase className="h-4 w-4" />
+            <span>Activer mon Pass (1 000 F / 5 000 F)</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        )}
       </div>
     </div>
   );

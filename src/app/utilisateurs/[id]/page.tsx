@@ -464,8 +464,7 @@ export default function UserProfileDetailPage() {
                 Tarifs &amp; Paiement
               </p>
               <p className="text-2xl font-extrabold text-brand-700">
-                {formatFCFA(tp.hourlyRate)}{" "}
-                <span className="text-xs font-semibold text-slate-500">/ heure</span>
+                {formatFCFA(tp.hourlyRate ?? 0)}
               </p>
               <div className="space-y-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
                 <p className="flex items-center justify-between">

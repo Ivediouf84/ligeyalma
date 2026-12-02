@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createSessionCookie } from "@/lib/auth";
+import { isAllowedAdminUser } from "@/lib/admin-guard";
 
 const loginSchema = z.object({
   email: z.string().min(4, "Téléphone ou email requis"),
@@ -72,7 +73,9 @@ export async function POST(req: Request) {
 
     await createSessionCookie(user.id);
     const { passwordHash: _, ...safeUser } = user;
-    return NextResponse.json({ user: safeUser });
+    return NextResponse.json({
+      user: { ...safeUser, isAdmin: isAllowedAdminUser(user) },
+    });
   } catch (error) {
     console.error("POST /api/auth/login error:", error);
     return NextResponse.json({ error: "Erreur serveur lors de la connexion" }, { status: 500 });
