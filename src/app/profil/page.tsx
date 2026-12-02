@@ -294,7 +294,38 @@ export default function ProfilPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      {/* Header Identity + Upload Profile Photo */}
+      {/* 1. Grand Bouton Disponible (Vert) / Indisponible (Rouge) EN PREMIÈRE POSITION */}
+      <AvailabilityToggle
+        isAvailable={isOnline}
+        onStatusChanged={async (nextAvailable, newLat, newLng) => {
+          setIsOnline(nextAvailable);
+          if (typeof newLat === "number" && typeof newLng === "number") {
+            setLat(newLat);
+            setLng(newLng);
+            setSavedMsg(
+              `Statut passé à DISPONIBLE avec votre localisation GPS (${newLat}, ${newLng}) !`
+            );
+          } else {
+            setSavedMsg("Statut passé à INDISPONIBLE.");
+          }
+          await refreshUser();
+        }}
+      />
+
+      {savedMsg && (
+        <div className="rounded-xl bg-emerald-50 border border-brand-200 px-4 py-3 text-sm font-bold text-brand-800 flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-brand-600" />
+          <span>{savedMsg}</span>
+        </div>
+      )}
+
+      {imgError && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-bold text-rose-700">
+          {imgError}
+        </div>
+      )}
+
+      {/* 2. Header Identity + Upload Profile Photo */}
       <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="relative group shrink-0">
@@ -444,37 +475,6 @@ export default function ProfilPage() {
           ))}
         </div>
       </div>
-
-      {/* Grand Bouton Disponible (Vert) / Indisponible (Rouge) avec GPS obligatoire */}
-      <AvailabilityToggle
-        isAvailable={isOnline}
-        onStatusChanged={async (nextAvailable, newLat, newLng) => {
-          setIsOnline(nextAvailable);
-          if (typeof newLat === "number" && typeof newLng === "number") {
-            setLat(newLat);
-            setLng(newLng);
-            setSavedMsg(
-              `Statut passé à DISPONIBLE avec votre localisation GPS (${newLat}, ${newLng}) !`
-            );
-          } else {
-            setSavedMsg("Statut passé à INDISPONIBLE.");
-          }
-          await refreshUser();
-        }}
-      />
-
-      {savedMsg && (
-        <div className="rounded-xl bg-emerald-50 border border-brand-200 px-4 py-3 text-sm font-bold text-brand-800 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-brand-600" />
-          <span>{savedMsg}</span>
-        </div>
-      )}
-
-      {imgError && (
-        <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-bold text-rose-700">
-          {imgError}
-        </div>
-      )}
 
       {/* Compact Lists in Profile */}
       <div
