@@ -20,6 +20,7 @@ import {
 import { formatFCFA } from "@/lib/senegal";
 import { useAuth } from "@/components/AuthContext";
 import { AvailabilityToggle } from "@/components/AvailabilityToggle";
+import { CredibilityBar } from "@/components/CredibilityBar";
 import { computeProfileCredibility } from "@/lib/credibility";
 
 interface ProfileData {
@@ -328,6 +329,38 @@ export default function UserProfileDetailPage() {
         </div>
       </div>
 
+      {/* 3. Barre de crédibilité + petit bouton "Effectivité du compte" */}
+      <CredibilityBar credibility={credibility} />
+
+      {/* 4. Photos des réalisations ou logo — JUSTE APRÈS la barre */}
+      {tp && (tp.portfolioImage1 || tp.portfolioImage2) && (
+        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-3">
+          <h2 className="text-base font-extrabold text-slate-900">
+            Images de ses réalisations ou logo
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {tp.portfolioImage1 && (
+              <div className="h-56 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                <img
+                  src={tp.portfolioImage1}
+                  alt="Réalisation ou logo 1"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            )}
+            {tp.portfolioImage2 && (
+              <div className="h-56 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                <img
+                  src={tp.portfolioImage2}
+                  alt="Réalisation ou logo 2"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 space-y-5">
@@ -362,34 +395,6 @@ export default function UserProfileDetailPage() {
                   <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
                     {tp.achievements}
                   </p>
-                </div>
-              )}
-
-              {(tp.portfolioImage1 || tp.portfolioImage2) && (
-                <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    Images de ses réalisations ou logo
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {tp.portfolioImage1 && (
-                      <div className="h-52 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-                        <img
-                          src={tp.portfolioImage1}
-                          alt="Réalisation ou logo 1"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    )}
-                    {tp.portfolioImage2 && (
-                      <div className="h-52 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-                        <img
-                          src={tp.portfolioImage2}
-                          alt="Réalisation ou logo 2"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    )}
-                  </div>
                 </div>
               )}
             </div>

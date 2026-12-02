@@ -17,12 +17,11 @@ import {
   ImagePlus,
   Trash2,
   ShieldCheck,
-  Award,
-  Circle,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { JOB_CATEGORIES, SENEGAL_LOCATIONS, formatFCFA } from "@/lib/senegal";
 import { AvailabilityToggle } from "@/components/AvailabilityToggle";
+import { CredibilityBar } from "@/components/CredibilityBar";
 import { compressImageToDataUrl } from "@/lib/image-compress";
 import { computeProfileCredibility } from "@/lib/credibility";
 
@@ -398,83 +397,101 @@ export default function ProfilPage() {
         </span>
       </div>
 
-      {/* Live Credibility Progress Bar (0% -> 100%) */}
-      <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
-                credibility.isCertifiedCredible
-                  ? "bg-emerald-100 text-brand-700"
-                  : "bg-amber-50 text-amber-600"
-              }`}
-            >
-              <Award className="h-5 w-5" />
-            </div>
+      {/* 3. Barre de progression + petit bouton "Effectivité du compte" */}
+      <CredibilityBar credibility={credibility} />
+
+      {/* 4. Photos des réalisations ou logo — JUSTE APRÈS la barre */}
+      {isTalentCapable && (
+        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900">
-                Effectivité du profil pour être Certifié Crédible
+              <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <ImagePlus className="h-5 w-5 text-brand-600" />
+                <span>Images de vos réalisations ou logo</span>
               </h2>
-              <p className="text-xs text-slate-500">
-                {credibility.isCertifiedCredible
-                  ? "Félicitations ! Votre profil inspire confiance et porte le badge Certifié Crédible."
-                  : "Atteignez au moins 85 % en complétant votre photo, expérience et réalisations."}
+              <p className="text-xs text-slate-500 mt-0.5">
+                Ajoutez jusqu&apos;à 2 photos de vos travaux réalisés (ou votre logo d&apos;entreprise)
+                pour booster votre certification crédible.
               </p>
             </div>
           </div>
 
-          <div className="text-right">
-            <span
-              className={`text-2xl font-extrabold ${
-                credibility.score >= 85
-                  ? "text-brand-600"
-                  : credibility.score >= 50
-                  ? "text-amber-600"
-                  : "text-rose-600"
-              }`}
-            >
-              {credibility.score}%
-            </span>
-            <p className="text-[11px] font-bold text-slate-500">{credibility.levelLabel}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              {
+                slot: 1 as const,
+                label: "Photo 1 — Réalisation ou Logo",
+                src: portfolioImage1,
+                inputRef: photo1InputRef,
+                onRemove: () => setPortfolioImage1(null),
+              },
+              {
+                slot: 2 as const,
+                label: "Photo 2 — Réalisation ou Logo",
+                src: portfolioImage2,
+                inputRef: photo2InputRef,
+                onRemove: () => setPortfolioImage2(null),
+              },
+            ].map((box) => (
+              <div
+                key={box.slot}
+                className="rounded-2xl border-2 border-dashed border-slate-200 hover:border-brand-400 bg-slate-50/70 p-3 transition flex flex-col justify-between gap-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700">{box.label}</span>
+                  {box.src && (
+                    <button
+                      type="button"
+                      onClick={box.onRemove}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:underline"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Retirer
+                    </button>
+                  )}
+                </div>
+
+                {box.src ? (
+                  <div className="relative h-48 w-full rounded-xl overflow-hidden bg-white border border-slate-200">
+                    <img
+                      src={box.src}
+                      alt={box.label}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => box.inputRef.current?.click()}
+                    className="h-48 w-full rounded-xl bg-white border border-slate-200 hover:bg-brand-50/40 flex flex-col items-center justify-center gap-2 text-slate-500 transition"
+                  >
+                    <ImagePlus className="h-8 w-8 text-brand-600" />
+                    <span className="text-xs font-bold text-slate-700">
+                      Cliquez pour insérer une image
+                    </span>
+                    <span className="text-[11px] text-slate-400">JPG, PNG ou WebP</span>
+                  </button>
+                )}
+
+                <input
+                  ref={box.inputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handlePortfolioUpload(box.slot, e)}
+                  className="hidden"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => box.inputRef.current?.click()}
+                  className="w-full rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold py-2 transition"
+                >
+                  {box.src ? "Remplacer cette image" : "Choisir une photo"}
+                </button>
+              </div>
+            ))}
           </div>
         </div>
-
-        {/* Animated Percentage Bar */}
-        <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden border border-slate-200/70">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              credibility.score >= 85
-                ? "bg-gradient-to-r from-brand-600 to-emerald-400"
-                : credibility.score >= 50
-                ? "bg-gradient-to-r from-amber-500 to-amber-400"
-                : "bg-gradient-to-r from-rose-600 to-rose-400"
-            }`}
-            style={{ width: `${credibility.score}%` }}
-          />
-        </div>
-
-        {/* Checklist */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
-          {credibility.items.map((item) => (
-            <div
-              key={item.id}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border ${
-                item.done
-                  ? "bg-emerald-50/80 border-brand-200 text-brand-800"
-                  : "bg-slate-50 border-slate-200/80 text-slate-500"
-              }`}
-            >
-              {item.done ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-brand-600 shrink-0" />
-              ) : (
-                <Circle className="h-3.5 w-3.5 text-slate-300 shrink-0" />
-              )}
-              <span className="truncate flex-1">{item.label}</span>
-              <span className="text-[10px] font-bold shrink-0">+{item.points}%</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Compact Lists in Profile */}
       <div
@@ -656,9 +673,8 @@ export default function ProfilPage() {
           </div>
         </div>
 
-        {/* Talent Showcase + Experience + Réalisations + 2-Photo Box */}
+        {/* Talent Showcase + Experience + Réalisations */}
         {isTalentCapable ? (
-          <>
             <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
               <h2 className="text-base font-extrabold text-slate-900">
                 Ma vitrine métier, expérience &amp; réalisations
@@ -773,96 +789,6 @@ export default function ProfilPage() {
                 </div>
               </div>
             </div>
-
-            {/* Dedicated 2-Photo Box: "Images de vos réalisations ou logo" */}
-            <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                  <ImagePlus className="h-5 w-5 text-brand-600" />
-                  <span>Images de vos réalisations ou logo</span>
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Ajoutez jusqu&apos;à 2 photos de vos travaux réalisés (ou votre logo d&apos;entreprise)
-                  pour prouver votre sérieux et booster votre certification crédible (+25 %).
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {[
-                  {
-                    slot: 1 as const,
-                    label: "Photo 1 — Réalisation ou Logo",
-                    src: portfolioImage1,
-                    inputRef: photo1InputRef,
-                    onRemove: () => setPortfolioImage1(null),
-                  },
-                  {
-                    slot: 2 as const,
-                    label: "Photo 2 — Réalisation ou Logo",
-                    src: portfolioImage2,
-                    inputRef: photo2InputRef,
-                    onRemove: () => setPortfolioImage2(null),
-                  },
-                ].map((box) => (
-                  <div
-                    key={box.slot}
-                    className="rounded-2xl border-2 border-dashed border-slate-200 hover:border-brand-400 bg-slate-50/70 p-3 transition flex flex-col justify-between gap-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-700">{box.label}</span>
-                      {box.src && (
-                        <button
-                          type="button"
-                          onClick={box.onRemove}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:underline"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" /> Retirer
-                        </button>
-                      )}
-                    </div>
-
-                    {box.src ? (
-                      <div className="relative h-48 w-full rounded-xl overflow-hidden bg-white border border-slate-200">
-                        <img
-                          src={box.src}
-                          alt={box.label}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => box.inputRef.current?.click()}
-                        className="h-48 w-full rounded-xl bg-white border border-slate-200 hover:bg-brand-50/40 flex flex-col items-center justify-center gap-2 text-slate-500 transition"
-                      >
-                        <ImagePlus className="h-8 w-8 text-brand-600" />
-                        <span className="text-xs font-bold text-slate-700">
-                          Cliquez pour insérer une image
-                        </span>
-                        <span className="text-[11px] text-slate-400">JPG, PNG ou WebP</span>
-                      </button>
-                    )}
-
-                    <input
-                      ref={box.inputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handlePortfolioUpload(box.slot, e)}
-                      className="hidden"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => box.inputRef.current?.click()}
-                      className="w-full rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold py-2 transition"
-                    >
-                      {box.src ? "Remplacer cette image" : "Choisir une photo"}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
         ) : (
           <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex items-start gap-2.5">
             <Lock className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
