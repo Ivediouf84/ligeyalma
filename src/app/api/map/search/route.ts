@@ -1,0 +1,206 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { haversineDistanceKm } from "@/lib/geo";
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const mode = searchParams.get("mode") === "recruiters" ? "recruiters" : "talents";
+    const lat = parseFloat(searchParams.get("lat") || "14.6928");
+    const lng = parseFloat(searchParams.get("lng") || "-17.4467");
+    const radiusKm = parseFloat(searchParams.get("radiusKm") || "20");
+    const q = (searchParams.get("q") || "").trim().toLowerCase();
+    const category = searchParams.get("category") || "";
+    const trade = (searchParams.get("trade") || searchParams.get("skill") || "").trim().toLowerCase();
+    const companyType = searchParams.get("companyType") || "";
+    const sort = searchParams.get("sort") || "distance";
+
+    const currentUser = await getCurrentUser();
+    const favoriteSet = new Set<string>();
+    if (currentUser) {
+      const favs = await prisma.favorite.findMany({
+        where: { userId: currentUser.id },
+        select: { targetId: true },
+      });
+      favs.forEach((f) => favoriteSet.add(f.targetId));
+    }
+
+    if (mode === "talents") {
+      const users = await prisma.user.findMany({
+        where: { talentProfile: { isNot: null }, isSuspended: false },
+        include: { talentProfile: true },
+      });
+
+      let items = users
+        .filter((u) => u.talentProfile)
+        .map((u) => {
+          const tp = u.talentProfile!;
+          const distanceKm = haversineDistanceKm(lat, lng, u.lat, u.lng);
+          return {
+            id: u.id,
+            mode: "talent" as const,
+            fullName: u.fullName,
+            avatarUrl: u.avatarUrl,
+            phone: u.phone,
+            region: u.region,
+            department: u.department,
+            city: u.city,
+            neighborhood: u.neighborhood,
+            lat: u.lat,
+            lng: u.lng,
+            isOnline: u.isOnline,
+            isVerified: u.isVerified,
+            plan: u.plan,
+            title: tp.title,
+            category: tp.category,
+            skills: tp.skills.split(",").map((s) => s.trim()).filter(Boolean),
+            bio: tp.bio,
+            hourlyRate: tp.hourlyRate,
+            experienceYears: tp.experienceYears,
+            availability: tp.availability,
+            completedJobs: tp.completedJobs,
+            responseRate: tp.responseRate,
+            ratingAvg: tp.ratingAvg,
+            ratingCount: tp.ratingCount,
+            paymentMethods: tp.paymentMethods.split(",").map((s) => s.trim()),
+            distanceKm,
+            isFavorite: favoriteSet.has(u.id),
+          };
+        })
+        .filter((item) => item.distanceKm <= radiusKm);
+
+      if (category && category !== "Tous les domaines" && category !== "Tous les métiers") {
+        items = items.filter((item) => item.category === category);
+      }
+      if (trade && trade !== "tous les métiers" && trade !== "toutes compétences") {
+        items = items.filter(
+          (item) =>
+            item.title.toLowerCase().includes(trade) ||
+            item.skills.some((s) => s.toLowerCase().includes(trade))
+        );
+      }
+      if (q) {
+        items = items.filter(
+          (item) =>
+            item.fullName.toLowerCase().includes(q) ||
+            item.title.toLowerCase().includes(q) ||
+            item.category.toLowerCase().includes(q) ||
+            item.region.toLowerCase().includes(q) ||
+            item.city.toLowerCase().includes(q) ||
+            item.neighborhood.toLowerCase().includes(q) ||
+            item.skills.some((s) => s.toLowerCase().includes(q))
+        );
+      }
+
+      if (sort === "rating") {
+        items.sort((a, b) => b.ratingAvg - a.ratingAvg || a.distanceKm - b.distanceKm);
+      } else if (sort === "rate_asc") {
+        items.sort((a, b) => a.hourlyRate - b.hourlyRate);
+      } else {
+        items.sort((a, b) => a.distanceKm - b.distanceKm);
+      }
+
+      const onlineCount = items.filter((i) => i.isOnline).length;
+      const avgRating =
+        items.length > 0
+          ? Math.round((items.reduce((s, i) => s + i.ratingAvg, 0) / items.length) * 10) / 10
+          : 4.8;
+
+      return NextResponse.json({
+        items,
+        stats: { total: items.length, onlineCount, avgRating, responseRate: 98 },
+      });
+    } else {
+      const users = await prisma.user.findMany({
+        where: { recruiterProfile: { isNot: null }, isSuspended: false },
+        include: {
+          recruiterProfile: true,
+          serviceRequests: { where: { status: "OPEN" }, select: { id: true, title: true } },
+        },
+      });
+
+      let items = users
+        .filter((u) => u.recruiterProfile)
+        .map((u) => {
+          const rp = u.recruiterProfile!;
+          const distanceKm = haversineDistanceKm(lat, lng, u.lat, u.lng);
+          return {
+            id: u.id,
+            mode: "recruiter" as const,
+            fullName: u.fullName,
+            avatarUrl: u.avatarUrl,
+            phone: u.phone,
+            region: u.region,
+            department: u.department,
+            city: u.city,
+            neighborhood: u.neighborhood,
+            lat: u.lat,
+            lng: u.lng,
+            isOnline: u.isOnline,
+            isVerified: u.isVerified,
+            plan: u.plan,
+            companyName: rp.companyName,
+            companyType: rp.companyType,
+            sector: rp.sector,
+            description: rp.description,
+            activeNeeds: Math.max(rp.activeNeeds, u.serviceRequests.length),
+            openRequests: u.serviceRequests,
+            responseRate: rp.responseRate,
+            ratingAvg: rp.ratingAvg,
+            ratingCount: rp.ratingCount,
+            distanceKm,
+            isFavorite: favoriteSet.has(u.id),
+          };
+        })
+        .filter((item) => item.distanceKm <= radiusKm);
+
+      if (category && category !== "Tous les domaines" && category !== "Tous les métiers") {
+        items = items.filter((item) => item.sector === category);
+      }
+      if (trade && trade !== "tous les métiers" && trade !== "toutes compétences") {
+        items = items.filter(
+          (item) =>
+            item.sector.toLowerCase().includes(trade) ||
+            item.description.toLowerCase().includes(trade) ||
+            item.companyName.toLowerCase().includes(trade)
+        );
+      }
+      if (companyType && companyType !== "Tous les types") {
+        items = items.filter((item) => item.companyType === companyType);
+      }
+      if (q) {
+        items = items.filter(
+          (item) =>
+            item.fullName.toLowerCase().includes(q) ||
+            item.companyName.toLowerCase().includes(q) ||
+            item.sector.toLowerCase().includes(q) ||
+            item.region.toLowerCase().includes(q) ||
+            item.city.toLowerCase().includes(q) ||
+            item.neighborhood.toLowerCase().includes(q) ||
+            item.description.toLowerCase().includes(q)
+        );
+      }
+
+      if (sort === "rating") {
+        items.sort((a, b) => b.ratingAvg - a.ratingAvg || a.distanceKm - b.distanceKm);
+      } else {
+        items.sort((a, b) => a.distanceKm - b.distanceKm);
+      }
+
+      const onlineCount = items.filter((i) => i.isOnline).length;
+      const avgRating =
+        items.length > 0
+          ? Math.round((items.reduce((s, i) => s + i.ratingAvg, 0) / items.length) * 10) / 10
+          : 4.7;
+
+      return NextResponse.json({
+        items,
+        stats: { total: items.length, onlineCount, avgRating, responseRate: 98 },
+      });
+    }
+  } catch (error) {
+    console.error("GET /api/map/search error:", error);
+    return NextResponse.json({ error: "Erreur lors de la recherche carte" }, { status: 500 });
+  }
+}

@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  --brand-green: #16a34a;
+  --sidebar-bg: #062514;
+}
+
+body {
+  background-color: #f3f7f4;
+  color: #0f172a;
+}
+
+/* Custom Leaflet overrides for Ligéyalma map styling */
+.leaflet-container {
+  font-family: inherit;
+  z-index: 1;
+  background: #dbeafe;
+}
+
+.ligeyalma-pin-wrapper {
+  background: transparent !important;
+  border: none !important;
+}
+
+.ligeyalma-user-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25), 0 4px 10px rgba(0, 0, 0, 0.25);
+  animation: pulseDot 2s infinite;
+}
+
+@keyframes pulseDot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45), 0 4px 10px rgba(0, 0, 0, 0.25);
+  }
+  70% {
+    box-shadow: 0 0 0 14px rgba(37, 99, 235, 0), 0 4px 10px rgba(0, 0, 0, 0.25);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 4px 10px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* Clean custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

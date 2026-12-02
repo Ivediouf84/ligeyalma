@@ -1,0 +1,167 @@
+"use client";
+
+import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  avatarUrl: string | null;
+  role: string;
+  plan: string;
+  city: string;
+  neighborhood: string;
+  lat: number;
+  lng: number;
+  isOnline: boolean;
+  isVerified: boolean;
+  isAdmin?: boolean;
+  isSuspended?: boolean;
+  talentProfile?: {
+    id: string;
+    title: string;
+    category: string;
+    skills: string;
+    bio: string;
+    hourlyRate: number;
+    experienceYears: number;
+    radiusKm: number;
+    availability: string;
+    ratingAvg: number;
+    ratingCount: number;
+  } | null;
+  recruiterProfile?: {
+    id: string;
+    companyName: string;
+    companyType: string;
+    sector: string;
+    description: string;
+    activeNeeds: number;
+    ratingAvg: number;
+    ratingCount: number;
+  } | null;
+}
+
+export interface QuotaInfo {
+  isPaid: boolean;
+  limits: {
+    messages: number;
+    publications: number;
+    proposals: number;
+    favorites: number;
+  };
+  usage: {
+    messages: number;
+    publications: number;
+    proposals: number;
+    favorites: number;
+  };
+  remaining: {
+    messages: number | null;
+    publications: number | null;
+    proposals: number | null;
+    favorites: number | null;
+  };
+}
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  loading: boolean;
+  unreadMessages: number;
+  pendingProposals: number;
+  favoritesCount: number;
+  quota: QuotaInfo | null;
+  refreshUser: () => Promise<void>;
+  loginDemo: (email?: string) => Promise<boolean>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue>({
+  user: null,
+  loading: true,
+  unreadMessages: 0,
+  pendingProposals: 0,
+  favoritesCount: 0,
+  quota: null,
+  refreshUser: async () => {},
+  loginDemo: async () => false,
+  logout: async () => {},
+});
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [pendingProposals, setPendingProposals] = useState(0);
+  const [favoritesCount, setFavoritesCount] = useState(0);
+  const [quota, setQuota] = useState<QuotaInfo | null>(null);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const data = await res.json();
+      setUser(data.user || null);
+      setUnreadMessages(data.unreadMessages || 0);
+      setPendingProposals(data.pendingProposals || 0);
+      setFavoritesCount(data.favoritesCount || 0);
+      setQuota(data.quota || null);
+    } catch {
+      setUser(null);
+      setQuota(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshUser();
+  }, [refreshUser]);
+
+  const loginDemo = useCallback(
+    async (email = "ibou.diouf@ligeyalma.sn") => {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password: "ligeyalma123" }),
+      });
+      if (res.ok) {
+        await refreshUser();
+        return true;
+      }
+      return false;
+    },
+    [refreshUser]
+  );
+
+  const logout = useCallback(async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null);
+    setUnreadMessages(0);
+    setPendingProposals(0);
+    setFavoritesCount(0);
+    setQuota(null);
+  }, []);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        unreadMessages,
+        pendingProposals,
+        favoritesCount,
+        quota,
+        refreshUser,
+        loginDemo,
+        logout,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  return useContext(AuthContext);
+}

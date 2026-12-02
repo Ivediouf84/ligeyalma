@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  avatarUrl    String?
+  role         String   @default("BOTH") // TALENT | RECRUITER | BOTH
+  plan         String   @default("FREE") // FREE | TALENT_1000 | PARTICULIER_1000 | ENTREPRISE_5000
+  region       String   @default("Dakar")
+  department   String   @default("Dakar")
+  city         String   @default("Dakar")
+  neighborhood String   @default("Plateau")
+  lat          Float    @default(14.6708)
+  lng          Float    @default(-17.4381)
+  isOnline     Boolean  @default(true)
+  isVerified   Boolean  @default(false)
+  isAdmin      Boolean  @default(false)
+  isSuspended  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  talentProfile    TalentProfile?
+  recruiterProfile RecruiterProfile?
+  serviceRequests  ServiceRequest[]  @relation("ClientRequests")
+  proposals        Proposal[]        @relation("TalentProposals")
+  sentMessages     Message[]         @relation("SentMessages")
+  receivedMessages Message[]         @relation("ReceivedMessages")
+  reviewsGiven     Review[]          @relation("ReviewsGiven")
+  reviewsReceived  Review[]          @relation("ReviewsReceived")
+  favorites        Favorite[]        @relation("UserFavorites")
+  favoritedBy      Favorite[]        @relation("TargetFavorites")
+  payments         Payment[]         @relation("UserPayments")
+}
+
+model TalentProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String   // Métier précis (ex: "Plombier", "Développeur Web")
+  category        String   // Grand domaine (ex: "Bâtiment, Construction & BTP")
+  skills          String   // Compétences séparées par virgules
+  bio             String
+  hourlyRate      Int      // FCFA
+  experienceYears Int      @default(2)
+  radiusKm        Int      @default(15)
+  availability    String   @default("Disponible maintenant")
+  completedJobs   Int      @default(0)
+  responseRate    Int      @default(98)
+  ratingAvg       Float    @default(4.8)
+  ratingCount     Int      @default(0)
+  paymentMethods  String   @default("Wave,Orange Money,Yas / Free Money,Espèces")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model RecruiterProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName   String
+  companyType   String   @default("Particulier") // Particulier | PME | Grande Entreprise | Agence RH | Startup | Association
+  sector        String
+  description   String
+  activeNeeds   Int      @default(1)
+  responseRate  Int      @default(97)
+  ratingAvg     Float    @default(4.8)
+  ratingCount   Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ServiceRequest {
+  id           String   @id @default(cuid())
+  authorId     String
+  author       User     @relation("ClientRequests", fields: [authorId], references: [id], onDelete: Cascade)
+  title        String
+  category     String
+  trade        String   @default("")
+  description  String
+  region       String   @default("Dakar")
+  city         String
+  neighborhood String
+  lat          Float
+  lng          Float
+  budgetMin    Int
+  budgetMax    Int
+  urgency      String   @default("Cette semaine")
+  contractType String   @default("Mission ponctuelle")
+  status       String   @default("OPEN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  proposals Proposal[]
+}
+
+model Proposal {
+  id            String         @id @default(cuid())
+  requestId     String
+  request       ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  talentId      String
+  talent        User           @relation("TalentProposals", fields: [talentId], references: [id], onDelete: Cascade)
+  proposedPrice Int
+  deliveryDelay String
+  message       String
+  status        String         @default("PENDING")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([requestId, talentId])
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  senderId   String
+  sender     User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  content    String
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  authorId   String
+  author     User     @relation("ReviewsGiven", fields: [authorId], references: [id], onDelete: Cascade)
+  targetId   String
+  target     User     @relation("ReviewsReceived", fields: [targetId], references: [id], onDelete: Cascade)
+  rating     Int
+  comment    String
+  createdAt  DateTime @default(now())
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("UserFavorites", fields: [userId], references: [id], onDelete: Cascade)
+  targetId  String
+  target    User     @relation("TargetFavorites", fields: [targetId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, targetId])
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation("UserPayments", fields: [userId], references: [id], onDelete: Cascade)
+  reference   String   @unique
+  planCode    String   // TALENT_1000 | PARTICULIER_1000 | ENTREPRISE_5000
+  planLabel   String
+  amountFcfa  Int      // 1000 | 5000
+  provider    String   // WAVE | ORANGE_MONEY | YAS_FREE | PAYTECH_FREE_API
+  phone       String
+  status      String   @default("COMPLETED") // PENDING | COMPLETED | REFUNDED
+  createdAt   DateTime @default(now())
+}
+
+model AppSettings {
+  id                   String   @id @default("default")
+  maintenanceMode      Boolean  @default(false)
+  maintenanceMessage   String   @default("Maintenance en cours sur Ligéyalma. Nous revenons très vite !")
+  allowRegistrations   Boolean  @default(true)
+  requireGpsForOnline  Boolean  @default(true)
+  globalAnnouncement   String   @default("")
+  freeMaxMessages      Int      @default(10)
+  freeMaxPublications  Int      @default(10)
+  freeMaxProposals     Int      @default(10)
+  freeMaxFavorites     Int      @default(10)
+  priceTalentFcfa      Int      @default(1000)
+  priceParticulierFcfa Int      @default(1000)
+  priceEntrepriseFcfa  Int      @default(5000)
+  updatedAt            DateTime @updatedAt
+}

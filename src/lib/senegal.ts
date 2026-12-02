@@ -1,0 +1,130 @@
+import { ALL_SENEGAL_PLACES } from "./senegal-geo";
+import { ALL_DOMAIN_NAMES, TRADE_DOMAINS } from "./trades";
+
+export interface SenegalLocation {
+  id: string;
+  label: string;
+  region: string;
+  arrondissement: string;
+  city: string;
+  neighborhood: string;
+  lat: number;
+  lng: number;
+}
+
+export const SENEGAL_LOCATIONS: SenegalLocation[] = ALL_SENEGAL_PLACES.map((p) => ({
+  id: p.id,
+  label: `${p.region} › ${p.commune} — ${p.quartier}`,
+  region: p.region,
+  arrondissement: p.arrondissement,
+  city: p.commune,
+  neighborhood: p.quartier,
+  lat: p.lat,
+  lng: p.lng,
+}));
+
+export const RADIUS_OPTIONS = [
+  { value: 0.2, label: "Rayon : 200 m" },
+  { value: 0.5, label: "Rayon : 500 m" },
+  { value: 1, label: "Rayon : 1 km" },
+  { value: 2, label: "Rayon : 2 km" },
+  { value: 5, label: "Rayon : 5 km" },
+  { value: 10, label: "Rayon : 10 km" },
+  { value: 15, label: "Rayon : 15 km" },
+  { value: 20, label: "Rayon : 20 km" },
+  { value: 50, label: "Rayon : 50 km" },
+  { value: 100, label: "Rayon : 100 km" },
+  { value: 250, label: "Rayon : 250 km" },
+  { value: 700, label: "Rayon : 14 régions (Sénégal)" },
+];
+
+export const JOB_CATEGORIES = ALL_DOMAIN_NAMES;
+
+export const COMPANY_TYPES = [
+  "Tous les types",
+  "Particulier",
+  "PME",
+  "Grande Entreprise",
+  "Agence RH",
+  "Startup",
+  "Association / ONG",
+];
+
+export const ALL_SKILLS = [
+  "Tous les métiers",
+  ...TRADE_DOMAINS.flatMap((d) => d.trades),
+];
+
+export interface PricingPlan {
+  code: "TALENT_1000" | "PARTICULIER_1000" | "ENTREPRISE_5000";
+  name: string;
+  audience: string;
+  priceFcfa: number;
+  badge: string;
+  popular?: boolean;
+  description: string;
+  features: string[];
+}
+
+export const LIGEYALMA_PLANS: PricingPlan[] = [
+  {
+    code: "TALENT_1000",
+    name: "Pass Chercheur de Travail",
+    audience: "Travailleurs, artisans, freelances & chercheurs d'emploi",
+    priceFcfa: 1000,
+    badge: "1 000 FCFA",
+    popular: true,
+    description:
+      "Soyez visible sur la carte géolocalisée dans tout le Sénégal et répondez sans limite aux besoins près de chez vous.",
+    features: [
+      "Visibilité prioritaire sur la Carte des Talents (14 régions)",
+      "Badge « Travailleur Vérifié Ligéyalma »",
+      "Envoi illimité de devis et candidatures",
+      "Contact direct messagerie + téléphone & WhatsApp",
+      "Accès au Matching IA géolocalisé",
+    ],
+  },
+  {
+    code: "PARTICULIER_1000",
+    name: "Pass Particulier",
+    audience: "Particuliers qui cherchent un travailleur ou un service",
+    priceFcfa: 1000,
+    badge: "1 000 FCFA",
+    description:
+      "Trouvez rapidement un plombier, électricien, ménage, mécanicien, prof ou tout autre métier dans votre rayon.",
+    features: [
+      "Publication illimitée de besoins dans votre quartier",
+      "Accès direct aux numéros & messagerie de tous les métiers",
+      "Filtres précis : Région, Arrondissement, Commune, Quartier & Rayon km",
+      "Comparaison illimitée de devis en FCFA",
+      "Matching IA instantané autour de votre position GPS",
+    ],
+  },
+  {
+    code: "ENTREPRISE_5000",
+    name: "Pass Entreprise & Recruteur",
+    audience: "PME, Grandes Entreprises, Cabinets & Agences RH",
+    priceFcfa: 5000,
+    badge: "5 000 FCFA",
+    description:
+      "Recrutez efficacement dans toutes les 14 régions du Sénégal et apparaissez sur la Carte des Recruteurs vérifiés.",
+    features: [
+      "Badge « Entreprise Vérifiée » sur la Carte des Recruteurs",
+      "Offres d'emploi & missions illimitées multi-domaines",
+      "Recherche avancée sur les 180+ métiers et 14 régions",
+      "Accès illimité au Matching IA multi-postes",
+      "Suivi des candidatures, favoris et messagerie directe",
+    ],
+  },
+];
+
+export function formatFCFA(amount: number): string {
+  return new Intl.NumberFormat("fr-SN").format(amount) + " FCFA";
+}
+
+export function getPlanLabel(planCode: string): string {
+  const found = LIGEYALMA_PLANS.find((p) => p.code === planCode);
+  if (found) return `${found.name} (${formatFCFA(found.priceFcfa)})`;
+  if (planCode === "FREE") return "Gratuit";
+  return planCode;
+}

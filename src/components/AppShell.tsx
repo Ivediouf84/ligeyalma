@@ -1,0 +1,359 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  LayoutDashboard,
+  MapPin,
+  Handshake,
+  Briefcase,
+  Sparkles,
+  MessageSquare,
+  Heart,
+  Crown,
+  UserCircle,
+  LogOut,
+  Search,
+  Bell,
+  Menu,
+  X,
+  PlusCircle,
+  LogIn,
+  HelpCircle,
+  ShieldCheck,
+  Megaphone,
+  AlertTriangle,
+} from "lucide-react";
+import { BrandLogo } from "./BrandLogo";
+import { useAuth } from "./AuthContext";
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user, unreadMessages, pendingProposals, favoritesCount, quota, loginDemo, logout } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [globalQuery, setGlobalQuery] = useState("");
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [appSettings, setAppSettings] = useState<{
+    maintenanceMode: boolean;
+    maintenanceMessage: string;
+    globalAnnouncement: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    fetch("/api/settings", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setAppSettings(d.settings || null))
+      .catch(() => {});
+  }, [pathname]);
+
+  const navItems = [
+    { href: "/", label: "Tableau de bord", icon: LayoutDashboard },
+    { href: "/carte-talents", label: "Carte des talents", icon: MapPin },
+    { href: "/carte-recruteurs", label: "Carte des recruteurs", icon: Handshake },
+    {
+      href: "/offres",
+      label: "Offres & Besoins",
+      icon: Briefcase,
+      badge: pendingProposals > 0 ? pendingProposals : undefined,
+    },
+    { href: "/matching", label: "Matching IA", icon: Sparkles },
+    {
+      href: "/messages",
+      label: "Messages",
+      icon: MessageSquare,
+      badge: unreadMessages > 0 ? unreadMessages : undefined,
+    },
+    {
+      href: "/favoris",
+      label: "Mes favoris",
+      icon: Heart,
+      badge: favoritesCount > 0 ? favoritesCount : undefined,
+      badgeGreen: true,
+    },
+    { href: "/abonnement", label: "Abonnement Pro", icon: Crown },
+    { href: "/profil", label: "Mon profil", icon: UserCircle },
+    ...(user?.isAdmin
+      ? [{ href: "/admin", label: "Administration", icon: ShieldCheck }]
+      : []),
+  ];
+
+  const handleGlobalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = pathname.includes("recruteur") ? "/carte-recruteurs" : "/carte-talents";
+    router.push(`${target}?q=${encodeURIComponent(globalQuery.trim())}`);
+  };
+
+  const handleQuickDemo = async () => {
+    setDemoLoading(true);
+    await loginDemo();
+    setDemoLoading(false);
+    router.refresh();
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#f3f7f4]">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 h-16 bg-white border-b border-slate-200/80 shadow-xs">
+        <div className="h-full px-4 lg:px-5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
+              aria-label="Menu"
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+            <Link href="/" className="shrink-0">
+              <BrandLogo />
+            </Link>
+          </div>
+
+          {/* Center Search Bar */}
+          <form
+            onSubmit={handleGlobalSearch}
+            className="hidden md:flex flex-1 max-w-xl items-center bg-slate-100/90 border border-slate-200 rounded-full px-4 py-2 focus-within:bg-white focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 transition"
+          >
+            <Search className="h-4 w-4 text-slate-400 mr-2.5 shrink-0" />
+            <input
+              type="text"
+              value={globalQuery}
+              onChange={(e) => setGlobalQuery(e.target.value)}
+              placeholder="Rechercher un métier, un artisan, un recruteur, un quartier..."
+              className="w-full bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+            />
+          </form>
+
+          {/* Right Actions */}
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/offres?publier=1"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 shadow-sm transition"
+            >
+              <PlusCircle className="h-4 w-4" />
+              <span>Publier un besoin</span>
+            </Link>
+
+            <Link
+              href="/messages"
+              className="relative p-2 rounded-full text-slate-600 hover:bg-slate-100 transition"
+              title="Messages et notifications"
+            >
+              <Bell className="h-5 w-5" />
+              {unreadMessages > 0 && (
+                <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                  {unreadMessages}
+                </span>
+              )}
+            </Link>
+
+            {user ? (
+              <Link
+                href="/profil"
+                className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full hover:bg-slate-100 transition border border-transparent hover:border-slate-200"
+              >
+                <div className="relative">
+                  <img
+                    src={user.avatarUrl || ""}
+                    alt={user.fullName}
+                    className="h-9 w-9 rounded-full object-cover ring-2 ring-brand-500/30"
+                  />
+                  <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-white" />
+                </div>
+                <div className="hidden sm:block text-left leading-tight">
+                  <p className="text-xs font-bold text-slate-900">{user.fullName}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {user.city} •{" "}
+                    {user.plan === "ENTREPRISE_5000"
+                      ? "Entreprise 5 000 F"
+                      : user.plan === "TALENT_1000"
+                      ? "Travailleur 1 000 F"
+                      : user.plan === "PARTICULIER_1000"
+                      ? "Particulier 1 000 F"
+                      : "Gratuit"}
+                  </p>
+                </div>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                {process.env.NEXT_PUBLIC_DEMO_MODE !== "false" && (
+                  <button
+                    onClick={handleQuickDemo}
+                    disabled={demoLoading}
+                    className="hidden sm:inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-semibold px-3 py-2 transition"
+                  >
+                    <span>{demoLoading ? "Connexion..." : "Essayer Démo"}</span>
+                  </button>
+                )}
+                <Link
+                  href="/connexion"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 transition"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Connexion</span>
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Body with Deep Forest Green Sidebar */}
+      <div className="flex-1 flex relative">
+        {/* Mobile Backdrop */}
+        {mobileOpen && (
+          <div
+            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+          />
+        )}
+
+        {/* Sidebar matching Ligéyalma mockups */}
+        <aside
+          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] w-60 shrink-0 bg-gradient-to-b from-[#062514] via-[#052011] to-[#03150b] text-white flex flex-col justify-between transition-transform duration-200 overflow-y-auto ${
+            mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          }`}
+        >
+          <div className="p-3 space-y-1">
+            <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-emerald-300/60">
+              Navigation Sénégal
+            </div>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href);
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                    isActive
+                      ? "bg-gradient-to-r from-[#16a34a] to-[#22c55e] text-white font-semibold shadow-glow"
+                      : "text-emerald-100/80 hover:bg-[#0c3a20] hover:text-white"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className="h-4.5 w-4.5 shrink-0" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        item.badgeGreen
+                          ? "bg-emerald-500/30 text-emerald-200"
+                          : "bg-red-500 text-white"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Bottom Sidebar Footer */}
+          <div className="p-3 space-y-3 border-t border-emerald-900/60">
+            {user && quota && !quota.isPaid ? (
+              <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs font-extrabold text-amber-200">
+                  <span>Plan Gratuit</span>
+                  <span>0 FCFA</span>
+                </div>
+                <div className="space-y-1 text-[11px] text-emerald-100/90">
+                  <div className="flex justify-between">
+                    <span>Messages</span>
+                    <strong>{quota.usage.messages}/{quota.limits.messages}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Publications</span>
+                    <strong>{quota.usage.publications}/{quota.limits.publications}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Devis envoyés</span>
+                    <strong>{quota.usage.proposals}/{quota.limits.proposals}</strong>
+                  </div>
+                </div>
+                <Link
+                  href="/abonnement"
+                  onClick={() => setMobileOpen(false)}
+                  className="block w-full text-center rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] py-1.5 transition"
+                >
+                  Débloquer l&apos;illimité →
+                </Link>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-gradient-to-br from-emerald-900/70 to-emerald-950/90 border border-emerald-700/40 p-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                  <HelpCircle className="h-4 w-4" />
+                  <span>Ensemble pour l&apos;emploi</span>
+                </div>
+                <p className="mt-1 text-[11px] text-emerald-100/75 leading-relaxed">
+                  Plan Gratuit : 10 messages &amp; 10 publications inclus. Au-delà : 1 000 F / 5 000 F.
+                </p>
+              </div>
+            )}
+
+            {user ? (
+              <button
+                onClick={async () => {
+                  await logout();
+                  router.push("/");
+                }}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-emerald-700/60 text-xs font-semibold text-emerald-100 hover:bg-emerald-900/60 transition"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Se déconnecter</span>
+              </button>
+            ) : (
+              <Link
+                href="/inscription"
+                onClick={() => setMobileOpen(false)}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-semibold text-white transition"
+              >
+                <PlusCircle className="h-4 w-4" />
+                <span>Créer mon compte</span>
+              </Link>
+            )}
+          </div>
+        </aside>
+
+        {/* Main Content */}
+        <main className="flex-1 min-w-0 p-4 lg:p-5">
+          {appSettings?.globalAnnouncement && (
+            <div className="mb-4 rounded-xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-xs font-bold text-amber-950 flex items-center gap-2">
+              <Megaphone className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>{appSettings.globalAnnouncement}</span>
+            </div>
+          )}
+
+          {appSettings?.maintenanceMode &&
+          !user?.isAdmin &&
+          !pathname.startsWith("/connexion") &&
+          !pathname.startsWith("/admin") ? (
+            <div className="max-w-lg mx-auto mt-14 rounded-2xl bg-white p-8 border border-amber-300 shadow-card text-center space-y-3">
+              <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto" />
+              <h1 className="text-xl font-extrabold text-slate-900">
+                Maintenance en cours sur Ligéyalma
+              </h1>
+              <p className="text-sm text-slate-600">{appSettings.maintenanceMessage}</p>
+              <Link
+                href="/connexion"
+                className="inline-block mt-2 text-xs font-bold text-brand-700 hover:underline"
+              >
+                Accès administrateur →
+              </Link>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,119 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { CheckCircle2, ArrowRight } from "lucide-react";
+import { useAuth } from "@/components/AuthContext";
+import { LIGEYALMA_PLANS } from "@/lib/senegal";
+
+const FREE_PLAN = {
+  code: "FREE",
+  name: "Plan Gratuit",
+  audience: "Pour démarrer gratuitement",
+  badge: "0 FCFA",
+  description: "Découvrez Ligéyalma sans engagement. Au-delà des limites, passez à un Pass illimité.",
+  features: [
+    "10 messages envoyés",
+    "10 publications de besoins",
+    "10 devis / candidatures",
+    "10 favoris enregistrés",
+    "Accès à la carte des 14 régions",
+  ],
+};
+
+export default function AbonnementPage() {
+  const { user } = useAuth();
+
+  return (
+    <div className="max-w-7xl mx-auto py-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+        {/* 1. Plan Gratuit */}
+        <div className="rounded-2xl bg-white p-5 border border-slate-200/90 shadow-card flex flex-col justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              {FREE_PLAN.audience}
+            </p>
+            <h2 className="mt-1 text-lg font-extrabold text-slate-900">{FREE_PLAN.name}</h2>
+            <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">{FREE_PLAN.description}</p>
+
+            <div className="mt-4 flex items-baseline gap-1">
+              <span className="text-3xl font-extrabold text-slate-950">{FREE_PLAN.badge}</span>
+              <span className="text-xs font-semibold text-slate-500">/ démarrage</span>
+            </div>
+
+            <ul className="mt-5 space-y-2.5">
+              {FREE_PLAN.features.map((f) => (
+                <li key={f} className="flex items-start gap-2 text-xs text-slate-700">
+                  <CheckCircle2 className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <Link
+            href={user ? "/carte-talents" : "/inscription"}
+            className="mt-6 w-full inline-flex items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-extrabold border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 transition"
+          >
+            <span>{user?.plan === "FREE" ? "Plan actuel" : "Commencer"}</span>
+          </Link>
+        </div>
+
+        {/* 2, 3, 4. Paid Plans: 1 000 F / 1 000 F / 5 000 F */}
+        {LIGEYALMA_PLANS.map((plan) => {
+          const isCurrent = user?.plan === plan.code;
+          return (
+            <div
+              key={plan.code}
+              className={`rounded-2xl bg-white p-5 border flex flex-col justify-between shadow-card relative ${
+                plan.popular
+                  ? "border-brand-500 ring-2 ring-brand-500/20"
+                  : "border-slate-200/90"
+              }`}
+            >
+              {plan.popular && (
+                <span className="absolute -top-3 right-4 rounded-full bg-brand-600 px-3 py-0.5 text-[11px] font-extrabold text-white shadow-sm">
+                  Populaire
+                </span>
+              )}
+
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">
+                  {plan.audience}
+                </p>
+                <h2 className="mt-1 text-lg font-extrabold text-slate-900">{plan.name}</h2>
+                <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">{plan.description}</p>
+
+                <div className="mt-4 flex items-baseline gap-1">
+                  <span className="text-3xl font-extrabold text-slate-950">{plan.badge}</span>
+                  <span className="text-xs font-semibold text-slate-500">/ illimité</span>
+                </div>
+
+                <ul className="mt-5 space-y-2.5">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2 text-xs text-slate-700">
+                      <CheckCircle2 className="h-4 w-4 text-brand-600 shrink-0 mt-0.5" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <Link
+                href={`/paiement?plan=${plan.code}`}
+                className={`mt-6 w-full inline-flex items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-extrabold transition ${
+                  plan.popular
+                    ? "bg-brand-600 hover:bg-brand-700 text-white shadow-glow"
+                    : "bg-slate-900 hover:bg-slate-800 text-white"
+                }`}
+              >
+                <span>{isCurrent ? `Renouveler (${plan.badge})` : `Payer ${plan.badge}`}</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
