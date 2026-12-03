@@ -116,7 +116,7 @@ export async function PATCH(req: Request) {
     const parsed = profilePatchSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.errors[0]?.message || "Données de profil invalides" },
+        { error: parsed.error.issues[0]?.message || "Données de profil invalides" },
         { status: 400 }
       );
     }

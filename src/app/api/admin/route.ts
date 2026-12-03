@@ -205,7 +205,7 @@ export async function PATCH(req: Request) {
     const parsed = adminPatchSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.errors[0]?.message || "Action admin invalide" },
+        { error: parsed.error.issues[0]?.message || "Action admin invalide" },
         { status: 400 }
       );
     }

@@ -4,11 +4,11 @@ import type { NextRequest } from "next/server";
 const PROTECTED_PREFIXES = ["/admin", "/profil", "/messages", "/favoris", "/paiement"];
 
 /**
- * Server-side route protection middleware (M-02).
+ * Server-side route protection proxy (Next.js 16 convention, M-02).
  * Redirects unauthenticated visitors away from private/admin routes before rendering client bundles.
  * Full cryptographic HMAC verification & admin phone checks are additionally enforced on every API route.
  */
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   if (PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {

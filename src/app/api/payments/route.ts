@@ -66,7 +66,7 @@ export async function POST(req: Request) {
     const parsed = paymentSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.errors[0]?.message || "Données de paiement invalides" },
+        { error: parsed.error.issues[0]?.message || "Données de paiement invalides" },
         { status: 400 }
       );
     }

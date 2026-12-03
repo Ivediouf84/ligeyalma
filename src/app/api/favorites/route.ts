@@ -62,7 +62,7 @@ export async function POST(req: Request) {
     const rawBody = await req.json();
     const parsed = favoriteSchema.safeParse(rawBody);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.errors[0]?.message || "targetId requis" }, { status: 400 });
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || "targetId requis" }, { status: 400 });
     }
     const { targetId } = parsed.data;
 

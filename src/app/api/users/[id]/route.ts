@@ -127,7 +127,7 @@ export async function POST(
     const body = await req.json();
     const parsed = reviewSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.errors[0]?.message }, { status: 400 });
+      return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
     }
 
     // Anti-spam Fix (M-07): max 1 review per (authorId, targetId) — update existing if already reviewed

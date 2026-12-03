@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.errors[0]?.message || "Données invalides" },
+        { error: parsed.error.issues[0]?.message || "Données invalides" },
         { status: 400 }
       );
     }
