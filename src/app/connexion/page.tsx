@@ -31,7 +31,13 @@ export default function ConnexionPage() {
       return;
     }
     await refreshUser();
-    router.push(data.user?.isAdmin ? "/admin" : "/carte-talents");
+    const params = new URLSearchParams(window.location.search);
+    const nextParam = params.get("next");
+    const safeNext =
+      nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+        ? nextParam
+        : null;
+    window.location.assign(safeNext || (data.user?.isAdmin ? "/admin" : "/carte-talents"));
   };
 
   const quickLogin = async (demoEmail: string) => {

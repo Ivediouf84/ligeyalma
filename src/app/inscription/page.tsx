@@ -69,7 +69,7 @@ export default function InscriptionPage() {
       return;
     }
     await refreshUser();
-    router.push("/carte-talents");
+    window.location.assign("/carte-talents");
   };
 
   return (

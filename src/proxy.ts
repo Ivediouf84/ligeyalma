@@ -6,7 +6,7 @@ const PROTECTED_PREFIXES = ["/admin", "/profil", "/messages", "/favoris", "/paie
 /**
  * Server-side route protection proxy (Next.js 16 convention, M-02).
  * Redirects unauthenticated visitors away from private/admin routes before rendering client bundles.
- * Full cryptographic HMAC verification & admin phone checks are additionally enforced on every API route.
+ * Sets Cache-Control: no-store + Vary: Cookie so redirects are NEVER cached by Next.js router prefetches.
  */
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -18,7 +18,10 @@ export function proxy(req: NextRequest) {
     if (!looksLikeSignedToken) {
       const loginUrl = new URL("/connexion", req.url);
       loginUrl.searchParams.set("next", pathname);
-      return NextResponse.redirect(loginUrl);
+      const res = NextResponse.redirect(loginUrl);
+      res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+      res.headers.set("Vary", "Cookie");
+      return res;
     }
   }
 

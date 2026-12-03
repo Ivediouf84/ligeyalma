@@ -140,6 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <Link
               href="/messages"
+              prefetch={false}
               className="relative p-2 rounded-full text-slate-600 hover:bg-slate-100 transition"
               title="Messages et notifications"
             >
@@ -154,6 +155,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {user ? (
               <Link
                 href="/profil"
+                prefetch={false}
                 className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full hover:bg-slate-100 transition border border-transparent hover:border-slate-200"
               >
                 <div className="relative">
@@ -235,6 +237,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
                     isActive
@@ -310,7 +313,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 onClick={async () => {
                   await logout();
-                  router.push("/");
+                  window.location.assign("/");
                 }}
                 className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-emerald-700/60 text-xs font-semibold text-emerald-100 hover:bg-emerald-900/60 transition"
               >
