@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
 
 export async function GET(
   _req: Request,
@@ -11,17 +12,44 @@ export async function GET(
     const { id } = await context.params;
     const currentUser = await getCurrentUser();
 
-    const user = await prisma.user.findUnique({
-      where: { id },
-      include: {
+    // Privacy & Suspension Fix (H-03, M-09):
+    // Explicit select excludes passwordHash, email, isAdmin, isSuspended, exact lat/lng.
+    // Raw phone is only exposed to authenticated users; `hasPhone` preserves credibility %.
+    const user = await prisma.user.findFirst({
+      where: { id, isSuspended: false },
+      select: {
+        id: true,
+        fullName: true,
+        phone: true,
+        avatarUrl: true,
+        role: true,
+        plan: true,
+        region: true,
+        department: true,
+        city: true,
+        neighborhood: true,
+        isOnline: true,
+        isVerified: true,
+        createdAt: true,
         talentProfile: true,
         recruiterProfile: true,
         serviceRequests: {
           orderBy: { createdAt: "desc" },
-          include: { _count: { select: { proposals: true } } },
+          take: 20,
+          select: {
+            id: true,
+            title: true,
+            category: true,
+            budgetMin: true,
+            budgetMax: true,
+            urgency: true,
+            status: true,
+            _count: { select: { proposals: true } },
+          },
         },
         reviewsReceived: {
           orderBy: { createdAt: "desc" },
+          take: 50,
           include: {
             author: { select: { id: true, fullName: true, avatarUrl: true, city: true } },
           },
@@ -41,7 +69,13 @@ export async function GET(
       isFavorite = Boolean(fav);
     }
 
-    const { passwordHash: _, ...safeUser } = user;
+    const hasPhone = Boolean(user.phone && user.phone.trim().length >= 8);
+    const safeUser = {
+      ...user,
+      phone: currentUser ? user.phone : null,
+      hasPhone,
+    };
+
     return NextResponse.json({ user: safeUser, isFavorite });
   } catch (error) {
     console.error("GET /api/users/[id] error:", error);
@@ -50,8 +84,8 @@ export async function GET(
 }
 
 const reviewSchema = z.object({
-  rating: z.number().min(1).max(5),
-  comment: z.string().min(5, "Commentaire trop court (min. 5 caractères)"),
+  rating: z.number().int("La note doit être un entier entre 1 et 5").min(1).max(5),
+  comment: z.string().trim().min(5, "Commentaire trop court (min. 5 caractères)").max(1000),
 });
 
 export async function POST(
@@ -63,9 +97,31 @@ export async function POST(
     if (!currentUser) {
       return NextResponse.json({ error: "Connectez-vous pour laisser un avis" }, { status: 401 });
     }
+
+    const maintenanceMsg = await checkMaintenanceBlock(currentUser);
+    if (maintenanceMsg) {
+      return NextResponse.json({ error: maintenanceMsg }, { status: 503 });
+    }
+
+    const rl = checkRateLimit(`review:${currentUser.id}:${getClientIp(req)}`, 10, 60 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Trop d'avis publiés récemment. Veuillez patienter." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
+
     const { id } = await context.params;
     if (currentUser.id === id) {
       return NextResponse.json({ error: "Vous ne pouvez pas vous noter vous-même" }, { status: 400 });
+    }
+
+    const target = await prisma.user.findFirst({
+      where: { id, isSuspended: false },
+      select: { id: true },
+    });
+    if (!target) {
+      return NextResponse.json({ error: "Profil introuvable" }, { status: 404 });
     }
 
     const body = await req.json();
@@ -74,17 +130,34 @@ export async function POST(
       return NextResponse.json({ error: parsed.error.errors[0]?.message }, { status: 400 });
     }
 
-    const review = await prisma.review.create({
-      data: {
-        authorId: currentUser.id,
-        targetId: id,
-        rating: parsed.data.rating,
-        comment: parsed.data.comment.trim(),
-      },
-      include: {
-        author: { select: { id: true, fullName: true, avatarUrl: true, city: true } },
-      },
+    // Anti-spam Fix (M-07): max 1 review per (authorId, targetId) — update existing if already reviewed
+    const existingReview = await prisma.review.findFirst({
+      where: { authorId: currentUser.id, targetId: id },
+      select: { id: true },
     });
+
+    const review = existingReview
+      ? await prisma.review.update({
+          where: { id: existingReview.id },
+          data: {
+            rating: parsed.data.rating,
+            comment: parsed.data.comment,
+          },
+          include: {
+            author: { select: { id: true, fullName: true, avatarUrl: true, city: true } },
+          },
+        })
+      : await prisma.review.create({
+          data: {
+            authorId: currentUser.id,
+            targetId: id,
+            rating: parsed.data.rating,
+            comment: parsed.data.comment,
+          },
+          include: {
+            author: { select: { id: true, fullName: true, avatarUrl: true, city: true } },
+          },
+        });
 
     const stats = await prisma.review.aggregate({
       where: { targetId: id },
@@ -106,7 +179,7 @@ export async function POST(
       }),
     ]);
 
-    return NextResponse.json({ review }, { status: 201 });
+    return NextResponse.json({ review }, { status: existingReview ? 200 : 201 });
   } catch (error) {
     console.error("POST /api/users/[id] review error:", error);
     return NextResponse.json({ error: "Erreur lors de l'enregistrement de l'avis" }, { status: 500 });

@@ -1,36 +1,74 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
+import { safeEqualStrings } from "./security";
 
 const SESSION_COOKIE = "ligeyalma_session";
-const SECRET =
-  process.env.SESSION_SECRET || "ligeyalma-senegal-default-signing-key-2026";
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days (reduced from 30 days)
+const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
 
-function signToken(userId: string): string {
+function getSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.trim().length < 32) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "FATAL SECURITY CONFIG: SESSION_SECRET manquant ou inférieur à 32 caractères en production."
+      );
+    }
+    // Local development fallback only (never allowed in production)
+    return "local-dev-only-ephemeral-session-key-do-not-use-in-prod";
+  }
+  return secret;
+}
+
+export function signToken(userId: string): string {
+  const now = Date.now();
   const payload = Buffer.from(
-    JSON.stringify({ uid: userId, iat: Date.now() })
+    JSON.stringify({ uid: userId, iat: now, exp: now + SESSION_TTL_MS })
   ).toString("base64url");
   const sig = crypto
-    .createHmac("sha256", SECRET)
+    .createHmac("sha256", getSessionSecret())
     .update(payload)
     .digest("base64url");
   return `${payload}.${sig}`;
 }
 
-function verifyToken(token: string): string | null {
+export function verifyToken(token: string): string | null {
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
-  const expected = crypto
-    .createHmac("sha256", SECRET)
-    .update(payload)
-    .digest("base64url");
-  if (sig !== expected) return null;
+  if (!payload || !sig) return null;
+
+  let expected: string;
+  try {
+    expected = crypto
+      .createHmac("sha256", getSessionSecret())
+      .update(payload)
+      .digest("base64url");
+  } catch {
+    return null;
+  }
+
+  if (!safeEqualStrings(sig, expected)) return null;
+
   try {
     const decoded = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8")
-    ) as { uid?: string };
-    return decoded.uid ?? null;
+    ) as { uid?: string; iat?: number; exp?: number };
+
+    if (!decoded.uid || typeof decoded.uid !== "string") return null;
+
+    // Enforce strict server-side expiration (supports both exp and legacy iat fallback during rolling deploy)
+    const now = Date.now();
+    if (typeof decoded.exp === "number") {
+      if (now > decoded.exp) return null;
+    } else if (typeof decoded.iat === "number") {
+      if (now - decoded.iat > SESSION_TTL_MS) return null;
+    } else {
+      return null;
+    }
+
+    return decoded.uid;
   } catch {
     return null;
   }
@@ -41,16 +79,22 @@ export async function createSessionCookie(userId: string) {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://"),
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: SESSION_TTL_SECONDS,
   });
 }
 
 export async function clearSessionCookie() {
   const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE);
+  cookieStore.set(SESSION_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 export async function getCurrentUser() {

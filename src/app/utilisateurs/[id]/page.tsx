@@ -27,6 +27,7 @@ interface ProfileData {
   id: string;
   fullName: string;
   phone: string | null;
+  hasPhone?: boolean;
   avatarUrl: string | null;
   city: string;
   neighborhood: string;
@@ -162,6 +163,7 @@ export default function UserProfileDetailPage() {
   const credibility = computeProfileCredibility({
     avatarUrl: profile.avatarUrl,
     phone: profile.phone,
+    hasPhone: profile.hasPhone,
     fullName: profile.fullName,
     jobTitle: tp?.title,
     skills: tp?.skills,

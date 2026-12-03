@@ -5,6 +5,15 @@ import { prisma } from "@/lib/prisma";
 import { createSessionCookie } from "@/lib/auth";
 import { TRADE_DOMAINS } from "@/lib/trades";
 import { getAppSettings } from "@/lib/quotas";
+import {
+  checkRateLimit,
+  extractLast9Digits,
+  formatCanonicalPhone,
+  getClientIp,
+  isValidSenegalOrIntlPhone,
+  makeSafeInitialsAvatar,
+  normalizePhoneDigits,
+} from "@/lib/security";
 
 function inferDomain(jobTitle: string, provided?: string): string {
   if (provided) return provided;
@@ -18,38 +27,44 @@ function inferDomain(jobTitle: string, provided?: string): string {
 }
 
 const registerSchema = z.object({
-  firstName: z.string().min(2, "Prénom requis"),
-  lastName: z.string().min(2, "Nom requis"),
-  phone: z.string().min(8, "Numéro de téléphone Sénégal requis"),
-  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères"),
-  confirmPassword: z.string().min(6, "Veuillez confirmer votre mot de passe"),
+  firstName: z.string().trim().min(2, "Prénom requis").max(60),
+  lastName: z.string().trim().min(2, "Nom requis").max(60),
+  phone: z.string().trim().min(8, "Numéro de téléphone Sénégal requis").max(30),
+  password: z
+    .string()
+    .min(8, "Le mot de passe doit contenir au moins 8 caractères")
+    .max(72, "Le mot de passe ne doit pas dépasser 72 caractères"),
+  confirmPassword: z.string().min(8, "Veuillez confirmer votre mot de passe").max(72),
   role: z.enum(["TALENT", "RECRUITER", "BOTH"]).default("BOTH"),
-  region: z.string().default("Dakar"),
-  department: z.string().default("Dakar-Plateau"),
-  city: z.string().default("Dakar-Plateau"),
-  neighborhood: z.string().default("Plateau Centre"),
-  lat: z.number().default(14.6928),
-  lng: z.number().default(-17.4467),
-  jobTitle: z.string().min(2, "Métier requis"),
-  category: z.string().optional(),
-  companyName: z.string().optional(),
+  region: z.string().trim().max(80).default("Dakar"),
+  department: z.string().trim().max(80).default("Dakar-Plateau"),
+  city: z.string().trim().max(80).default("Dakar-Plateau"),
+  neighborhood: z.string().trim().max(120).default("Plateau Centre"),
+  lat: z.number().min(-90).max(90).default(14.6928),
+  lng: z.number().min(-180).max(180).default(-17.4467),
+  jobTitle: z.string().trim().min(2, "Métier requis").max(120),
+  category: z.string().trim().max(120).optional(),
+  companyName: z.string().trim().max(120).optional(),
 });
-
-function normalizePhoneDigits(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length === 9) return `221${digits}`;
-  return digits;
-}
-
-function makeInitialsAvatar(firstName: string, lastName: string) {
-  const initials = ((firstName[0] || "L") + (lastName[0] || "")).toUpperCase();
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="64" fill="#15803d"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="46" fill="#ffffff">${initials}</text></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`register:${ip}`, 5, 60 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Trop de tentatives d'inscription. Veuillez réessayer dans une heure." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
+
     const settings = await getAppSettings();
+    if (settings.maintenanceMode) {
+      return NextResponse.json(
+        { error: settings.maintenanceMessage || "Maintenance en cours sur Ligéyalma." },
+        { status: 503 }
+      );
+    }
     if (!settings.allowRegistrations) {
       return NextResponse.json(
         { error: "Les nouvelles inscriptions sont temporairement suspendues par l'administrateur." },
@@ -74,19 +89,29 @@ export async function POST(req: Request) {
       );
     }
 
-    const phoneDigits = normalizePhoneDigits(d.phone);
-    if (phoneDigits.length < 9) {
+    if (!isValidSenegalOrIntlPhone(d.phone)) {
       return NextResponse.json(
         { error: "Numéro de téléphone invalide." },
         { status: 400 }
       );
     }
 
+    // Canonical phone normalization & strict anti-duplicate / anti-shadowing check (H-04)
+    const phoneDigits = normalizePhoneDigits(d.phone);
+    const last9 = extractLast9Digits(d.phone);
+    const canonicalPhone = formatCanonicalPhone(d.phone);
     const internalEmail = `${phoneDigits}@ligeyalma.sn`;
+
     const existing = await prisma.user.findFirst({
       where: {
-        OR: [{ email: internalEmail }, { phone: d.phone.trim() }],
+        OR: [
+          { email: internalEmail },
+          { phone: canonicalPhone },
+          { phone: d.phone },
+          { phone: { endsWith: last9 } },
+        ],
       },
+      select: { id: true },
     });
     if (existing) {
       return NextResponse.json(
@@ -95,17 +120,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const fullName = `${d.firstName.trim()} ${d.lastName.trim()}`;
-    const resolvedCategory = inferDomain(d.jobTitle.trim(), d.category);
-    const passwordHash = await bcrypt.hash(d.password, 10);
+    const fullName = `${d.firstName} ${d.lastName}`;
+    const resolvedCategory = inferDomain(d.jobTitle, d.category);
+    const passwordHash = await bcrypt.hash(d.password, 12);
 
     const user = await prisma.user.create({
       data: {
         email: internalEmail,
         passwordHash,
         fullName,
-        phone: d.phone.trim(),
-        avatarUrl: makeInitialsAvatar(d.firstName.trim(), d.lastName.trim()),
+        phone: canonicalPhone,
+        avatarUrl: makeSafeInitialsAvatar(d.firstName, d.lastName),
         role: d.role,
         plan: "FREE",
         region: d.region,
@@ -115,15 +140,15 @@ export async function POST(req: Request) {
         lat: d.lat,
         lng: d.lng,
         isOnline: false, // Must activate GPS via Disponible toggle
-        isVerified: true,
+        isVerified: false, // Security Fix (M-05): Verified badge granted by Admin / validated payment
         ...(d.role === "TALENT" || d.role === "BOTH"
           ? {
               talentProfile: {
                 create: {
-                  title: d.jobTitle.trim(),
+                  title: d.jobTitle,
                   category: resolvedCategory,
-                  skills: d.jobTitle.trim(),
-                  bio: `${d.jobTitle.trim()} basé(e) à ${d.region} (${d.city}). Disponible sur Ligéyalma.`,
+                  skills: d.jobTitle,
+                  bio: `${d.jobTitle} basé(e) à ${d.region} (${d.city}). Disponible sur Ligéyalma.`,
                   hourlyRate: 0,
                   experienceYears: 2,
                   radiusKm: 15,
@@ -136,8 +161,8 @@ export async function POST(req: Request) {
           ? {
               recruiterProfile: {
                 create: {
-                  companyName: d.companyName?.trim() || `${fullName} (Particulier)`,
-                  companyType: d.companyName?.trim() ? "PME" : "Particulier",
+                  companyName: d.companyName || `${fullName} (Particulier)`,
+                  companyType: d.companyName ? "PME" : "Particulier",
                   sector: resolvedCategory,
                   description: `Compte basé à ${d.region} (${d.city}) sur Ligéyalma.`,
                 },

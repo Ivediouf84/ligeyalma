@@ -123,10 +123,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginDemo = useCallback(
     async (email = "ibou.diouf@ligeyalma.sn") => {
+      if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") {
+        return false;
+      }
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password: "ligeyalma123" }),
+        body: JSON.stringify({ email, password: process.env.NEXT_PUBLIC_DEMO_PASSWORD || "" }),
       });
       if (res.ok) {
         await refreshUser();

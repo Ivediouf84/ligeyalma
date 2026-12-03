@@ -10,8 +10,14 @@ function avatarDataUrl(initials: string, bg: string, fg = "#ffffff") {
 
 async function main() {
   const email = (process.env.ADMIN_EMAIL || "admin@ligeyalma.sn").toLowerCase().trim();
-  const phone = (process.env.ADMIN_PHONE || "+221 77 000 00 00").trim();
-  const password = process.env.ADMIN_PASSWORD || "LigeyalmaAdmin2026!";
+  const phone = (process.env.ADMIN_PHONE || "").trim();
+  const password = process.env.ADMIN_PASSWORD || "";
+
+  if (!phone || password.length < 12) {
+    throw new Error(
+      "Variables ADMIN_PHONE et ADMIN_PASSWORD (>= 12 caractères) obligatoires pour le seed production."
+    );
+  }
 
   console.log("Initialisation production Ligéyalma sur Supabase PostgreSQL...");
 

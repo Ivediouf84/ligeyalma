@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ALL_SENEGAL_PLACES } from "@/lib/senegal-geo";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 
 interface GeoResult {
   id: string;
@@ -13,12 +14,21 @@ interface GeoResult {
   source: "local" | "nominatim";
 }
 
-// Simple in-memory cache so Nominatim free API stays fast and respectful
+// Bounded in-memory cache (max 500 entries) so Nominatim stays fast & prevents OOM DoS (M-08)
+const MAX_GEO_CACHE = 500;
 const geoCache = new Map<string, { ts: number; data: GeoResult[] }>();
+
+function setGeoCache(key: string, data: GeoResult[]) {
+  if (geoCache.size >= MAX_GEO_CACHE) {
+    const oldestKey = geoCache.keys().next().value;
+    if (oldestKey) geoCache.delete(oldestKey);
+  }
+  geoCache.set(key, { ts: Date.now(), data });
+}
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const q = (searchParams.get("q") || "").trim();
+  const q = (searchParams.get("q") || "").trim().slice(0, 80);
 
   if (q.length < 2) {
     return NextResponse.json({ results: [] });
@@ -54,17 +64,23 @@ export async function GET(req: Request) {
     return NextResponse.json({ results: localMatches });
   }
 
-  // 2. Free OpenStreetMap Nominatim API restricted to Senegal (countrycodes=sn)
+  // 2. Check bounded cache before calling external Nominatim
   const cached = geoCache.get(normalized);
   if (cached && Date.now() - cached.ts < 1000 * 60 * 30) {
     return NextResponse.json({ results: [...localMatches, ...cached.data].slice(0, 10) });
+  }
+
+  // Rate limit external OpenStreetMap Nominatim proxy (H-05): max 15 req/min per IP
+  const rl = checkRateLimit(`geo:${getClientIp(req)}`, 15, 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json({ results: localMatches });
   }
 
   try {
     const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=sn&limit=6&q=${encodeURIComponent(q)}`;
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "LigeyalmaSenegalSaaS/1.0 (https://ligeyalma.sn)",
+        "User-Agent": "LigeyalmaSenegalSaaS/1.0 (https://ligeyalma-5z4y.vercel.app)",
         "Accept-Language": "fr",
       },
       signal: AbortSignal.timeout(4500),
@@ -108,7 +124,7 @@ export async function GET(req: Request) {
         };
       });
 
-      geoCache.set(normalized, { ts: Date.now(), data: remoteMatches });
+      setGeoCache(normalized, remoteMatches);
       return NextResponse.json({ results: [...localMatches, ...remoteMatches].slice(0, 10) });
     }
   } catch {

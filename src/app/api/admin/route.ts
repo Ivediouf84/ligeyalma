@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppSettings } from "@/lib/quotas";
@@ -11,6 +12,51 @@ async function requireAdmin() {
   }
   return user;
 }
+
+const adminPatchSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("settings"),
+    data: z.object({
+      maintenanceMode: z.boolean().optional(),
+      maintenanceMessage: z.string().trim().max(500).optional(),
+      allowRegistrations: z.boolean().optional(),
+      requireGpsForOnline: z.boolean().optional(),
+      globalAnnouncement: z.string().trim().max(500).optional(),
+      freeMaxMessages: z.number().int().min(0).max(10000).optional(),
+      freeMaxPublications: z.number().int().min(0).max(10000).optional(),
+      freeMaxProposals: z.number().int().min(0).max(10000).optional(),
+      freeMaxFavorites: z.number().int().min(0).max(10000).optional(),
+      priceTalentFcfa: z.number().int().min(0).max(10_000_000).optional(),
+      priceParticulierFcfa: z.number().int().min(0).max(10_000_000).optional(),
+      priceEntrepriseFcfa: z.number().int().min(0).max(10_000_000).optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal("user"),
+    id: z.string().min(1).max(64),
+    data: z.object({
+      isVerified: z.boolean().optional(),
+      isOnline: z.boolean().optional(),
+      isSuspended: z.boolean().optional(),
+      plan: z.enum(["FREE", "TALENT_1000", "PARTICULIER_1000", "ENTREPRISE_5000"]).optional(),
+      role: z.enum(["TALENT", "RECRUITER", "BOTH"]).optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal("request"),
+    id: z.string().min(1).max(64),
+    data: z.object({
+      status: z.enum(["OPEN", "IN_PROGRESS", "COMPLETED", "CLOSED"]),
+    }),
+  }),
+  z.object({
+    type: z.literal("payment"),
+    id: z.string().min(1).max(64),
+    data: z.object({
+      status: z.enum(["PENDING", "COMPLETED", "REFUNDED"]),
+    }),
+  }),
+]);
 
 export async function GET() {
   try {
@@ -27,6 +73,7 @@ export async function GET() {
         getAppSettings(),
         prisma.user.findMany({
           orderBy: { createdAt: "desc" },
+          take: 500,
           select: {
             id: true,
             email: true,
@@ -58,6 +105,7 @@ export async function GET() {
         }),
         prisma.serviceRequest.findMany({
           orderBy: { createdAt: "desc" },
+          take: 300,
           include: {
             author: { select: { id: true, fullName: true, phone: true } },
             _count: { select: { proposals: true } },
@@ -65,6 +113,7 @@ export async function GET() {
         }),
         prisma.payment.findMany({
           orderBy: { createdAt: "desc" },
+          take: 300,
           include: {
             user: { select: { id: true, fullName: true, phone: true, region: true } },
           },
@@ -78,7 +127,6 @@ export async function GET() {
     const completedPayments = payments.filter((p) => p.status === "COMPLETED");
     const totalRevenueFcfa = completedPayments.reduce((s, p) => s + p.amountFcfa, 0);
 
-    // Region distribution
     const regionMap = new Map<string, number>();
     for (const u of users) {
       regionMap.set(u.region, (regionMap.get(u.region) || 0) + 1);
@@ -87,7 +135,6 @@ export async function GET() {
       .map(([region, count]) => ({ region, count }))
       .sort((a, b) => b.count - a.count);
 
-    // Domain distribution
     const domainMap = new Map<string, number>();
     for (const u of users) {
       const cat = u.talentProfile?.category;
@@ -97,7 +144,6 @@ export async function GET() {
       .map(([domain, count]) => ({ domain, count }))
       .sort((a, b) => b.count - a.count);
 
-    // Revenue by provider & plan
     const providerMap = new Map<string, number>();
     const planRevMap = new Map<string, number>();
     for (const p of completedPayments) {
@@ -155,65 +201,45 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 
-    const body = (await req.json()) as {
-      type: "settings" | "user" | "request" | "payment";
-      id?: string;
-      data: Record<string, unknown>;
-    };
+    const rawBody = await req.json();
+    const parsed = adminPatchSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.errors[0]?.message || "Action admin invalide" },
+        { status: 400 }
+      );
+    }
+
+    const body = parsed.data;
 
     if (body.type === "settings") {
       const d = body.data;
       const updated = await prisma.appSettings.upsert({
         where: { id: "default" },
         create: { id: "default" },
-        update: {
-          ...(typeof d.maintenanceMode === "boolean" ? { maintenanceMode: d.maintenanceMode } : {}),
-          ...(typeof d.maintenanceMessage === "string"
-            ? { maintenanceMessage: d.maintenanceMessage }
-            : {}),
-          ...(typeof d.allowRegistrations === "boolean"
-            ? { allowRegistrations: d.allowRegistrations }
-            : {}),
-          ...(typeof d.requireGpsForOnline === "boolean"
-            ? { requireGpsForOnline: d.requireGpsForOnline }
-            : {}),
-          ...(typeof d.globalAnnouncement === "string"
-            ? { globalAnnouncement: d.globalAnnouncement }
-            : {}),
-          ...(typeof d.freeMaxMessages === "number"
-            ? { freeMaxMessages: Math.max(0, d.freeMaxMessages) }
-            : {}),
-          ...(typeof d.freeMaxPublications === "number"
-            ? { freeMaxPublications: Math.max(0, d.freeMaxPublications) }
-            : {}),
-          ...(typeof d.freeMaxProposals === "number"
-            ? { freeMaxProposals: Math.max(0, d.freeMaxProposals) }
-            : {}),
-          ...(typeof d.freeMaxFavorites === "number"
-            ? { freeMaxFavorites: Math.max(0, d.freeMaxFavorites) }
-            : {}),
-          ...(typeof d.priceTalentFcfa === "number"
-            ? { priceTalentFcfa: Math.max(0, d.priceTalentFcfa) }
-            : {}),
-          ...(typeof d.priceParticulierFcfa === "number"
-            ? { priceParticulierFcfa: Math.max(0, d.priceParticulierFcfa) }
-            : {}),
-          ...(typeof d.priceEntrepriseFcfa === "number"
-            ? { priceEntrepriseFcfa: Math.max(0, d.priceEntrepriseFcfa) }
-            : {}),
-        },
+        update: d,
       });
+      console.info("[ADMIN_AUDIT]", { actor: admin.id, action: "UPDATE_SETTINGS", keys: Object.keys(d) });
       return NextResponse.json({ settings: updated });
     }
 
-    if (body.type === "user" && body.id) {
+    if (body.type === "user") {
       const d = body.data;
-      if (body.id === admin.id && d.isSuspended === true) {
+      const target = await prisma.user.findUnique({
+        where: { id: body.id },
+        select: { id: true, isAdmin: true, phone: true, email: true },
+      });
+      if (!target) {
+        return NextResponse.json({ error: "Utilisateur introuvable" }, { status: 404 });
+      }
+      if ((body.id === admin.id || isAllowedAdminUser(target)) && d.isSuspended === true) {
         return NextResponse.json(
-          { error: "Vous ne pouvez pas suspendre votre propre compte administrateur." },
+          { error: "Impossible de suspendre un compte administrateur autorisé." },
           { status: 400 }
         );
       }
+
+      // Security Fix H-02: explicit `select` — NEVER return `passwordHash`!
       const updated = await prisma.user.update({
         where: { id: body.id },
         data: {
@@ -222,29 +248,42 @@ export async function PATCH(req: Request) {
           ...(typeof d.isSuspended === "boolean"
             ? { isSuspended: d.isSuspended, ...(d.isSuspended ? { isOnline: false } : {}) }
             : {}),
-          ...(typeof d.plan === "string" ? { plan: d.plan } : {}),
-          ...(typeof d.role === "string" ? { role: d.role } : {}),
+          ...(d.plan ? { plan: d.plan } : {}),
+          ...(d.role ? { role: d.role } : {}),
+        },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          phone: true,
+          role: true,
+          plan: true,
+          region: true,
+          city: true,
+          isOnline: true,
+          isVerified: true,
+          isAdmin: true,
+          isSuspended: true,
+          createdAt: true,
         },
       });
+      console.info("[ADMIN_AUDIT]", { actor: admin.id, action: "UPDATE_USER", targetId: body.id, changes: d });
       return NextResponse.json({ user: updated });
     }
 
-    if (body.type === "request" && body.id) {
+    if (body.type === "request") {
       const updated = await prisma.serviceRequest.update({
         where: { id: body.id },
-        data: {
-          ...(typeof body.data.status === "string" ? { status: body.data.status } : {}),
-        },
+        data: { status: body.data.status },
       });
+      console.info("[ADMIN_AUDIT]", { actor: admin.id, action: "UPDATE_REQUEST", targetId: body.id, status: body.data.status });
       return NextResponse.json({ request: updated });
     }
 
-    if (body.type === "payment" && body.id) {
+    if (body.type === "payment") {
       const updated = await prisma.payment.update({
         where: { id: body.id },
-        data: {
-          ...(typeof body.data.status === "string" ? { status: body.data.status } : {}),
-        },
+        data: { status: body.data.status },
       });
       if (body.data.status === "COMPLETED") {
         await prisma.user.update({
@@ -252,6 +291,7 @@ export async function PATCH(req: Request) {
           data: { plan: updated.planCode, isVerified: true },
         });
       }
+      console.info("[ADMIN_AUDIT]", { actor: admin.id, action: "UPDATE_PAYMENT", targetId: body.id, status: body.data.status });
       return NextResponse.json({ payment: updated });
     }
 
@@ -278,18 +318,27 @@ export async function DELETE(req: Request) {
     }
 
     if (type === "user") {
-      if (id === admin.id) {
+      const target = await prisma.user.findUnique({
+        where: { id },
+        select: { id: true, isAdmin: true, phone: true, email: true },
+      });
+      if (!target) {
+        return NextResponse.json({ error: "Utilisateur introuvable" }, { status: 404 });
+      }
+      if (id === admin.id || isAllowedAdminUser(target)) {
         return NextResponse.json(
-          { error: "Impossible de supprimer votre propre compte administrateur." },
+          { error: "Impossible de supprimer un compte administrateur autorisé." },
           { status: 400 }
         );
       }
       await prisma.user.delete({ where: { id } });
+      console.info("[ADMIN_AUDIT]", { actor: admin.id, action: "DELETE_USER", targetId: id });
       return NextResponse.json({ ok: true });
     }
 
     if (type === "request") {
       await prisma.serviceRequest.delete({ where: { id } });
+      console.info("[ADMIN_AUDIT]", { actor: admin.id, action: "DELETE_REQUEST", targetId: id });
       return NextResponse.json({ ok: true });
     }
 

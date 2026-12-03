@@ -1,6 +1,7 @@
 export interface CredibilityCheckInput {
   avatarUrl?: string | null;
   phone?: string | null;
+  hasPhone?: boolean;
   fullName?: string | null;
   jobTitle?: string | null;
   skills?: string | null;
@@ -45,7 +46,10 @@ export function computeProfileCredibility(
       id: "contact",
       label: "Identité & téléphone renseignés",
       points: 10,
-      done: Boolean(input.fullName?.trim() && input.phone && input.phone.trim().length >= 8),
+      done: Boolean(
+        input.fullName?.trim() &&
+          (input.hasPhone || (input.phone && input.phone.trim().length >= 8))
+      ),
     },
     {
       id: "job",

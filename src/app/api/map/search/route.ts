@@ -2,18 +2,39 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { haversineDistanceKm } from "@/lib/geo";
+import { roundPublicCoord } from "@/lib/security";
+
+function parseFiniteFloat(raw: string | null, fallback: number, min: number, max: number): number {
+  const n = parseFloat(raw || "");
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function buildBoundingBox(lat: number, lng: number, radiusKm: number) {
+  if (radiusKm >= 400) return {};
+  const latDelta = radiusKm / 111.0 + 0.05;
+  const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+  const lngDelta = radiusKm / (111.0 * cosLat) + 0.05;
+  return {
+    lat: { gte: lat - latDelta, lte: lat + latDelta },
+    lng: { gte: lng - lngDelta, lte: lng + lngDelta },
+  };
+}
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const mode = searchParams.get("mode") === "recruiters" ? "recruiters" : "talents";
-    const lat = parseFloat(searchParams.get("lat") || "14.6928");
-    const lng = parseFloat(searchParams.get("lng") || "-17.4467");
-    const radiusKm = parseFloat(searchParams.get("radiusKm") || "20");
-    const q = (searchParams.get("q") || "").trim().toLowerCase();
-    const category = searchParams.get("category") || "";
-    const trade = (searchParams.get("trade") || searchParams.get("skill") || "").trim().toLowerCase();
-    const companyType = searchParams.get("companyType") || "";
+    const lat = parseFiniteFloat(searchParams.get("lat"), 14.6928, -90, 90);
+    const lng = parseFiniteFloat(searchParams.get("lng"), -17.4467, -180, 180);
+    const radiusKm = parseFiniteFloat(searchParams.get("radiusKm"), 20, 0.1, 1000);
+    const q = (searchParams.get("q") || "").trim().slice(0, 100).toLowerCase();
+    const category = (searchParams.get("category") || "").slice(0, 120);
+    const trade = (searchParams.get("trade") || searchParams.get("skill") || "")
+      .trim()
+      .slice(0, 100)
+      .toLowerCase();
+    const companyType = (searchParams.get("companyType") || "").slice(0, 80);
     const sort = searchParams.get("sort") || "distance";
 
     const currentUser = await getCurrentUser();
@@ -26,10 +47,47 @@ export async function GET(req: Request) {
       favs.forEach((f) => favoriteSet.add(f.targetId));
     }
 
+    const bbox = buildBoundingBox(lat, lng, radiusKm);
+
     if (mode === "talents") {
       const users = await prisma.user.findMany({
-        where: { talentProfile: { isNot: null }, isSuspended: false },
-        include: { talentProfile: true },
+        where: {
+          talentProfile: { isNot: null },
+          isSuspended: false,
+          ...bbox,
+        },
+        take: 300,
+        select: {
+          id: true,
+          fullName: true,
+          avatarUrl: true,
+          phone: true,
+          region: true,
+          department: true,
+          city: true,
+          neighborhood: true,
+          lat: true,
+          lng: true,
+          isOnline: true,
+          isVerified: true,
+          plan: true,
+          talentProfile: {
+            select: {
+              title: true,
+              category: true,
+              skills: true,
+              bio: true,
+              hourlyRate: true,
+              experienceYears: true,
+              availability: true,
+              completedJobs: true,
+              responseRate: true,
+              ratingAvg: true,
+              ratingCount: true,
+              paymentMethods: true,
+            },
+          },
+        },
       });
 
       let items = users
@@ -42,13 +100,14 @@ export async function GET(req: Request) {
             mode: "talent" as const,
             fullName: u.fullName,
             avatarUrl: u.avatarUrl,
-            phone: u.phone,
+            // Privacy Fix (H-03): never expose raw phone or exact home GPS to unauthenticated scrapers
+            phone: currentUser ? u.phone : null,
             region: u.region,
             department: u.department,
             city: u.city,
             neighborhood: u.neighborhood,
-            lat: u.lat,
-            lng: u.lng,
+            lat: currentUser ? u.lat : roundPublicCoord(u.lat),
+            lng: currentUser ? u.lng : roundPublicCoord(u.lng),
             isOnline: u.isOnline,
             isVerified: u.isVerified,
             plan: u.plan,
@@ -113,8 +172,26 @@ export async function GET(req: Request) {
       });
     } else {
       const users = await prisma.user.findMany({
-        where: { recruiterProfile: { isNot: null }, isSuspended: false },
-        include: {
+        where: {
+          recruiterProfile: { isNot: null },
+          isSuspended: false,
+          ...bbox,
+        },
+        take: 300,
+        select: {
+          id: true,
+          fullName: true,
+          avatarUrl: true,
+          phone: true,
+          region: true,
+          department: true,
+          city: true,
+          neighborhood: true,
+          lat: true,
+          lng: true,
+          isOnline: true,
+          isVerified: true,
+          plan: true,
           recruiterProfile: true,
           serviceRequests: { where: { status: "OPEN" }, select: { id: true, title: true } },
         },
@@ -130,13 +207,13 @@ export async function GET(req: Request) {
             mode: "recruiter" as const,
             fullName: u.fullName,
             avatarUrl: u.avatarUrl,
-            phone: u.phone,
+            phone: currentUser ? u.phone : null,
             region: u.region,
             department: u.department,
             city: u.city,
             neighborhood: u.neighborhood,
-            lat: u.lat,
-            lng: u.lng,
+            lat: currentUser ? u.lat : roundPublicCoord(u.lat),
+            lng: currentUser ? u.lng : roundPublicCoord(u.lng),
             isOnline: u.isOnline,
             isVerified: u.isVerified,
             plan: u.plan,

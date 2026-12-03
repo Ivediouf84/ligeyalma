@@ -2,24 +2,65 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { haversineDistanceKm } from "@/lib/geo";
 
+function parseFiniteFloat(raw: string | null, fallback: number, min: number, max: number): number {
+  const n = parseFloat(raw || "");
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const need = (searchParams.get("need") || "").trim().toLowerCase();
-    const category = searchParams.get("category") || "Tous les domaines";
-    const lat = parseFloat(searchParams.get("lat") || "14.6928");
-    const lng = parseFloat(searchParams.get("lng") || "-17.4467");
-    const radiusKm = parseFloat(searchParams.get("radiusKm") || "15");
-    const maxRate = parseInt(searchParams.get("maxRate") || "50000", 10);
+    const need = (searchParams.get("need") || "").trim().slice(0, 160).toLowerCase();
+    const category = (searchParams.get("category") || "Tous les domaines").slice(0, 120);
+    const lat = parseFiniteFloat(searchParams.get("lat"), 14.6928, -90, 90);
+    const lng = parseFiniteFloat(searchParams.get("lng"), -17.4467, -180, 180);
+    const radiusKm = parseFiniteFloat(searchParams.get("radiusKm"), 15, 0.5, 500);
+    const maxRate = Math.round(parseFiniteFloat(searchParams.get("maxRate"), 50000, 0, 10_000_000));
 
+    const effectiveRadius = Math.max(radiusKm, 25);
+    const latDelta = effectiveRadius / 111.0 + 0.05;
+    const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+    const lngDelta = effectiveRadius / (111.0 * cosLat) + 0.05;
+
+    // Filter suspended accounts + apply SQL bounding box + cap rows (M-08, M-09)
     const talents = await prisma.user.findMany({
-      where: { talentProfile: { isNot: null } },
-      include: { talentProfile: true },
+      where: {
+        talentProfile: { isNot: null },
+        isSuspended: false,
+        lat: { gte: lat - latDelta, lte: lat + latDelta },
+        lng: { gte: lng - lngDelta, lte: lng + lngDelta },
+      },
+      take: 300,
+      select: {
+        id: true,
+        fullName: true,
+        avatarUrl: true,
+        city: true,
+        neighborhood: true,
+        lat: true,
+        lng: true,
+        isOnline: true,
+        isVerified: true,
+        talentProfile: {
+          select: {
+            title: true,
+            category: true,
+            skills: true,
+            bio: true,
+            hourlyRate: true,
+            ratingAvg: true,
+            ratingCount: true,
+            availability: true,
+          },
+        },
+      },
     });
 
     const keywords = need
       .split(/[\s,;.]+/)
-      .filter((w) => w.length >= 3);
+      .filter((w) => w.length >= 3)
+      .slice(0, 15);
 
     const matches = talents
       .filter((u) => u.talentProfile)
@@ -27,7 +68,6 @@ export async function GET(req: Request) {
         const tp = u.talentProfile!;
         const distanceKm = haversineDistanceKm(lat, lng, u.lat, u.lng);
 
-        // Compute transparent AI match score (0-99)
         let score = 45;
         const reasons: string[] = [];
 
@@ -87,7 +127,7 @@ export async function GET(req: Request) {
           reasons: reasons.slice(0, 3),
         };
       })
-      .filter((m) => m.distanceKm <= Math.max(radiusKm, 25))
+      .filter((m) => m.distanceKm <= effectiveRadius)
       .sort((a, b) => b.matchScore - a.matchScore || a.distanceKm - b.distanceKm)
       .slice(0, 8);
 

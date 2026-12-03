@@ -204,10 +204,11 @@ export default function InscriptionPage() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
+              maxLength={72}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Min. 6 caractères"
+              placeholder="Min. 8 caractères"
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
             />
           </div>
@@ -219,7 +220,8 @@ export default function InscriptionPage() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
+              maxLength={72}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Répétez le mot de passe"

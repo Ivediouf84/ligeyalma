@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppSettings, isPaidPlan } from "@/lib/quotas";
+import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
 
 export async function GET(req: Request) {
   try {
@@ -19,6 +20,7 @@ export async function GET(req: Request) {
         OR: [{ senderId: user.id }, { receiverId: user.id }],
       },
       orderBy: { createdAt: "desc" },
+      take: 300,
       include: {
         sender: {
           select: {
@@ -100,9 +102,9 @@ export async function GET(req: Request) {
     let activePeer = null;
     let thread: typeof allMessages = [];
 
-    if (targetPeerId) {
-      const peerUser = await prisma.user.findUnique({
-        where: { id: targetPeerId },
+    if (targetPeerId && targetPeerId !== user.id) {
+      const peerUser = await prisma.user.findFirst({
+        where: { id: targetPeerId, isSuspended: false },
         select: {
           id: true,
           fullName: true,
@@ -118,46 +120,49 @@ export async function GET(req: Request) {
       });
       activePeer = peerUser;
 
-      await prisma.message.updateMany({
-        where: { senderId: targetPeerId, receiverId: user.id, isRead: false },
-        data: { isRead: true },
-      });
+      if (peerUser) {
+        await prisma.message.updateMany({
+          where: { senderId: targetPeerId, receiverId: user.id, isRead: false },
+          data: { isRead: true },
+        });
 
-      thread = await prisma.message.findMany({
-        where: {
-          OR: [
-            { senderId: user.id, receiverId: targetPeerId },
-            { senderId: targetPeerId, receiverId: user.id },
-          ],
-        },
-        orderBy: { createdAt: "asc" },
-        include: {
-          sender: {
-            select: {
-              id: true,
-              fullName: true,
-              avatarUrl: true,
-              city: true,
-              neighborhood: true,
-              isOnline: true,
-              talentProfile: { select: { title: true } },
-              recruiterProfile: { select: { companyName: true } },
+        thread = await prisma.message.findMany({
+          where: {
+            OR: [
+              { senderId: user.id, receiverId: targetPeerId },
+              { senderId: targetPeerId, receiverId: user.id },
+            ],
+          },
+          orderBy: { createdAt: "asc" },
+          take: 200,
+          include: {
+            sender: {
+              select: {
+                id: true,
+                fullName: true,
+                avatarUrl: true,
+                city: true,
+                neighborhood: true,
+                isOnline: true,
+                talentProfile: { select: { title: true } },
+                recruiterProfile: { select: { companyName: true } },
+              },
+            },
+            receiver: {
+              select: {
+                id: true,
+                fullName: true,
+                avatarUrl: true,
+                city: true,
+                neighborhood: true,
+                isOnline: true,
+                talentProfile: { select: { title: true } },
+                recruiterProfile: { select: { companyName: true } },
+              },
             },
           },
-          receiver: {
-            select: {
-              id: true,
-              fullName: true,
-              avatarUrl: true,
-              city: true,
-              neighborhood: true,
-              isOnline: true,
-              talentProfile: { select: { title: true } },
-              recruiterProfile: { select: { companyName: true } },
-            },
-          },
-        },
-      });
+        });
+      }
     }
 
     return NextResponse.json({
@@ -172,8 +177,8 @@ export async function GET(req: Request) {
 }
 
 const sendSchema = z.object({
-  receiverId: z.string().min(1),
-  content: z.string().min(1, "Message vide").max(2000),
+  receiverId: z.string().trim().min(1).max(64),
+  content: z.string().trim().min(1, "Message vide").max(2000),
 });
 
 export async function POST(req: Request) {
@@ -183,20 +188,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Connectez-vous pour envoyer un message" }, { status: 401 });
     }
 
-    if (!isPaidPlan(user.plan)) {
-      const [settings, sentCount] = await Promise.all([
-        getAppSettings(),
-        prisma.message.count({ where: { senderId: user.id } }),
-      ]);
-      if (sentCount >= settings.freeMaxMessages) {
-        return NextResponse.json(
-          {
-            code: "QUOTA_EXCEEDED",
-            error: `Limite du Plan Gratuit atteinte (${sentCount}/${settings.freeMaxMessages} messages). Activez votre Pass (1 000 FCFA ou 5 000 FCFA) pour continuer en illimité.`,
-          },
-          { status: 402 }
-        );
-      }
+    const maintenanceMsg = await checkMaintenanceBlock(user);
+    if (maintenanceMsg) {
+      return NextResponse.json({ error: maintenanceMsg }, { status: 503 });
+    }
+
+    const rl = checkRateLimit(`msg:${user.id}:${getClientIp(req)}`, 30, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Trop de messages envoyés en peu de temps. Patientez quelques instants." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
     }
 
     const body = await req.json();
@@ -205,15 +207,50 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: parsed.error.errors[0]?.message }, { status: 400 });
     }
 
-    const msg = await prisma.message.create({
-      data: {
-        senderId: user.id,
-        receiverId: parsed.data.receiverId,
-        content: parsed.data.content.trim(),
-      },
+    if (parsed.data.receiverId === user.id) {
+      return NextResponse.json(
+        { error: "Vous ne pouvez pas vous envoyer un message à vous-même." },
+        { status: 400 }
+      );
+    }
+
+    const receiver = await prisma.user.findFirst({
+      where: { id: parsed.data.receiverId, isSuspended: false },
+      select: { id: true },
+    });
+    if (!receiver) {
+      return NextResponse.json({ error: "Destinataire introuvable." }, { status: 404 });
+    }
+
+    const settings = await getAppSettings();
+    const txResult = await prisma.$transaction(async (tx) => {
+      if (!isPaidPlan(user.plan)) {
+        const sentCount = await tx.message.count({ where: { senderId: user.id } });
+        if (sentCount >= settings.freeMaxMessages) {
+          return { quotaExceeded: true as const, sentCount };
+        }
+      }
+      const msg = await tx.message.create({
+        data: {
+          senderId: user.id,
+          receiverId: receiver.id,
+          content: parsed.data.content,
+        },
+      });
+      return { quotaExceeded: false as const, msg };
     });
 
-    return NextResponse.json({ message: msg }, { status: 201 });
+    if (txResult.quotaExceeded) {
+      return NextResponse.json(
+        {
+          code: "QUOTA_EXCEEDED",
+          error: `Limite du Plan Gratuit atteinte (${txResult.sentCount}/${settings.freeMaxMessages} messages). Activez votre Pass (1 000 FCFA ou 5 000 FCFA) pour continuer en illimité.`,
+        },
+        { status: 402 }
+      );
+    }
+
+    return NextResponse.json({ message: txResult.msg }, { status: 201 });
   } catch (error) {
     console.error("POST /api/messages error:", error);
     return NextResponse.json({ error: "Erreur envoi message" }, { status: 500 });

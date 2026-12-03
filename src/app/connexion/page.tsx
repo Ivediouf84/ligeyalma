@@ -92,11 +92,11 @@ export default function ConnexionPage() {
         </button>
       </form>
 
-      {process.env.NEXT_PUBLIC_DEMO_MODE !== "false" && (
+      {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
         <div className="border-t border-slate-100 pt-4 space-y-2">
           <p className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-brand-600" />
-            Comptes démo instantanés (mot de passe : ligeyalma123)
+            Comptes démo locaux (mode développement uniquement)
           </p>
           <div className="grid grid-cols-1 gap-2">
             <button

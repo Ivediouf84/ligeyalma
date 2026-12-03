@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppSettings, isPaidPlan } from "@/lib/quotas";
+import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
 
 export async function GET(
   _req: Request,
@@ -10,21 +11,24 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    const request = await prisma.serviceRequest.findUnique({
-      where: { id },
+    const currentUser = await getCurrentUser();
+
+    const request = await prisma.serviceRequest.findFirst({
+      where: { id, author: { isSuspended: false } },
       include: {
         author: {
           select: {
             id: true,
             fullName: true,
             avatarUrl: true,
-            phone: true,
+            ...(currentUser ? { phone: true } : {}),
             city: true,
             neighborhood: true,
             isVerified: true,
             recruiterProfile: true,
           },
         },
+        _count: { select: { proposals: true } },
         proposals: {
           orderBy: { createdAt: "desc" },
           include: {
@@ -47,7 +51,20 @@ export async function GET(
     if (!request) {
       return NextResponse.json({ error: "Demande introuvable" }, { status: 404 });
     }
-    return NextResponse.json({ request });
+
+    // Privacy Fix (H-03): Only the request author sees all proposals; a talent only sees their own proposal
+    const visibleProposals = !currentUser
+      ? []
+      : request.authorId === currentUser.id
+      ? request.proposals
+      : request.proposals.filter((p) => p.talentId === currentUser.id);
+
+    return NextResponse.json({
+      request: {
+        ...request,
+        proposals: visibleProposals,
+      },
+    });
   } catch (error) {
     console.error("GET /api/requests/[id] error:", error);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
@@ -55,9 +72,9 @@ export async function GET(
 }
 
 const proposalSchema = z.object({
-  proposedPrice: z.number().min(1000, "Montant FCFA requis"),
-  deliveryDelay: z.string().min(2, "Délai requis"),
-  message: z.string().min(10, "Présentez votre proposition (min. 10 caractères)"),
+  proposedPrice: z.number().int().min(1000, "Montant FCFA requis").max(100_000_000),
+  deliveryDelay: z.string().trim().min(2, "Délai requis").max(80),
+  message: z.string().trim().min(10, "Présentez votre proposition (min. 10 caractères)").max(2000),
 });
 
 export async function POST(
@@ -70,6 +87,19 @@ export async function POST(
       return NextResponse.json({ error: "Connectez-vous pour envoyer un devis" }, { status: 401 });
     }
 
+    const maintenanceMsg = await checkMaintenanceBlock(user);
+    if (maintenanceMsg) {
+      return NextResponse.json({ error: maintenanceMsg }, { status: 503 });
+    }
+
+    const rl = checkRateLimit(`proposal:${user.id}:${getClientIp(req)}`, 20, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Trop de devis envoyés. Veuillez patienter quelques minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
+
     if (user.role === "RECRUITER") {
       return NextResponse.json(
         {
@@ -80,29 +110,18 @@ export async function POST(
       );
     }
 
-    if (!isPaidPlan(user.plan)) {
-      const [settings, propCount] = await Promise.all([
-        getAppSettings(),
-        prisma.proposal.count({ where: { talentId: user.id } }),
-      ]);
-      if (propCount >= settings.freeMaxProposals) {
-        return NextResponse.json(
-          {
-            code: "QUOTA_EXCEEDED",
-            error: `Limite du Plan Gratuit atteinte (${propCount}/${settings.freeMaxProposals} devis). Activez votre Pass Chercheur de Travail (1 000 FCFA) pour répondre en illimité.`,
-          },
-          { status: 402 }
-        );
-      }
-    }
     const { id } = await context.params;
-
-    const existingReq = await prisma.serviceRequest.findUnique({ where: { id } });
+    const existingReq = await prisma.serviceRequest.findFirst({
+      where: { id, author: { isSuspended: false } },
+    });
     if (!existingReq) {
       return NextResponse.json({ error: "Demande introuvable" }, { status: 404 });
     }
     if (existingReq.authorId === user.id) {
       return NextResponse.json({ error: "Vous ne pouvez pas postuler à votre propre demande" }, { status: 400 });
+    }
+    if (existingReq.status !== "OPEN") {
+      return NextResponse.json({ error: "Cette demande n'accepte plus de nouveaux devis." }, { status: 400 });
     }
 
     const body = await req.json();
@@ -111,38 +130,78 @@ export async function POST(
       return NextResponse.json({ error: parsed.error.errors[0]?.message }, { status: 400 });
     }
 
-    const proposal = await prisma.proposal.upsert({
-      where: { requestId_talentId: { requestId: id, talentId: user.id } },
-      update: {
-        proposedPrice: parsed.data.proposedPrice,
-        deliveryDelay: parsed.data.deliveryDelay.trim(),
-        message: parsed.data.message.trim(),
-        status: "PENDING",
-      },
-      create: {
-        requestId: id,
-        talentId: user.id,
-        proposedPrice: parsed.data.proposedPrice,
-        deliveryDelay: parsed.data.deliveryDelay.trim(),
-        message: parsed.data.message.trim(),
-      },
+    // Atomic quota check + upsert inside transaction (prevents TOCTOU race condition B-04)
+    const settings = await getAppSettings();
+    const result = await prisma.$transaction(async (tx) => {
+      const existingProposal = await tx.proposal.findUnique({
+        where: { requestId_talentId: { requestId: id, talentId: user.id } },
+      });
+
+      if (!existingProposal && !isPaidPlan(user.plan)) {
+        const propCount = await tx.proposal.count({ where: { talentId: user.id } });
+        if (propCount >= settings.freeMaxProposals) {
+          return {
+            quotaExceeded: true as const,
+            propCount,
+          };
+        }
+      }
+
+      const proposal = await tx.proposal.upsert({
+        where: { requestId_talentId: { requestId: id, talentId: user.id } },
+        update: {
+          proposedPrice: parsed.data.proposedPrice,
+          deliveryDelay: parsed.data.deliveryDelay,
+          message: parsed.data.message,
+          status: "PENDING",
+        },
+        create: {
+          requestId: id,
+          talentId: user.id,
+          proposedPrice: parsed.data.proposedPrice,
+          deliveryDelay: parsed.data.deliveryDelay,
+          message: parsed.data.message,
+        },
+      });
+
+      // Notify author in messages
+      await tx.message.create({
+        data: {
+          senderId: user.id,
+          receiverId: existingReq.authorId,
+          content: `Nouveau devis pour "${existingReq.title}" : ${new Intl.NumberFormat("fr-SN").format(parsed.data.proposedPrice)} FCFA (${parsed.data.deliveryDelay}) — ${parsed.data.message}`,
+        },
+      });
+
+      return { quotaExceeded: false as const, proposal };
     });
 
-    // Also notify author in messages
-    await prisma.message.create({
-      data: {
-        senderId: user.id,
-        receiverId: existingReq.authorId,
-        content: `Nouveau devis pour "${existingReq.title}" : ${new Intl.NumberFormat("fr-SN").format(parsed.data.proposedPrice)} FCFA (${parsed.data.deliveryDelay}) — ${parsed.data.message.trim()}`,
-      },
-    });
+    if (result.quotaExceeded) {
+      return NextResponse.json(
+        {
+          code: "QUOTA_EXCEEDED",
+          error: `Limite du Plan Gratuit atteinte (${result.propCount}/${settings.freeMaxProposals} devis). Activez votre Pass Chercheur de Travail (1 000 FCFA) pour répondre en illimité.`,
+        },
+        { status: 402 }
+      );
+    }
 
-    return NextResponse.json({ proposal }, { status: 201 });
+    return NextResponse.json({ proposal: result.proposal }, { status: 201 });
   } catch (error) {
     console.error("POST /api/requests/[id] proposal error:", error);
     return NextResponse.json({ error: "Erreur lors de l'envoi du devis" }, { status: 500 });
   }
 }
+
+const patchRequestSchema = z.union([
+  z.object({
+    proposalId: z.string().min(1).max(64),
+    action: z.enum(["ACCEPT", "REJECT"]),
+  }),
+  z.object({
+    status: z.enum(["OPEN", "IN_PROGRESS", "COMPLETED", "CLOSED"]),
+  }),
+]);
 
 export async function PATCH(
   req: Request,
@@ -153,26 +212,46 @@ export async function PATCH(
     if (!user) {
       return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
     }
+
+    const maintenanceMsg = await checkMaintenanceBlock(user);
+    if (maintenanceMsg) {
+      return NextResponse.json({ error: maintenanceMsg }, { status: 503 });
+    }
+
     const { id } = await context.params;
     const existingReq = await prisma.serviceRequest.findUnique({ where: { id } });
     if (!existingReq || existingReq.authorId !== user.id) {
       return NextResponse.json({ error: "Action non autorisée" }, { status: 403 });
     }
 
-    const body = (await req.json()) as {
-      proposalId?: string;
-      action?: "ACCEPT" | "REJECT";
-      status?: string;
-    };
+    const body = await req.json();
+    const parsed = patchRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.errors[0]?.message || "Paramètres invalides" },
+        { status: 400 }
+      );
+    }
 
-    if (body.proposalId && body.action) {
-      const status = body.action === "ACCEPT" ? "ACCEPTED" : "REJECTED";
+    if ("proposalId" in parsed.data) {
+      // IDOR Fix (H-01): Verify proposal strictly belongs to THIS service request `id`
+      const targetProposal = await prisma.proposal.findFirst({
+        where: { id: parsed.data.proposalId, requestId: id },
+      });
+      if (!targetProposal) {
+        return NextResponse.json(
+          { error: "Devis introuvable pour cette demande" },
+          { status: 404 }
+        );
+      }
+
+      const status = parsed.data.action === "ACCEPT" ? "ACCEPTED" : "REJECTED";
       const updated = await prisma.proposal.update({
-        where: { id: body.proposalId },
+        where: { id: targetProposal.id },
         data: { status },
       });
 
-      if (body.action === "ACCEPT") {
+      if (parsed.data.action === "ACCEPT") {
         await prisma.serviceRequest.update({
           where: { id },
           data: { status: "IN_PROGRESS" },
@@ -188,15 +267,11 @@ export async function PATCH(
       return NextResponse.json({ proposal: updated });
     }
 
-    if (body.status) {
-      const updatedReq = await prisma.serviceRequest.update({
-        where: { id },
-        data: { status: body.status },
-      });
-      return NextResponse.json({ request: updatedReq });
-    }
-
-    return NextResponse.json({ error: "Paramètres manquants" }, { status: 400 });
+    const updatedReq = await prisma.serviceRequest.update({
+      where: { id },
+      data: { status: parsed.data.status },
+    });
+    return NextResponse.json({ request: updatedReq });
   } catch (error) {
     console.error("PATCH /api/requests/[id] error:", error);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });

@@ -139,10 +139,26 @@ function PaiementContent() {
           <div className="h-14 w-14 rounded-full bg-emerald-100 text-brand-600 flex items-center justify-center mx-auto">
             <ShieldCheck className="h-8 w-8" />
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Paiement confirmé !</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            {receipt.status === "COMPLETED"
+              ? "Paiement confirmé !"
+              : "Demande de paiement enregistrée"}
+          </h1>
           <p className="text-sm text-slate-600">
-            Votre forfait <strong className="text-brand-700">{receipt.planLabel}</strong> (
-            <strong>{formatFCFA(receipt.amountFcfa)}</strong>) est désormais actif en illimité.
+            {receipt.status === "COMPLETED" ? (
+              <>
+                Votre forfait <strong className="text-brand-700">{receipt.planLabel}</strong> (
+                <strong>{formatFCFA(receipt.amountFcfa)}</strong>) est désormais actif en illimité.
+              </>
+            ) : (
+              <>
+                Votre demande pour <strong className="text-brand-700">{receipt.planLabel}</strong> (
+                <strong>{formatFCFA(receipt.amountFcfa)}</strong>) est en statut{" "}
+                <strong className="text-amber-700">En attente de validation</strong>. Votre forfait
+                sera activé dès réception de la confirmation Mobile Money / Administrateur (référence{" "}
+                <strong>{receipt.reference}</strong>).
+              </>
+            )}
           </p>
 
           <div className="max-w-md mx-auto rounded-xl bg-slate-50 border border-slate-200 p-4 text-left text-xs space-y-2">

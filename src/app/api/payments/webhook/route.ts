@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
+import { safeEqualStrings } from "@/lib/security";
 
 function sha256(value: string): string {
   return crypto.createHash("sha256").update(value).digest("hex");
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
     const apiSecret = process.env.PAYTECH_API_SECRET;
     if (!apiKey || !apiSecret) {
       return NextResponse.json(
-        { error: "PAYTECH_API_KEY / PAYTECH_API_SECRET non configurées" },
+        { error: "Passerelle IPN non configurée" },
         { status: 500 }
       );
     }
@@ -33,22 +34,22 @@ export async function POST(req: Request) {
       });
     }
 
-    // Verify PayTech cryptographic authenticity
+    // Constant-time cryptographic verification (H-07)
     const expectedKeyHash = sha256(apiKey);
     const expectedSecretHash = sha256(apiSecret);
 
     if (
-      payload.api_key_sha256 !== expectedKeyHash ||
-      payload.api_secret_sha256 !== expectedSecretHash
+      !safeEqualStrings(payload.api_key_sha256, expectedKeyHash) ||
+      !safeEqualStrings(payload.api_secret_sha256, expectedSecretHash)
     ) {
       return NextResponse.json({ error: "Signature IPN invalide" }, { status: 403 });
     }
 
-    const refCommand = payload.ref_command;
-    const typeEvent = payload.type_event;
+    const refCommand = payload.ref_command?.trim();
+    const typeEvent = payload.type_event?.trim();
 
-    if (!refCommand) {
-      return NextResponse.json({ error: "ref_command manquant" }, { status: 400 });
+    if (!refCommand || !typeEvent) {
+      return NextResponse.json({ error: "Paramètres IPN manquants" }, { status: 400 });
     }
 
     const payment = await prisma.payment.findUnique({
@@ -59,7 +60,25 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Transaction introuvable" }, { status: 404 });
     }
 
+    // Idempotency guard: already finalized payments are never overwritten
+    if (payment.status === "COMPLETED") {
+      return NextResponse.json({ ok: true, idempotent: true });
+    }
+
     if (typeEvent === "sale_complete") {
+      // Verify paid amount & currency match server-side record (H-07)
+      const paidPrice = Number(payload.item_price);
+      const currency = (payload.currency || "XOF").toUpperCase();
+      if (!Number.isFinite(paidPrice) || paidPrice !== payment.amountFcfa || currency !== "XOF") {
+        console.error("PayTech IPN mismatch:", {
+          refCommand,
+          expected: payment.amountFcfa,
+          received: paidPrice,
+          currency,
+        });
+        return NextResponse.json({ error: "Montant ou devise incohérents" }, { status: 400 });
+      }
+
       await prisma.$transaction([
         prisma.payment.update({
           where: { id: payment.id },
@@ -73,7 +92,7 @@ export async function POST(req: Request) {
           },
         }),
       ]);
-    } else if (typeEvent === "sale_canceled") {
+    } else if (typeEvent === "sale_canceled" && payment.status === "PENDING") {
       await prisma.payment.update({
         where: { id: payment.id },
         data: { status: "REFUNDED" },

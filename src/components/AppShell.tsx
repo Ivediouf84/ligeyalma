@@ -182,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             ) : (
               <div className="flex items-center gap-1.5">
-                {process.env.NEXT_PUBLIC_DEMO_MODE !== "false" && (
+                {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
                   <button
                     onClick={handleQuickDemo}
                     disabled={demoLoading}
