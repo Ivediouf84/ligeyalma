@@ -135,6 +135,12 @@ export default function ProfilPage() {
         .then((data) => {
           setMyRequests(data.myRequests || []);
           setMyProposals(data.myProposals || []);
+          if (data.portfolioImage1 !== undefined) {
+            setPortfolioImage1(data.portfolioImage1 || null);
+          }
+          if (data.portfolioImage2 !== undefined) {
+            setPortfolioImage2(data.portfolioImage2 || null);
+          }
         })
         .catch(() => {})
         .finally(() => setLoadingActivity(false));
@@ -181,7 +187,7 @@ export default function ProfilPage() {
     setSavedMsg(null);
     setUploadingPhoto(true);
     try {
-      const compressed = await compressImageToDataUrl(file, 360, 360, 0.82);
+      const compressed = await compressImageToDataUrl(file, 256, 256, 0.75);
       setAvatarUrl(compressed);
       // Instant auto-save to Supabase PostgreSQL so photo NEVER disappears on reload/reconnection
       const res = await fetch("/api/profile", {
@@ -216,7 +222,7 @@ export default function ProfilPage() {
     setUploadingPhoto(true);
     const prevValue = slot === 1 ? portfolioImage1 : portfolioImage2;
     try {
-      const compressed = await compressImageToDataUrl(file, 900, 700, 0.78);
+      const compressed = await compressImageToDataUrl(file, 720, 540, 0.72);
       if (slot === 1) setPortfolioImage1(compressed);
       else setPortfolioImage2(compressed);
 
@@ -326,8 +332,7 @@ export default function ProfilPage() {
                 skills,
                 bio,
                 achievements: achievements.trim(),
-                portfolioImage1,
-                portfolioImage2,
+                ...(!loadingActivity ? { portfolioImage1, portfolioImage2 } : {}),
                 experienceYears: Math.max(0, Number(experienceYears) || 0),
                 hourlyRate: hourlyRate.trim() === "" ? 0 : Math.max(0, Number(hourlyRate) || 0),
                 radiusKm: Number(radiusKm) || 15,

@@ -166,10 +166,17 @@ export async function GET(req: Request) {
           ? Math.round((items.reduce((s, i) => s + i.ratingAvg, 0) / items.length) * 10) / 10
           : 4.8;
 
-      return NextResponse.json({
-        items,
-        stats: { total: items.length, onlineCount, avgRating, responseRate: 98 },
-      });
+      const cacheHeader = currentUser
+        ? "private, no-store"
+        : "public, s-maxage=30, stale-while-revalidate=120";
+
+      return NextResponse.json(
+        {
+          items,
+          stats: { total: items.length, onlineCount, avgRating, responseRate: 98 },
+        },
+        { headers: { "Cache-Control": cacheHeader, Vary: "Cookie" } }
+      );
     } else {
       const users = await prisma.user.findMany({
         where: {
@@ -271,10 +278,17 @@ export async function GET(req: Request) {
           ? Math.round((items.reduce((s, i) => s + i.ratingAvg, 0) / items.length) * 10) / 10
           : 4.7;
 
-      return NextResponse.json({
-        items,
-        stats: { total: items.length, onlineCount, avgRating, responseRate: 98 },
-      });
+      const cacheHeader = currentUser
+        ? "private, no-store"
+        : "public, s-maxage=30, stale-while-revalidate=120";
+
+      return NextResponse.json(
+        {
+          items,
+          stats: { total: items.length, onlineCount, avgRating, responseRate: 98 },
+        },
+        { headers: { "Cache-Control": cacheHeader, Vary: "Cookie" } }
+      );
     }
   } catch (error) {
     console.error("GET /api/map/search error:", error);

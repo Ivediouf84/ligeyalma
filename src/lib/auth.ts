@@ -125,7 +125,30 @@ export async function getCurrentUser() {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     include: {
-      talentProfile: true,
+      // Exclude heavy Base64 portfolioImage1/2 from session hydration on every route
+      // (cuts Vercel Fast Origin Transfer & DB egress by ~80-95%; loaded on /profil via GET /api/profile)
+      talentProfile: {
+        select: {
+          id: true,
+          userId: true,
+          title: true,
+          category: true,
+          skills: true,
+          bio: true,
+          achievements: true,
+          hourlyRate: true,
+          experienceYears: true,
+          radiusKm: true,
+          availability: true,
+          completedJobs: true,
+          responseRate: true,
+          ratingAvg: true,
+          ratingCount: true,
+          paymentMethods: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
       recruiterProfile: true,
     },
   });

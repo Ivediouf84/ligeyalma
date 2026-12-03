@@ -67,10 +67,15 @@ export async function GET() {
   try {
     const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json({ myRequests: [], myProposals: [] });
+      return NextResponse.json({
+        myRequests: [],
+        myProposals: [],
+        portfolioImage1: null,
+        portfolioImage2: null,
+      });
     }
 
-    const [myRequests, myProposals] = await Promise.all([
+    const [myRequests, myProposals, portfolio] = await Promise.all([
       prisma.serviceRequest.findMany({
         where: { authorId: user.id },
         orderBy: { createdAt: "desc" },
@@ -96,9 +101,18 @@ export async function GET() {
           },
         },
       }),
+      prisma.talentProfile.findUnique({
+        where: { userId: user.id },
+        select: { portfolioImage1: true, portfolioImage2: true },
+      }),
     ]);
 
-    return NextResponse.json({ myRequests, myProposals });
+    return NextResponse.json({
+      myRequests,
+      myProposals,
+      portfolioImage1: portfolio?.portfolioImage1 ?? null,
+      portfolioImage2: portfolio?.portfolioImage2 ?? null,
+    });
   } catch (error) {
     console.error("GET /api/profile error:", error);
     return NextResponse.json({ error: "Erreur chargement activité profil" }, { status: 500 });
@@ -139,7 +153,6 @@ export async function PATCH(req: Request) {
     }
     if (
       body.talentProfile?.portfolioImage1 !== undefined &&
-      body.talentProfile.portfolioImage1 !== user.talentProfile?.portfolioImage1 &&
       !isValidUploadedImage(body.talentProfile.portfolioImage1)
     ) {
       return NextResponse.json(
@@ -149,7 +162,6 @@ export async function PATCH(req: Request) {
     }
     if (
       body.talentProfile?.portfolioImage2 !== undefined &&
-      body.talentProfile.portfolioImage2 !== user.talentProfile?.portfolioImage2 &&
       !isValidUploadedImage(body.talentProfile.portfolioImage2)
     ) {
       return NextResponse.json(

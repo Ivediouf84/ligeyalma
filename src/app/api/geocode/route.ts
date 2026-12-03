@@ -61,13 +61,19 @@ export async function GET(req: Request) {
     }));
 
   if (localMatches.length >= 5) {
-    return NextResponse.json({ results: localMatches });
+    return NextResponse.json(
+      { results: localMatches },
+      { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } }
+    );
   }
 
   // 2. Check bounded cache before calling external Nominatim
   const cached = geoCache.get(normalized);
   if (cached && Date.now() - cached.ts < 1000 * 60 * 30) {
-    return NextResponse.json({ results: [...localMatches, ...cached.data].slice(0, 10) });
+    return NextResponse.json(
+      { results: [...localMatches, ...cached.data].slice(0, 10) },
+      { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } }
+    );
   }
 
   // Rate limit external OpenStreetMap Nominatim proxy (H-05): max 15 req/min per IP

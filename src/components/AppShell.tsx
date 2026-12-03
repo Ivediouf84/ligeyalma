@@ -43,11 +43,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } | null>(null);
 
   React.useEffect(() => {
-    fetch("/api/settings", { cache: "no-store" })
+    fetch("/api/settings")
       .then((r) => r.json())
       .then((d) => setAppSettings(d.settings || null))
       .catch(() => {});
-  }, [pathname]);
+  }, []);
 
   const navItems = [
     { href: "/", label: "Tableau de bord", icon: LayoutDashboard },
