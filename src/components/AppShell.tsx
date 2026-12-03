@@ -26,6 +26,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
+import { AppFooter } from "./AppFooter";
 import { useAuth } from "./AuthContext";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -356,7 +357,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
           ) : (
-            children
+            <>
+              {children}
+              <AppFooter />
+            </>
           )}
         </main>
       </div>
