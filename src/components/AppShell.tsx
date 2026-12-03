@@ -32,7 +32,7 @@ import { useAuth } from "./AuthContext";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, unreadMessages, pendingProposals, favoritesCount, quota, loginDemo, logout } = useAuth();
+  const { user, loading: authLoading, unreadMessages, pendingProposals, favoritesCount, quota, loginDemo, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [globalQuery, setGlobalQuery] = useState("");
   const [demoLoading, setDemoLoading] = useState(false);
@@ -73,7 +73,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       badge: favoritesCount > 0 ? favoritesCount : undefined,
       badgeGreen: true,
     },
-    ...(!user?.isAdmin
+    ...(!authLoading && !user?.isAdmin
       ? [{ href: "/abonnement", label: "Abonnement Pro", icon: Crown }]
       : []),
     { href: "/profil", label: "Mon profil", icon: UserCircle },

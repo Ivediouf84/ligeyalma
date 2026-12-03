@@ -36,7 +36,7 @@ export default function LegalPage() {
         </h2>
         <div className="text-sm text-slate-700 space-y-1.5 leading-relaxed">
           <p>
-            La plateforme <strong>Ligéyalma</strong> (*Connecter • Trouver • Réussir*) est éditée et
+            La plateforme <strong>Ligéyalma</strong> (<em>Connecter • Trouver • Réussir</em>) est éditée et
             exploitée par l&apos;entreprise légalement immatriculée au Sénégal :
           </p>
           <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm">
