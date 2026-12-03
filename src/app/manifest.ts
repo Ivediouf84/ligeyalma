@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: "Ligéyalma — Connecter • Trouver • Réussir",
     short_name: "Ligéyalma",
     description:
@@ -13,6 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#062514",
     theme_color: "#16a34a",
     lang: "fr",
+    prefer_related_applications: false,
     categories: ["business", "productivity", "lifestyle"],
     icons: [
       {

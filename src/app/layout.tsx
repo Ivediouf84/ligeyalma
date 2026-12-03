@@ -44,6 +44,25 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr" className={plusJakarta.variable}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.__ligeyalmaInstallPrompt = null;
+              window.addEventListener('beforeinstallprompt', function(e) {
+                e.preventDefault();
+                window.__ligeyalmaInstallPrompt = e;
+                window.dispatchEvent(new Event('ligeyalma-install-ready'));
+              });
+              if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function(){});
+                });
+              }
+            `,
+          }}
+        />
+      </head>
       <body className="font-sans antialiased">
         <AuthProvider>
           <InstallAppGate />

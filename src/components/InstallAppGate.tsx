@@ -1,11 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Download, Smartphone, CheckCircle2, X, Share, MoreVertical } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Download, Smartphone, CheckCircle2, X, Share, MoreVertical, Loader2 } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+}
+
+declare global {
+  interface Window {
+    __ligeyalmaInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
 }
 
 const DISMISSED_KEY = "ligeyalma_install_dismissed_session";
@@ -17,16 +23,17 @@ export function InstallAppGate() {
   const [installing, setInstalling] = useState(false);
   const [showManualSteps, setShowManualSteps] = useState(false);
   const [isIos, setIsIos] = useState(false);
+  const promptRef = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    // 1. Register lightweight Service Worker so Chrome/Android/Edge treat Ligéyalma as installable PWA
+    // Ensure Service Worker is registered immediately
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     }
 
-    // 2. Detect standalone (already running as installed app) or already installed
+    // Detect standalone (already running as installed app)
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       Boolean((window.navigator as unknown as { standalone?: boolean }).standalone);
@@ -39,58 +46,125 @@ export function InstallAppGate() {
     }
 
     const ua = window.navigator.userAgent.toLowerCase();
-    const iosDevice = /iphone|ipad|ipod/.test(ua) && !(window as unknown as { MSStream?: unknown }).MSStream;
+    const iosDevice =
+      /iphone|ipad|ipod/.test(ua) && !(window as unknown as { MSStream?: unknown }).MSStream;
     setIsIos(iosDevice);
+
+    // Pick up early beforeinstallprompt captured before React hydration!
+    if (window.__ligeyalmaInstallPrompt) {
+      promptRef.current = window.__ligeyalmaInstallPrompt;
+      setDeferredPrompt(window.__ligeyalmaInstallPrompt);
+    }
 
     if (!alreadyInstalled && !dismissedThisVisit) {
       setVisible(true);
     }
 
+    const syncEarlyPrompt = () => {
+      if (window.__ligeyalmaInstallPrompt) {
+        promptRef.current = window.__ligeyalmaInstallPrompt;
+        setDeferredPrompt(window.__ligeyalmaInstallPrompt);
+      }
+    };
+
     const onBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const bip = e as BeforeInstallPromptEvent;
+      window.__ligeyalmaInstallPrompt = bip;
+      promptRef.current = bip;
+      setDeferredPrompt(bip);
     };
 
     const onAppInstalled = () => {
       localStorage.setItem(INSTALLED_KEY, "1");
+      window.__ligeyalmaInstallPrompt = null;
+      promptRef.current = null;
       setDeferredPrompt(null);
       setVisible(false);
     };
 
+    window.addEventListener("ligeyalma-install-ready", syncEarlyPrompt);
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
     window.addEventListener("appinstalled", onAppInstalled);
 
     return () => {
+      window.removeEventListener("ligeyalma-install-ready", syncEarlyPrompt);
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
     };
   }, []);
 
-  const handleInstall = async () => {
-    if (deferredPrompt) {
-      setInstalling(true);
-      try {
-        await deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice;
-        if (choice.outcome === "accepted") {
-          localStorage.setItem(INSTALLED_KEY, "1");
-          setVisible(false);
-        } else {
-          // User declined the native browser dialog -> let them see the site cleanly
-          sessionStorage.setItem(DISMISSED_KEY, "1");
-          setVisible(false);
-        }
-      } catch {
-        setShowManualSteps(true);
-      } finally {
-        setDeferredPrompt(null);
-        setInstalling(false);
-      }
-      return;
+  const triggerNativeInstall = async (bip: BeforeInstallPromptEvent) => {
+    await bip.prompt();
+    const choice = await bip.userChoice;
+    window.__ligeyalmaInstallPrompt = null;
+    promptRef.current = null;
+    setDeferredPrompt(null);
+    if (choice.outcome === "accepted") {
+      localStorage.setItem(INSTALLED_KEY, "1");
+      setVisible(false);
+    } else {
+      sessionStorage.setItem(DISMISSED_KEY, "1");
+      setVisible(false);
     }
+  };
 
-    // iOS Safari or browser where native beforeinstallprompt isn't exposed -> show 2-step guide
-    setShowManualSteps(true);
+  const handleInstall = async () => {
+    setInstalling(true);
+    try {
+      // 1. If native prompt is already captured, trigger real OS install immediately!
+      const current = promptRef.current || window.__ligeyalmaInstallPrompt || deferredPrompt;
+      if (current) {
+        await triggerNativeInstall(current);
+        return;
+      }
+
+      // 2. If Chrome/Android is still finishing SW/manifest check, wait briefly (up to 1.8s)
+      if (!isIos) {
+        const waitedPrompt = await new Promise<BeforeInstallPromptEvent | null>((resolve) => {
+          const timeout = window.setTimeout(() => {
+            window.removeEventListener("ligeyalma-install-ready", onReady);
+            window.removeEventListener("beforeinstallprompt", onBip);
+            resolve(promptRef.current || window.__ligeyalmaInstallPrompt || null);
+          }, 1800);
+
+          const onReady = () => {
+            if (window.__ligeyalmaInstallPrompt) {
+              window.clearTimeout(timeout);
+              window.removeEventListener("ligeyalma-install-ready", onReady);
+              window.removeEventListener("beforeinstallprompt", onBip);
+              resolve(window.__ligeyalmaInstallPrompt);
+            }
+          };
+
+          const onBip = (ev: Event) => {
+            ev.preventDefault();
+            const bip = ev as BeforeInstallPromptEvent;
+            window.__ligeyalmaInstallPrompt = bip;
+            promptRef.current = bip;
+            window.clearTimeout(timeout);
+            window.removeEventListener("ligeyalma-install-ready", onReady);
+            window.removeEventListener("beforeinstallprompt", onBip);
+            resolve(bip);
+          };
+
+          window.addEventListener("ligeyalma-install-ready", onReady);
+          window.addEventListener("beforeinstallprompt", onBip);
+        });
+
+        if (waitedPrompt) {
+          await triggerNativeInstall(waitedPrompt);
+          return;
+        }
+      }
+
+      // 3. Fallback guide for iOS Safari / browsers that block automatic prompt
+      setShowManualSteps(true);
+    } catch {
+      setShowManualSteps(true);
+    } finally {
+      setInstalling(false);
+    }
   };
 
   const handleRefuse = () => {
@@ -143,22 +217,22 @@ export function InstallAppGate() {
           {!showManualSteps ? (
             <>
               <p className="text-sm text-slate-600 text-center leading-relaxed">
-                Installez <strong>Ligéyalma</strong> sur votre téléphone ou ordinateur pour un accès
-                instantané avant d&apos;accéder à la page d&apos;accueil.
+                Installez <strong>Ligéyalma</strong> sur votre <strong>téléphone</strong> ou{" "}
+                <strong>ordinateur</strong> pour y accéder directement comme une application mobile.
               </p>
 
               <div className="space-y-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-3.5 text-xs text-slate-700">
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-brand-600 shrink-0" />
-                  <span>Accès direct en 1 clic depuis votre écran d&apos;accueil</span>
+                  <span>Icône Ligéyalma directement sur votre écran d&apos;accueil ou bureau</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-brand-600 shrink-0" />
-                  <span>100 % gratuit, ultra-léger et rapide sur mobile</span>
+                  <span>100 % gratuit, ultra-léger et rapide sans Play Store</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-brand-600 shrink-0" />
-                  <span>Restez connecté en continu à vos messages et offres</span>
+                  <span>Restez connecté en continu jusqu&apos;à déconnexion manuelle</span>
                 </div>
               </div>
 
@@ -167,12 +241,18 @@ export function InstallAppGate() {
                   type="button"
                   onClick={handleInstall}
                   disabled={installing}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm py-3.5 px-5 shadow-glow transition disabled:opacity-70"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm py-3.5 px-5 shadow-glow transition disabled:opacity-75"
                 >
-                  <Download className="h-4.5 w-4.5" />
+                  {installing ? (
+                    <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                  ) : (
+                    <Download className="h-4.5 w-4.5" />
+                  )}
                   <span>
                     {installing
-                      ? "Ouverture de l'installation..."
+                      ? "Lancement de l'installation..."
+                      : deferredPrompt
+                      ? "Installer maintenant sur cet appareil"
                       : "Installer l'application"}
                   </span>
                 </button>
@@ -192,8 +272,8 @@ export function InstallAppGate() {
                 <Smartphone className="h-5 w-5 shrink-0" />
                 <span>
                   {isIos
-                    ? "Comment installer sur iPhone / Safari"
-                    : "Comment installer depuis votre navigateur"}
+                    ? "Installation sur iPhone / iPad (Safari)"
+                    : "Installation rapide sur Chrome / Edge"}
                 </span>
               </div>
 
@@ -202,7 +282,7 @@ export function InstallAppGate() {
                   <li className="flex items-start gap-2">
                     <span className="font-extrabold text-brand-700">1.</span>
                     <span>
-                      Appuyez sur l&apos;icône <strong>Partager</strong>{" "}
+                      Appuyez sur le bouton <strong>Partager</strong>{" "}
                       <Share className="inline h-3.5 w-3.5 text-brand-600 -mt-0.5" /> en bas de
                       Safari.
                     </span>
@@ -210,8 +290,8 @@ export function InstallAppGate() {
                   <li className="flex items-start gap-2">
                     <span className="font-extrabold text-brand-700">2.</span>
                     <span>
-                      Faites défiler et touchez <strong>« Sur l&apos;écran d&apos;accueil »</strong>{" "}
-                      puis <strong>« Ajouter »</strong>.
+                      Touchez <strong>« Sur l&apos;écran d&apos;accueil »</strong> puis{" "}
+                      <strong>« Ajouter »</strong>.
                     </span>
                   </li>
                 </ol>
@@ -220,16 +300,16 @@ export function InstallAppGate() {
                   <li className="flex items-start gap-2">
                     <span className="font-extrabold text-brand-700">1.</span>
                     <span>
-                      Appuyez sur le menu{" "}
-                      <MoreVertical className="inline h-3.5 w-3.5 text-slate-700 -mt-0.5" /> en haut
-                      à droite de Chrome / Google.
+                      Sur <strong>ordinateur</strong> : cliquez sur l&apos;icône{" "}
+                      <strong>Installer</strong> dans la barre d&apos;adresse (à droite de l&apos;URL).
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="font-extrabold text-brand-700">2.</span>
                     <span>
-                      Choisissez <strong>« Installer l&apos;application »</strong> ou{" "}
-                      <strong>« Ajouter à l&apos;écran d&apos;accueil »</strong>.
+                      Sur <strong>téléphone Android</strong> : ouvrez le menu{" "}
+                      <MoreVertical className="inline h-3.5 w-3.5 text-slate-700 -mt-0.5" /> de
+                      Chrome → <strong>« Installer l&apos;application »</strong>.
                     </span>
                   </li>
                 </ol>
