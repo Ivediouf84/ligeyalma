@@ -4,8 +4,10 @@ import { prisma } from "./prisma";
 import { safeEqualStrings } from "./security";
 
 const SESSION_COOKIE = "ligeyalma_session";
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days (reduced from 30 days)
+// Persistent 1-year session (renewed automatically via sliding window until user clicks "Se déconnecter")
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 365;
 const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
+const SLIDING_RENEW_INTERVAL_MS = 1000 * 60 * 60 * 24; // Refresh cookie once per day on active use
 
 function getSessionSecret(): string {
   const secret = process.env.SESSION_SECRET;
@@ -15,7 +17,6 @@ function getSessionSecret(): string {
         "FATAL SECURITY CONFIG: SESSION_SECRET manquant ou inférieur à 32 caractères en production."
       );
     }
-    // Local development fallback only (never allowed in production)
     return "local-dev-only-ephemeral-session-key-do-not-use-in-prod";
   }
   return secret;
@@ -33,7 +34,7 @@ export function signToken(userId: string): string {
   return `${payload}.${sig}`;
 }
 
-export function verifyToken(token: string): string | null {
+export function decodeVerifiedToken(token: string): { uid: string; iat: number; exp: number } | null {
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -58,20 +59,20 @@ export function verifyToken(token: string): string | null {
 
     if (!decoded.uid || typeof decoded.uid !== "string") return null;
 
-    // Enforce strict server-side expiration (supports both exp and legacy iat fallback during rolling deploy)
     const now = Date.now();
-    if (typeof decoded.exp === "number") {
-      if (now > decoded.exp) return null;
-    } else if (typeof decoded.iat === "number") {
-      if (now - decoded.iat > SESSION_TTL_MS) return null;
-    } else {
-      return null;
-    }
+    const iat = typeof decoded.iat === "number" ? decoded.iat : now;
+    const exp = typeof decoded.exp === "number" ? decoded.exp : iat + SESSION_TTL_MS;
 
-    return decoded.uid;
+    if (now > exp) return null;
+
+    return { uid: decoded.uid, iat, exp };
   } catch {
     return null;
   }
+}
+
+export function verifyToken(token: string): string | null {
+  return decodeVerifiedToken(token)?.uid ?? null;
 }
 
 export async function createSessionCookie(userId: string) {
@@ -83,7 +84,23 @@ export async function createSessionCookie(userId: string) {
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
+    expires: new Date(Date.now() + SESSION_TTL_MS),
   });
+}
+
+export async function renewSessionCookieIfNeeded(userId: string) {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(SESSION_COOKIE)?.value;
+    if (!token) return;
+    const decoded = decodeVerifiedToken(token);
+    if (!decoded || decoded.uid !== userId) return;
+    if (Date.now() - decoded.iat >= SLIDING_RENEW_INTERVAL_MS) {
+      await createSessionCookie(userId);
+    }
+  } catch {
+    // Ignore when called in read-only Server Component render context
+  }
 }
 
 export async function clearSessionCookie() {
@@ -94,6 +111,7 @@ export async function clearSessionCookie() {
     sameSite: "lax",
     path: "/",
     maxAge: 0,
+    expires: new Date(0),
   });
 }
 

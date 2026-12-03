@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, renewSessionCookieIfNeeded } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserQuotaStatus } from "@/lib/quotas";
 import { isAllowedAdminUser } from "@/lib/admin-guard";
@@ -16,6 +16,9 @@ export async function GET() {
         quota: null,
       });
     }
+
+    // Sliding session renewal: keeps user logged in indefinitely until explicit logout button click
+    await renewSessionCookieIfNeeded(user.id);
 
     const [unreadMessages, pendingProposals, favoritesCount, quota] = await Promise.all([
       prisma.message.count({
@@ -42,12 +45,10 @@ export async function GET() {
     });
   } catch (error) {
     console.error("GET /api/auth/me error:", error);
-    return NextResponse.json({
-      user: null,
-      unreadMessages: 0,
-      pendingProposals: 0,
-      favoritesCount: 0,
-      quota: null,
-    });
+    // Return 503 on transient DB/network errors so client does NOT falsely log out the user!
+    return NextResponse.json(
+      { error: "Erreur temporaire de vérification de session" },
+      { status: 503 }
+    );
   }
 }

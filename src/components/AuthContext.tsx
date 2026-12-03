@@ -103,6 +103,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) {
+        // Keep existing logged-in session intact on transient 5xx/network hiccups
+        return;
+      }
       const data = await res.json();
       setUser(data.user || null);
       setUnreadMessages(data.unreadMessages || 0);
@@ -110,8 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setFavoritesCount(data.favoritesCount || 0);
       setQuota(data.quota || null);
     } catch {
-      setUser(null);
-      setQuota(null);
+      // Do not clear an already-active user session on transient network failure
     } finally {
       setLoading(false);
     }

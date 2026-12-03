@@ -58,11 +58,12 @@ export default function ProfilPage() {
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const photo1InputRef = useRef<HTMLInputElement | null>(null);
   const photo2InputRef = useRef<HTMLInputElement | null>(null);
+  const initializedUserIdRef = useRef<string | null>(null);
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string>("");
-  const [locationId, setLocationId] = useState(SENEGAL_LOCATIONS[0]?.id || "");
+  const [locationId, setLocationId] = useState("");
   const [lat, setLat] = useState(14.6752);
   const [lng, setLng] = useState(-17.4412);
   const [isOnline, setIsOnline] = useState(true);
@@ -86,47 +87,61 @@ export default function ProfilPage() {
   const [loadingActivity, setLoadingActivity] = useState(true);
 
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [imgError, setImgError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) {
+      initializedUserIdRef.current = null;
       setLoadingActivity(false);
       return;
     }
-    setFullName(user.fullName);
-    setPhone(user.phone || "");
-    setAvatarUrl(user.avatarUrl || "");
-    setLat(user.lat);
-    setLng(user.lng);
-    setIsOnline(user.isOnline);
-    const matchedLoc = SENEGAL_LOCATIONS.find(
-      (l) => l.city === user.city && l.neighborhood === user.neighborhood
-    );
-    if (matchedLoc) setLocationId(matchedLoc.id);
 
-    if (user.talentProfile) {
-      setJobTitle(user.talentProfile.title);
-      setCategory(user.talentProfile.category);
-      setSkills(user.talentProfile.skills);
-      setBio(user.talentProfile.bio);
-      setExperienceYears(String(user.talentProfile.experienceYears ?? 0));
-      setAchievements(user.talentProfile.achievements || "");
-      setPortfolioImage1(user.talentProfile.portfolioImage1 || null);
-      setPortfolioImage2(user.talentProfile.portfolioImage2 || null);
-      setHourlyRate(String(user.talentProfile.hourlyRate ?? 0));
-      setRadiusKm(String(user.talentProfile.radiusKm));
-      setAvailability(user.talentProfile.availability);
+    // Hydrate form only on first load or when switching accounts so toggling Disponible
+    // or auto-saving a photo NEVER erases unsaved text edits!
+    if (initializedUserIdRef.current !== user.id) {
+      initializedUserIdRef.current = user.id;
+      setFullName(user.fullName);
+      setPhone(user.phone || "");
+      setAvatarUrl(user.avatarUrl || "");
+      setLat(user.lat);
+      setLng(user.lng);
+      setIsOnline(user.isOnline);
+      const matchedLoc = SENEGAL_LOCATIONS.find(
+        (l) => l.city === user.city && l.neighborhood === user.neighborhood
+      );
+      setLocationId(matchedLoc ? matchedLoc.id : "");
+
+      if (user.talentProfile) {
+        setJobTitle(user.talentProfile.title);
+        setCategory(user.talentProfile.category);
+        setSkills(user.talentProfile.skills);
+        setBio(user.talentProfile.bio);
+        setExperienceYears(String(user.talentProfile.experienceYears ?? 0));
+        setAchievements(user.talentProfile.achievements || "");
+        setPortfolioImage1(user.talentProfile.portfolioImage1 || null);
+        setPortfolioImage2(user.talentProfile.portfolioImage2 || null);
+        setHourlyRate(String(user.talentProfile.hourlyRate ?? 0));
+        setRadiusKm(String(user.talentProfile.radiusKm));
+        setAvailability(user.talentProfile.availability);
+      } else {
+        setPortfolioImage1(null);
+        setPortfolioImage2(null);
+      }
+
+      fetch("/api/profile", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((data) => {
+          setMyRequests(data.myRequests || []);
+          setMyProposals(data.myProposals || []);
+        })
+        .catch(() => {})
+        .finally(() => setLoadingActivity(false));
+    } else {
+      // Keep live status in sync without clobbering user's local edits
+      setIsOnline(user.isOnline);
     }
-
-    fetch("/api/profile", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((data) => {
-        setMyRequests(data.myRequests || []);
-        setMyProposals(data.myProposals || []);
-      })
-      .catch(() => {})
-      .finally(() => setLoadingActivity(false));
   }, [user]);
 
   // Live Profile Credibility Progress Bar (0% -> 100%)
@@ -160,14 +175,32 @@ export default function ProfilPage() {
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     setImgError(null);
+    setSavedMsg(null);
+    setUploadingPhoto(true);
     try {
       const compressed = await compressImageToDataUrl(file, 360, 360, 0.82);
       setAvatarUrl(compressed);
-      setSavedMsg("Photo de profil prête ! Cliquez sur « Enregistrer mon profil » pour valider.");
+      // Instant auto-save to Supabase PostgreSQL so photo NEVER disappears on reload/reconnection
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarUrl: compressed }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setImgError(data.error || "Impossible d'enregistrer la photo de profil.");
+        setAvatarUrl(user?.avatarUrl || "");
+        return;
+      }
+      await refreshUser();
+      setSavedMsg("Photo de profil enregistrée définitivement dans votre compte !");
     } catch (err) {
       setImgError(err instanceof Error ? err.message : "Erreur image");
+    } finally {
+      setUploadingPhoto(false);
     }
   };
 
@@ -176,17 +209,76 @@ export default function ProfilPage() {
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     setImgError(null);
+    setSavedMsg(null);
+    setUploadingPhoto(true);
+    const prevValue = slot === 1 ? portfolioImage1 : portfolioImage2;
     try {
       const compressed = await compressImageToDataUrl(file, 900, 700, 0.78);
       if (slot === 1) setPortfolioImage1(compressed);
       else setPortfolioImage2(compressed);
+
+      // Instant auto-save to Supabase PostgreSQL so portfolio photo NEVER disappears!
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          talentProfile:
+            slot === 1
+              ? { portfolioImage1: compressed }
+              : { portfolioImage2: compressed },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setImgError(data.error || `Impossible d'enregistrer la photo n°${slot}.`);
+        if (slot === 1) setPortfolioImage1(prevValue);
+        else setPortfolioImage2(prevValue);
+        return;
+      }
+      await refreshUser();
       setSavedMsg(
-        `Photo réalisation / logo n°${slot} ajoutée ! Cliquez sur « Enregistrer mon profil » pour sauvegarder.`
+        `Photo réalisation / logo n°${slot} enregistrée définitivement dans votre compte !`
       );
     } catch (err) {
       setImgError(err instanceof Error ? err.message : "Erreur image");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleRemovePortfolio = async (slot: 1 | 2) => {
+    setImgError(null);
+    setSavedMsg(null);
+    setUploadingPhoto(true);
+    const prevValue = slot === 1 ? portfolioImage1 : portfolioImage2;
+    if (slot === 1) setPortfolioImage1(null);
+    else setPortfolioImage2(null);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          talentProfile:
+            slot === 1 ? { portfolioImage1: null } : { portfolioImage2: null },
+        }),
+      });
+      if (!res.ok) {
+        if (slot === 1) setPortfolioImage1(prevValue);
+        else setPortfolioImage2(prevValue);
+        setImgError(`Impossible de supprimer la photo n°${slot}.`);
+        return;
+      }
+      await refreshUser();
+      setSavedMsg(`Photo réalisation / logo n°${slot} supprimée.`);
+    } catch {
+      if (slot === 1) setPortfolioImage1(prevValue);
+      else setPortfolioImage2(prevValue);
+      setImgError("Erreur réseau lors de la suppression de la photo.");
+    } finally {
+      setUploadingPhoto(false);
     }
   };
 
@@ -213,7 +305,7 @@ export default function ProfilPage() {
     setSaving(true);
     setSavedMsg(null);
     setImgError(null);
-    const loc = SENEGAL_LOCATIONS.find((l) => l.id === locationId);
+    const loc = locationId ? SENEGAL_LOCATIONS.find((l) => l.id === locationId) : undefined;
     const canBeTalent = user?.role !== "RECRUITER";
     const res = await fetch("/api/profile", {
       method: "PATCH",
@@ -221,17 +313,16 @@ export default function ProfilPage() {
       body: JSON.stringify({
         fullName,
         phone,
-        avatarUrl,
-        city: loc?.city || user?.city || "Dakar",
-        neighborhood: loc?.neighborhood || user?.neighborhood || "Plateau",
+        ...(avatarUrl ? { avatarUrl } : {}),
+        ...(loc ? { city: loc.city, neighborhood: loc.neighborhood } : {}),
         lat,
         lng,
         isOnline,
         talentProfile:
-          canBeTalent && (jobTitle.trim() || achievements.trim() || portfolioImage1 || portfolioImage2)
+          canBeTalent
             ? {
                 title: jobTitle.trim() || "Prestataire",
-                category,
+                category: category || "Bâtiment, Construction & BTP",
                 skills,
                 bio,
                 achievements: achievements.trim(),
@@ -240,7 +331,7 @@ export default function ProfilPage() {
                 experienceYears: Math.max(0, Number(experienceYears) || 0),
                 hourlyRate: hourlyRate.trim() === "" ? 0 : Math.max(0, Number(hourlyRate) || 0),
                 radiusKm: Number(radiusKm) || 15,
-                availability,
+                availability: availability || "Disponible maintenant",
               }
             : undefined,
       }),
@@ -310,6 +401,12 @@ export default function ProfilPage() {
           await refreshUser();
         }}
       />
+
+      {uploadingPhoto && (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-bold text-amber-800 flex items-center gap-2">
+          <span>Enregistrement de la photo dans votre compte en cours...</span>
+        </div>
+      )}
 
       {savedMsg && (
         <div className="rounded-xl bg-emerald-50 border border-brand-200 px-4 py-3 text-sm font-bold text-brand-800 flex items-center gap-2">
@@ -423,14 +520,14 @@ export default function ProfilPage() {
                 label: "Photo 1 — Réalisation ou Logo",
                 src: portfolioImage1,
                 inputRef: photo1InputRef,
-                onRemove: () => setPortfolioImage1(null),
+                onRemove: () => handleRemovePortfolio(1),
               },
               {
                 slot: 2 as const,
                 label: "Photo 2 — Réalisation ou Logo",
                 src: portfolioImage2,
                 inputRef: photo2InputRef,
-                onRemove: () => setPortfolioImage2(null),
+                onRemove: () => handleRemovePortfolio(2),
               },
             ].map((box) => (
               <div
@@ -651,6 +748,11 @@ export default function ProfilPage() {
                 onChange={(e) => handleLocChange(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
               >
+                {!locationId && (
+                  <option value="">
+                    {user.city}, {user.neighborhood} (actuel)
+                  </option>
+                )}
                 {SENEGAL_LOCATIONS.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.label}

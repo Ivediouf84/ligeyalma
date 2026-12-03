@@ -11,33 +11,39 @@ import {
   normalizePhoneDigits,
 } from "@/lib/security";
 
-const talentProfilePatchSchema = z.object({
-  title: z.string().trim().min(2).max(120),
-  category: z.string().trim().min(2).max(120),
-  skills: z.string().trim().max(500),
-  bio: z.string().trim().max(2000),
-  achievements: z.string().trim().max(2500).optional(),
-  portfolioImage1: z.string().nullable().optional(),
-  portfolioImage2: z.string().nullable().optional(),
-  experienceYears: z.coerce.number().int().min(0).max(60).optional(),
-  hourlyRate: z.coerce.number().int().min(0).max(10_000_000),
-  radiusKm: z.coerce.number().int().min(1).max(500),
-  availability: z.string().trim().min(2).max(100),
-});
+// All talentProfile fields optional on PATCH so partial auto-saves (e.g. uploading/removing a photo)
+// NEVER overwrite or wipe other saved fields!
+const talentProfilePatchSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    category: z.string().trim().min(1).max(120).optional(),
+    skills: z.string().trim().max(500).optional(),
+    bio: z.string().trim().max(2000).optional(),
+    achievements: z.string().trim().max(2500).optional(),
+    portfolioImage1: z.string().nullable().optional(),
+    portfolioImage2: z.string().nullable().optional(),
+    experienceYears: z.coerce.number().int().min(0).max(60).optional(),
+    hourlyRate: z.coerce.number().int().min(0).max(10_000_000).optional(),
+    radiusKm: z.coerce.number().int().min(1).max(500).optional(),
+    availability: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();
 
-const recruiterProfilePatchSchema = z.object({
-  companyName: z.string().trim().min(2).max(120),
-  companyType: z.enum([
-    "Particulier",
-    "PME",
-    "Grande Entreprise",
-    "Agence RH",
-    "Startup",
-    "Association",
-  ]),
-  sector: z.string().trim().min(2).max(120),
-  description: z.string().trim().max(2000),
-});
+const recruiterProfilePatchSchema = z
+  .object({
+    companyName: z.string().trim().min(2).max(120),
+    companyType: z.enum([
+      "Particulier",
+      "PME",
+      "Grande Entreprise",
+      "Agence RH",
+      "Startup",
+      "Association",
+    ]),
+    sector: z.string().trim().min(2).max(120),
+    description: z.string().trim().max(2000),
+  })
+  .strict();
 
 // Explicitly excludes `plan`, `isAdmin`, `isVerified`, `isSuspended`, `role` (prevents Mass Assignment C-01)
 const profilePatchSchema = z
@@ -112,7 +118,6 @@ export async function PATCH(req: Request) {
     }
 
     const rawBody = await req.json();
-    // Strip harmless client keys if undefined, reject disallowed privileged fields via strict()
     const parsed = profilePatchSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
@@ -199,7 +204,7 @@ export async function PATCH(req: Request) {
       data: {
         ...(body.fullName ? { fullName: body.fullName } : {}),
         ...(canonicalPhoneUpdate ? { phone: canonicalPhoneUpdate } : {}),
-        ...(avatarChanged && body.avatarUrl ? { avatarUrl: body.avatarUrl } : {}),
+        ...(avatarChanged && body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
         ...(body.region ? { region: body.region } : {}),
         ...(body.department ? { department: body.department } : {}),
         ...(body.city ? { city: body.city } : {}),
@@ -211,27 +216,38 @@ export async function PATCH(req: Request) {
       include: { talentProfile: true, recruiterProfile: true },
     });
 
-    // Enforce role separation (M-06)
+    // Enforce role separation (M-06) + partial update so existing photos/fields are NEVER lost!
     if (body.talentProfile && (user.role === "TALENT" || user.role === "BOTH")) {
-      const tpData = {
-        title: body.talentProfile.title,
-        category: body.talentProfile.category,
-        skills: body.talentProfile.skills,
-        bio: body.talentProfile.bio,
-        achievements: body.talentProfile.achievements ?? "",
-        portfolioImage1: body.talentProfile.portfolioImage1 ?? null,
-        portfolioImage2: body.talentProfile.portfolioImage2 ?? null,
-        experienceYears: body.talentProfile.experienceYears ?? 0,
-        hourlyRate: body.talentProfile.hourlyRate,
-        radiusKm: body.talentProfile.radiusKm,
-        availability: body.talentProfile.availability,
-      };
+      const tp = body.talentProfile;
+      const updateData: Record<string, unknown> = {};
+      if (tp.title !== undefined) updateData.title = tp.title;
+      if (tp.category !== undefined) updateData.category = tp.category;
+      if (tp.skills !== undefined) updateData.skills = tp.skills;
+      if (tp.bio !== undefined) updateData.bio = tp.bio;
+      if (tp.achievements !== undefined) updateData.achievements = tp.achievements;
+      if (tp.portfolioImage1 !== undefined) updateData.portfolioImage1 = tp.portfolioImage1;
+      if (tp.portfolioImage2 !== undefined) updateData.portfolioImage2 = tp.portfolioImage2;
+      if (tp.experienceYears !== undefined) updateData.experienceYears = tp.experienceYears;
+      if (tp.hourlyRate !== undefined) updateData.hourlyRate = tp.hourlyRate;
+      if (tp.radiusKm !== undefined) updateData.radiusKm = tp.radiusKm;
+      if (tp.availability !== undefined) updateData.availability = tp.availability;
+
       await prisma.talentProfile.upsert({
         where: { userId: user.id },
-        update: tpData,
+        update: updateData,
         create: {
           userId: user.id,
-          ...tpData,
+          title: tp.title || "Prestataire",
+          category: tp.category || "Bâtiment, Construction & BTP",
+          skills: tp.skills ?? "",
+          bio: tp.bio ?? "",
+          achievements: tp.achievements ?? "",
+          portfolioImage1: tp.portfolioImage1 ?? null,
+          portfolioImage2: tp.portfolioImage2 ?? null,
+          experienceYears: tp.experienceYears ?? 0,
+          hourlyRate: tp.hourlyRate ?? 0,
+          radiusKm: tp.radiusKm ?? 15,
+          availability: tp.availability || "Disponible maintenant",
         },
       });
     }
