@@ -93,7 +93,7 @@ export function MapExplorer({ mode }: MapExplorerProps) {
     }
   };
 
-  const fetchResults = useCallback(async () => {
+  const fetchResults = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -114,21 +114,37 @@ export function MapExplorer({ mode }: MapExplorerProps) {
         }
       }
 
-      const res = await fetch(`/api/map/search?${params.toString()}`, { cache: "no-store" });
+      // Allow browser/CDN caching for anonymous map visitors; keep fresh for signed-in users
+      const res = await fetch(
+        `/api/map/search?${params.toString()}`,
+        user ? { cache: "no-store", signal } : { signal }
+      );
       const data = await res.json();
       const list: MapItem[] = data.items || [];
       setItems(list);
       setStats(data.stats || { total: list.length, onlineCount: list.length, avgRating: 4.8, responseRate: 98 });
       setSelectedId((prev) => (prev && list.some((i) => i.id === prev) ? prev : list[0]?.id || null));
     } catch (e) {
-      console.error(e);
+      if ((e as { name?: string })?.name !== "AbortError") {
+        console.error(e);
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }, [mode, centerLat, centerLng, radiusKm, selectedTrade, initialQ, sort]);
+  }, [mode, centerLat, centerLng, radiusKm, selectedTrade, initialQ, sort, user]);
 
   useEffect(() => {
-    fetchResults();
+    const controller = new AbortController();
+    // 250ms debounce avoids firing a burst of API requests while sliding the radius bar
+    const timer = window.setTimeout(() => {
+      fetchResults(controller.signal);
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [fetchResults]);
 
   const handleLocateMe = () => {
@@ -298,7 +314,7 @@ export function MapExplorer({ mode }: MapExplorerProps) {
           <div className="md:col-span-2">
             <button
               type="button"
-              onClick={fetchResults}
+              onClick={() => fetchResults()}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-4 py-2.5 shadow-sm transition"
             >
               <Search className="h-4 w-4" />

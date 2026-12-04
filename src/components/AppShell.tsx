@@ -43,9 +43,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } | null>(null);
 
   React.useEffect(() => {
+    const CACHE_KEY = "ligeyalma_settings_cache_v1";
+    try {
+      const raw = sessionStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { ts: number; data: typeof appSettings };
+        if (parsed.data && Date.now() - parsed.ts < 5 * 60 * 1000) {
+          setAppSettings(parsed.data);
+          return;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
     fetch("/api/settings")
       .then((r) => r.json())
-      .then((d) => setAppSettings(d.settings || null))
+      .then((d) => {
+        const next = d.settings || null;
+        setAppSettings(next);
+        try {
+          sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: next }));
+        } catch {}
+      })
       .catch(() => {});
   }, []);
 

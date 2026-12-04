@@ -79,7 +79,6 @@ export async function GET() {
             email: true,
             fullName: true,
             phone: true,
-            avatarUrl: true,
             role: true,
             plan: true,
             region: true,

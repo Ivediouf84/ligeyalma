@@ -66,7 +66,7 @@ interface AdminUserRow {
   email: string;
   fullName: string;
   phone: string | null;
-  avatarUrl: string | null;
+  avatarUrl?: string | null;
   role: string;
   plan: string;
   region: string;
@@ -788,11 +788,24 @@ export default function AdminPage() {
                   <tr key={u.id} className={u.isSuspended ? "bg-rose-50/60" : ""}>
                     <td className="py-3 pr-3">
                       <div className="flex items-center gap-2.5">
-                        <img
-                          src={u.avatarUrl || ""}
-                          alt={u.fullName}
-                          className="h-9 w-9 rounded-full object-cover shrink-0"
-                        />
+                        {u.avatarUrl ? (
+                          <img
+                            src={u.avatarUrl}
+                            alt={u.fullName}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-9 w-9 rounded-full object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="h-9 w-9 rounded-full bg-brand-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                            {u.fullName
+                              .split(/\s+/)
+                              .map((p) => p[0])
+                              .join("")
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </div>
+                        )}
                         <div>
                           <p className="font-extrabold text-slate-900 flex items-center gap-1">
                             {u.fullName}

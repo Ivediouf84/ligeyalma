@@ -290,6 +290,8 @@ export default function SenegalMap({
               <img
                 src={selectedItem.avatarUrl || ""}
                 alt={selectedItem.fullName}
+                loading="lazy"
+                decoding="async"
                 className="h-14 w-14 rounded-full object-cover ring-2 ring-brand-500/30"
               />
               {selectedItem.isOnline && (

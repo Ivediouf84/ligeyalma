@@ -193,6 +193,8 @@ export default function MatchingPage() {
                       <img
                         src={m.avatarUrl || ""}
                         alt={m.fullName}
+                        loading="lazy"
+                        decoding="async"
                         className="h-14 w-14 rounded-full object-cover"
                       />
                       {m.isOnline && (

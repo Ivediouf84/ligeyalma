@@ -131,7 +131,10 @@ export async function GET(req: Request) {
       .sort((a, b) => b.matchScore - a.matchScore || a.distanceKm - b.distanceKm)
       .slice(0, 8);
 
-    return NextResponse.json({ matches });
+    return NextResponse.json(
+      { matches },
+      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } }
+    );
   } catch (error) {
     console.error("GET /api/matching error:", error);
     return NextResponse.json({ error: "Erreur Matching IA" }, { status: 500 });

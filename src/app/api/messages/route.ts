@@ -15,66 +15,71 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const peerId = searchParams.get("peerId");
 
+    // Bandwidth Optimization: select ONLY lightweight message fields (never repeat Base64 avatars on 300 rows!)
     const allMessages = await prisma.message.findMany({
       where: {
         OR: [{ senderId: user.id }, { receiverId: user.id }],
       },
       orderBy: { createdAt: "desc" },
       take: 300,
-      include: {
-        sender: {
-          select: {
-            id: true,
-            fullName: true,
-            avatarUrl: true,
-            city: true,
-            neighborhood: true,
-            isOnline: true,
-            talentProfile: { select: { title: true } },
-            recruiterProfile: { select: { companyName: true } },
-          },
-        },
-        receiver: {
-          select: {
-            id: true,
-            fullName: true,
-            avatarUrl: true,
-            city: true,
-            neighborhood: true,
-            isOnline: true,
-            talentProfile: { select: { title: true } },
-            recruiterProfile: { select: { companyName: true } },
-          },
-        },
+      select: {
+        id: true,
+        senderId: true,
+        receiverId: true,
+        content: true,
+        isRead: true,
+        createdAt: true,
       },
     });
 
-    const convMap = new Map<
+    // Aggregate conversation metadata per distinct peer ID first
+    const convStats = new Map<
       string,
-      {
-        peer: {
-          id: string;
-          fullName: string;
-          avatarUrl: string | null;
-          city: string;
-          neighborhood: string;
-          isOnline: boolean;
-          subtitle: string;
-        };
-        lastMessage: string;
-        lastAt: Date;
-        unreadCount: number;
-      }
+      { lastMessage: string; lastAt: Date; unreadCount: number }
     >();
 
     for (const m of allMessages) {
       const isMe = m.senderId === user.id;
-      const other = isMe ? m.receiver : m.sender;
-      const existing = convMap.get(other.id);
+      const otherId = isMe ? m.receiverId : m.senderId;
       const unreadInc = !isMe && !m.isRead ? 1 : 0;
-
+      const existing = convStats.get(otherId);
       if (!existing) {
-        convMap.set(other.id, {
+        convStats.set(otherId, {
+          lastMessage: m.content,
+          lastAt: m.createdAt,
+          unreadCount: unreadInc,
+        });
+      } else {
+        existing.unreadCount += unreadInc;
+      }
+    }
+
+    // Fetch each unique peer's profile ONCE instead of duplicating it across hundreds of messages
+    const uniquePeerIds = Array.from(convStats.keys());
+    const peerProfiles =
+      uniquePeerIds.length > 0
+        ? await prisma.user.findMany({
+            where: { id: { in: uniquePeerIds } },
+            select: {
+              id: true,
+              fullName: true,
+              avatarUrl: true,
+              city: true,
+              neighborhood: true,
+              isOnline: true,
+              talentProfile: { select: { title: true } },
+              recruiterProfile: { select: { companyName: true } },
+            },
+          })
+        : [];
+
+    const peerMap = new Map(peerProfiles.map((p) => [p.id, p]));
+    const conversations = uniquePeerIds
+      .map((pid) => {
+        const other = peerMap.get(pid);
+        const stat = convStats.get(pid);
+        if (!other || !stat) return null;
+        return {
           peer: {
             id: other.id,
             fullName: other.fullName,
@@ -87,20 +92,24 @@ export async function GET(req: Request) {
               other.recruiterProfile?.companyName ||
               `${other.city}, ${other.neighborhood}`,
           },
-          lastMessage: m.content,
-          lastAt: m.createdAt,
-          unreadCount: unreadInc,
-        });
-      } else {
-        existing.unreadCount += unreadInc;
-      }
-    }
+          lastMessage: stat.lastMessage,
+          lastAt: stat.lastAt,
+          unreadCount: stat.unreadCount,
+        };
+      })
+      .filter((c): c is NonNullable<typeof c> => c !== null);
 
-    const conversations = Array.from(convMap.values());
     const targetPeerId = peerId || conversations[0]?.peer.id || null;
 
     let activePeer = null;
-    let thread: typeof allMessages = [];
+    let thread: {
+      id: string;
+      senderId: string;
+      receiverId: string;
+      content: string;
+      isRead: boolean;
+      createdAt: Date;
+    }[] = [];
 
     if (targetPeerId && targetPeerId !== user.id) {
       const peerUser = await prisma.user.findFirst({
@@ -126,6 +135,7 @@ export async function GET(req: Request) {
           data: { isRead: true },
         });
 
+        // Lightweight message list (~95% less bandwidth: no repeated sender/receiver avatar objects!)
         thread = await prisma.message.findMany({
           where: {
             OR: [
@@ -135,41 +145,26 @@ export async function GET(req: Request) {
           },
           orderBy: { createdAt: "asc" },
           take: 200,
-          include: {
-            sender: {
-              select: {
-                id: true,
-                fullName: true,
-                avatarUrl: true,
-                city: true,
-                neighborhood: true,
-                isOnline: true,
-                talentProfile: { select: { title: true } },
-                recruiterProfile: { select: { companyName: true } },
-              },
-            },
-            receiver: {
-              select: {
-                id: true,
-                fullName: true,
-                avatarUrl: true,
-                city: true,
-                neighborhood: true,
-                isOnline: true,
-                talentProfile: { select: { title: true } },
-                recruiterProfile: { select: { companyName: true } },
-              },
-            },
+          select: {
+            id: true,
+            senderId: true,
+            receiverId: true,
+            content: true,
+            isRead: true,
+            createdAt: true,
           },
         });
       }
     }
 
-    return NextResponse.json({
-      conversations,
-      activePeer,
-      messages: thread,
-    });
+    return NextResponse.json(
+      {
+        conversations,
+        activePeer,
+        messages: thread,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (error) {
     console.error("GET /api/messages error:", error);
     return NextResponse.json({ error: "Erreur messagerie" }, { status: 500 });

@@ -96,7 +96,14 @@ export async function GET(req: Request) {
       );
     }
 
-    return NextResponse.json({ requests: items });
+    const cacheHeader = currentUser
+      ? "private, no-store"
+      : "public, s-maxage=30, stale-while-revalidate=120";
+
+    return NextResponse.json(
+      { requests: items },
+      { headers: { "Cache-Control": cacheHeader, Vary: "Cookie" } }
+    );
   } catch (error) {
     console.error("GET /api/requests error:", error);
     return NextResponse.json({ error: "Erreur chargement offres" }, { status: 500 });

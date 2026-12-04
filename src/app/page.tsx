@@ -211,6 +211,8 @@ export default async function DashboardHomePage() {
                     <img
                       src={t.avatarUrl || ""}
                       alt={t.fullName}
+                      loading="lazy"
+                      decoding="async"
                       className="h-11 w-11 rounded-full object-cover"
                     />
                     <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 ring-2 ring-white" />

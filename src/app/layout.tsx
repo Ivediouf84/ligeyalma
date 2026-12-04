@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
@@ -44,26 +45,22 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr" className={plusJakarta.variable}>
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              window.__ligeyalmaInstallPrompt = null;
-              window.addEventListener('beforeinstallprompt', function(e) {
-                e.preventDefault();
-                window.__ligeyalmaInstallPrompt = e;
-                window.dispatchEvent(new Event('ligeyalma-install-ready'));
-              });
-              if ('serviceWorker' in navigator) {
-                window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function(){});
-                });
-              }
-            `,
-          }}
-        />
-      </head>
       <body className="font-sans antialiased">
+        <Script id="ligeyalma-pwa-capture" strategy="beforeInteractive">
+          {`
+            window.__ligeyalmaInstallPrompt = null;
+            window.addEventListener('beforeinstallprompt', function(e) {
+              e.preventDefault();
+              window.__ligeyalmaInstallPrompt = e;
+              window.dispatchEvent(new Event('ligeyalma-install-ready'));
+            });
+            if ('serviceWorker' in navigator) {
+              window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function(){});
+              });
+            }
+          `}
+        </Script>
         <AuthProvider>
           <InstallAppGate />
           <AppShell>{children}</AppShell>
