@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatFCFA, JOB_CATEGORIES } from "@/lib/senegal";
+import { TOTAL_TRADES_COUNT } from "@/lib/trades";
 
 export const dynamic = "force-dynamic";
 
@@ -178,22 +179,22 @@ export default async function DashboardHomePage() {
         </Link>
 
         <Link
-          href="/abonnement"
+          href="/carte-talents"
           className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-sky-50/70 p-3 sm:p-4 border border-sky-200/80 shadow-sm hover:shadow-md hover:border-sky-400 transition-all"
         >
           <div className="flex items-center justify-between gap-1.5">
             <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Wallet className="h-4 w-4 sm:h-5 sm:w-5" />
+              <MapPin className="h-4 w-4 sm:h-5 sm:w-5" />
             </span>
             <span className="rounded-full bg-sky-100/90 text-sky-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
-              FCFA
+              Sénégal
             </span>
           </div>
-          <p className="mt-2.5 sm:mt-3 text-sm sm:text-lg font-extrabold text-slate-900 leading-tight whitespace-nowrap">
-            Wave • OM • Cash
+          <p className="mt-2.5 sm:mt-3 text-base sm:text-xl font-extrabold text-slate-900 leading-none whitespace-nowrap">
+            14 Régions
           </p>
           <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
-            Paiements Sénégal
+            {TOTAL_TRADES_COUNT} métiers couverts
           </p>
         </Link>
       </div>
