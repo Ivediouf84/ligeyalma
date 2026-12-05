@@ -228,105 +228,106 @@ export default function UserProfileDetailPage() {
         </div>
       )}
 
-      {/* Top Profile Header */}
-      <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-card">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="flex items-start gap-4">
-            <div className="relative shrink-0">
-              <img
-                src={profile.avatarUrl || ""}
-                alt={profile.fullName}
-                className="h-20 w-20 rounded-2xl object-cover ring-4 ring-brand-50"
-              />
-              {profile.isOnline && (
-                <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-brand-500 ring-2 ring-white" />
-              )}
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-2xl font-extrabold text-slate-900">{profile.fullName}</h1>
-                {credibility.isCertifiedCredible && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
-                    <ShieldCheck className="h-3.5 w-3.5" /> Certifié Crédible ({credibility.score}%)
-                  </span>
-                )}
-                {profile.isVerified && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-xs font-bold text-brand-700">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Vérifié
-                  </span>
-                )}
-                {profile.plan !== "FREE" && (
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800">
-                    {profile.plan}
-                  </span>
+      {/* Top Pro Profile Header */}
+      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-card overflow-hidden">
+        <div className="h-14 sm:h-16 bg-gradient-to-r from-[#062514] via-[#0e642d] to-[#16a34a]" />
+        <div className="px-4 sm:px-6 pb-5">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 -mt-10 sm:-mt-11">
+            <div className="flex flex-col items-center text-center sm:flex-row sm:items-end sm:text-left gap-3 sm:gap-4 min-w-0">
+              <div className="relative shrink-0">
+                <img
+                  src={profile.avatarUrl || ""}
+                  alt={profile.fullName}
+                  className="h-20 w-20 sm:h-24 sm:w-24 rounded-full object-cover bg-white ring-4 ring-white shadow-md"
+                />
+                {profile.isOnline && (
+                  <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full bg-brand-500 ring-2 ring-white" />
                 )}
               </div>
 
-              <p className="mt-1 text-sm font-bold text-brand-700">
-                {tp?.title || rp?.companyName}
-              </p>
+              <div className="min-w-0 sm:pb-1">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 truncate">
+                  {profile.fullName}
+                </h1>
+                <p className="mt-0.5 text-xs sm:text-sm font-bold text-brand-700 truncate">
+                  {tp?.title || rp?.companyName}
+                </p>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                <span className="flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5 text-brand-600" />
-                  {profile.city}, {profile.neighborhood}
-                </span>
-                <span className="flex items-center gap-1 font-bold text-slate-800">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                  {(tp?.ratingAvg || rp?.ratingAvg || 4.8).toFixed(1)} (
-                  {tp?.ratingCount || rp?.ratingCount || 0} avis)
-                </span>
-                {tp && (
+                <div className="mt-1.5 flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
+                  {credibility.isCertifiedCredible && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                      <ShieldCheck className="h-3 w-3" /> Certifié Crédible ({credibility.score}%)
+                    </span>
+                  )}
+                  {profile.isVerified && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-bold text-brand-700">
+                      <CheckCircle2 className="h-3 w-3" /> Vérifié
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 text-xs text-slate-600">
                   <span className="flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-slate-400" />
-                    {tp.availability} • Rayon {tp.radiusKm} km
+                    <MapPin className="h-3.5 w-3.5 text-brand-600" />
+                    {profile.city}, {profile.neighborhood}
                   </span>
-                )}
+                  <span className="flex items-center gap-1 font-bold text-slate-800">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    {(tp?.ratingAvg || rp?.ratingAvg || 4.8).toFixed(1)} (
+                    {tp?.ratingCount || rp?.ratingCount || 0} avis)
+                  </span>
+                  {tp && (
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      Rayon {tp.radiusKm} km
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href={`/messages?peerId=${profile.id}`}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-3 shadow-glow transition"
-            >
-              <Send className="h-4 w-4" />
-              <span>Contacter</span>
-            </Link>
-            {profile.phone && (
-              <>
-                <a
-                  href={`tel:${profile.phone}`}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm px-4 py-3"
-                >
-                  <Phone className="h-4 w-4 text-brand-600" />
-                  <span>{profile.phone}</span>
-                </a>
-                <a
-                  href={`https://wa.me/${profile.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                    `Bonjour ${profile.fullName}, je vous contacte via Ligéyalma Sénégal.`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-sm px-4 py-3 shadow-sm"
-                >
-                  <span>WhatsApp</span>
-                </a>
-              </>
-            )}
-            <button
-              onClick={toggleFav}
-              className={`p-3 rounded-xl border transition ${
-                isFavorite
-                  ? "bg-rose-50 border-rose-200 text-rose-500"
-                  : "border-slate-200 text-slate-500 hover:bg-slate-50"
-              }`}
-              title="Ajouter aux favoris"
-            >
-              <Heart className={`h-5 w-5 ${isFavorite ? "fill-rose-500" : ""}`} />
-            </button>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
+              <Link
+                href={`/messages?peerId=${profile.id}`}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 shadow-glow transition"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>Contacter</span>
+              </Link>
+              {profile.phone && (
+                <>
+                  <a
+                    href={`https://wa.me/${profile.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                      `Bonjour ${profile.fullName}, je vous contacte via Ligéyalma Sénégal.`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-xs sm:text-sm px-4 py-2.5 shadow-sm"
+                  >
+                    <span>WhatsApp</span>
+                  </a>
+                  <a
+                    href={`tel:${profile.phone}`}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs sm:text-sm px-3.5 py-2.5"
+                  >
+                    <Phone className="h-3.5 w-3.5 text-brand-600" />
+                    <span className="truncate">{profile.phone}</span>
+                  </a>
+                </>
+              )}
+              <button
+                onClick={toggleFav}
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition ${
+                  isFavorite
+                    ? "bg-rose-50 border-rose-200 text-rose-600"
+                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+                title="Ajouter aux favoris"
+              >
+                <Heart className={`h-4 w-4 ${isFavorite ? "fill-rose-500" : ""}`} />
+                <span className="sm:hidden">{isFavorite ? "Favori" : "Enregistrer"}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

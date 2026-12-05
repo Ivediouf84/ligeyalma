@@ -102,69 +102,71 @@ export function AvailabilityToggle({
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       <button
         type="button"
         onClick={handleToggle}
         disabled={checkingGps}
-        className={`w-full rounded-2xl p-5 text-white shadow-md transition-all duration-200 flex items-center justify-between gap-4 border-2 ${
+        className={`w-full rounded-2xl px-3.5 py-3 sm:px-5 sm:py-4 text-white shadow-md transition-all duration-200 flex items-center justify-between gap-3 border ${
           isAvailable
-            ? "bg-gradient-to-r from-[#128a3d] via-[#16a34a] to-[#22c55e] border-emerald-300/60 hover:brightness-105 shadow-glow"
+            ? "bg-gradient-to-r from-[#0e7a34] via-[#16a34a] to-[#22c55e] border-emerald-300/60 hover:brightness-105 shadow-glow"
             : "bg-gradient-to-r from-red-700 via-red-600 to-rose-600 border-rose-300/50 hover:brightness-105"
         } ${checkingGps ? "opacity-85 cursor-wait" : "cursor-pointer"}`}
       >
-        <div className="flex items-center gap-4 text-left">
+        <div className="flex items-center gap-3 text-left min-w-0">
           <div
-            className={`h-14 w-14 rounded-2xl flex items-center justify-center shrink-0 ${
+            className={`h-10 w-10 sm:h-12 sm:w-12 rounded-xl flex items-center justify-center shrink-0 ${
               isAvailable ? "bg-white/20" : "bg-black/15"
             }`}
           >
             {checkingGps ? (
-              <Loader2 className="h-7 w-7 animate-spin text-white" />
+              <Loader2 className="h-5 w-5 sm:h-6 sm:w-6 animate-spin text-white" />
             ) : isAvailable ? (
-              <Radio className="h-7 w-7 text-white animate-pulse" />
+              <Radio className="h-5 w-5 sm:h-6 sm:w-6 text-white animate-pulse" />
             ) : (
-              <MapPinOff className="h-7 w-7 text-white" />
+              <MapPinOff className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
             )}
           </div>
 
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-white/85">
-              Statut de disponibilité sur la carte
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-white/80 leading-none">
+              Statut carte GPS
             </p>
-            <p className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+            <p className="text-lg sm:text-2xl font-extrabold tracking-tight leading-tight mt-0.5">
               {checkingGps
                 ? "Activation GPS..."
                 : isAvailable
                 ? "DISPONIBLE"
                 : "INDISPONIBLE"}
             </p>
-            <p className="text-xs text-white/90 mt-0.5 flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              {checkingGps
-                ? "Veuillez autoriser la localisation dans votre navigateur..."
-                : isAvailable
-                ? gpsCoords
-                  ? `Localisation GPS active (${gpsCoords.lat}, ${gpsCoords.lng}) • Cliquez pour passer Indisponible`
-                  : "Localisation GPS active • Visible en vert sur la carte — Cliquez pour désactiver"
-                : "Localisation GPS requise — Cliquez ici pour activer votre position et passer Disponible"}
+            <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 flex items-center gap-1 truncate">
+              <MapPin className="h-3 w-3 shrink-0" />
+              <span className="truncate">
+                {checkingGps
+                  ? "Autorisez la localisation..."
+                  : isAvailable
+                  ? gpsCoords
+                    ? `GPS actif (${gpsCoords.lat}, ${gpsCoords.lng})`
+                    : "Visible en vert sur la carte • Touchez pour couper"
+                  : "Touchez pour activer le GPS et passer Disponible"}
+              </span>
             </p>
           </div>
         </div>
 
-        {/* Visual Toggle Switch Pill */}
+        {/* Always-visible native-style Toggle Switch Pill on Mobile & Desktop */}
         <div
-          className={`hidden sm:flex h-10 w-20 shrink-0 items-center rounded-full p-1 transition-colors ${
+          className={`flex h-7 w-12 sm:h-9 sm:w-16 shrink-0 items-center rounded-full p-1 transition-all ${
             isAvailable ? "bg-white/30 justify-end" : "bg-black/25 justify-start"
           }`}
         >
-          <span className="h-8 w-8 rounded-full bg-white shadow-md" />
+          <span className="h-5 w-5 sm:h-7 sm:w-7 rounded-full bg-white shadow-md" />
         </div>
       </button>
 
       {errorMsg && (
-        <div className="rounded-xl bg-rose-50 border border-rose-300 px-4 py-3 text-xs font-bold text-rose-800 flex items-start gap-2.5">
-          <ShieldAlert className="h-4.5 w-4.5 text-rose-600 shrink-0 mt-0.5" />
+        <div className="rounded-xl bg-rose-50 border border-rose-300 px-3.5 py-2.5 text-xs font-bold text-rose-800 flex items-start gap-2">
+          <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
         </div>
       )}

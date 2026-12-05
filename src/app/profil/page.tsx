@@ -426,110 +426,130 @@ export default function ProfilPage() {
         </div>
       )}
 
-      {/* 2. Header Identity + Upload Profile Photo */}
-      <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="relative group shrink-0">
-            <img
-              src={avatarUrl || user.avatarUrl || ""}
-              alt={user.fullName}
-              className="h-20 w-20 rounded-2xl object-cover ring-4 ring-brand-50"
+      {/* 2. Premium Pro Profile Identity Card + Upload Profile Photo */}
+      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-card overflow-hidden">
+        {/* Top Cover Accent Bar with Live Status Badge */}
+        <div className="relative h-14 sm:h-16 bg-gradient-to-r from-[#062514] via-[#0e642d] to-[#16a34a] px-4 flex items-center justify-end">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold shadow-xs ${
+              isOnline
+                ? "bg-white/95 text-brand-800"
+                : "bg-rose-600 text-white"
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isOnline ? "bg-brand-500 animate-pulse" : "bg-white"
+              }`}
             />
-            <button
-              type="button"
-              onClick={() => avatarInputRef.current?.click()}
-              className="absolute -bottom-1.5 -right-1.5 h-8 w-8 rounded-xl bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shadow-md border-2 border-white transition"
-              title="Changer ma photo de profil"
-            >
-              <Camera className="h-4 w-4" />
-            </button>
-            <input
-              ref={avatarInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleAvatarUpload}
-              className="hidden"
-            />
-          </div>
+            {isOnline ? "Disponible" : "Indisponible"}
+          </span>
+        </div>
 
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-extrabold text-slate-900">{user.fullName}</h1>
-              <span className="rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-bold text-brand-800">
-                {roleLabel}
-              </span>
-              {credibility.isCertifiedCredible && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Certifié Crédible
-                </span>
-              )}
+        {/* Profile Content */}
+        <div className="px-4 sm:px-6 pb-5">
+          <div className="flex flex-col items-center text-center sm:flex-row sm:items-end sm:text-left gap-3 sm:gap-4 -mt-10 sm:-mt-11">
+            <div className="relative shrink-0">
+              <img
+                src={avatarUrl || user.avatarUrl || ""}
+                alt={user.fullName}
+                className="h-20 w-20 sm:h-24 sm:w-24 rounded-full object-cover bg-white ring-4 ring-white shadow-md"
+              />
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shadow-md border-2 border-white transition"
+                title="Changer ma photo de profil"
+              >
+                <Camera className="h-3.5 w-3.5" />
+              </button>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {user.phone || user.email}
-              {user.isAdmin ? (
-                <>
-                  {" "}
-                  • <strong className="text-brand-700">Administrateur Ligéyalma</strong>
-                </>
-              ) : (
-                <>
-                  {" "}
-                  • Forfait <strong className="text-brand-700">{user.plan}</strong>
-                </>
-              )}
-            </p>
+
+            <div className="flex-1 min-w-0 sm:pb-1">
+              <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">
+                {user.fullName}
+              </h1>
+
+              <div className="mt-1.5 flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
+                {credibility.isCertifiedCredible && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs">
+                    <ShieldCheck className="h-3 w-3" />
+                    Certifié Crédible
+                  </span>
+                )}
+                <span className="rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-bold text-brand-800">
+                  {roleLabel}
+                </span>
+                {user.isAdmin ? (
+                  <span className="rounded-full bg-slate-900 text-emerald-300 px-2.5 py-0.5 text-[11px] font-bold">
+                    Admin
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-slate-100 text-slate-700 px-2.5 py-0.5 text-[11px] font-bold">
+                    {user.plan === "FREE" ? "Plan Gratuit" : user.plan}
+                  </span>
+                )}
+              </div>
+
+              <p className="mt-2 text-xs text-slate-500 flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                <span className="font-semibold text-slate-700">{user.phone || user.email}</span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3 w-3 text-brand-600" />
+                  {user.city}
+                </span>
+              </p>
+            </div>
+
             <button
               type="button"
               onClick={() => avatarInputRef.current?.click()}
-              className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:underline"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold px-3.5 py-2 transition shrink-0 whitespace-nowrap"
             >
               <Camera className="h-3.5 w-3.5" />
-              <span>Insérer / changer ma photo de profil</span>
+              <span>Changer ma photo</span>
             </button>
           </div>
         </div>
-
-        <span
-          className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
-            isOnline ? "bg-emerald-100 text-brand-800" : "bg-rose-100 text-rose-700"
-          }`}
-        >
-          {isOnline ? "● Disponible" : "● Indisponible"}
-        </span>
       </div>
 
       {/* 3. Barre de progression + petit bouton "Effectivité du compte" */}
       <CredibilityBar credibility={credibility} />
 
-      {/* 4. Photos des réalisations ou logo — JUSTE APRÈS la barre */}
+      {/* 4. Photos des réalisations ou logo — JUSTE APRÈS la barre (2 colonnes propres même sur mobile) */}
       {isTalentCapable && (
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                <ImagePlus className="h-5 w-5 text-brand-600" />
-                <span>Images de vos réalisations ou logo</span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Ajoutez jusqu&apos;à 2 photos de vos travaux réalisés (ou votre logo d&apos;entreprise)
-                pour booster votre certification crédible.
-              </p>
-            </div>
+        <div className="rounded-2xl bg-white p-4 sm:p-5 border border-slate-200/80 shadow-card space-y-3">
+          <div>
+            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <ImagePlus className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-brand-600 shrink-0" />
+              <span>Images de vos réalisations ou logo</span>
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+              Ajoutez jusqu&apos;à 2 photos (sauvegardées automatiquement).
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
             {[
               {
                 slot: 1 as const,
-                label: "Photo 1 — Réalisation ou Logo",
+                label: "Photo 1",
+                fullLabel: "Photo 1 — Réalisation ou Logo",
                 src: portfolioImage1,
                 inputRef: photo1InputRef,
                 onRemove: () => handleRemovePortfolio(1),
               },
               {
                 slot: 2 as const,
-                label: "Photo 2 — Réalisation ou Logo",
+                label: "Photo 2",
+                fullLabel: "Photo 2 — Réalisation ou Logo",
                 src: portfolioImage2,
                 inputRef: photo2InputRef,
                 onRemove: () => handleRemovePortfolio(2),
@@ -537,26 +557,32 @@ export default function ProfilPage() {
             ].map((box) => (
               <div
                 key={box.slot}
-                className="rounded-2xl border-2 border-dashed border-slate-200 hover:border-brand-400 bg-slate-50/70 p-3 transition flex flex-col justify-between gap-3"
+                className="rounded-xl sm:rounded-2xl border border-dashed border-slate-300 hover:border-brand-400 bg-slate-50/70 p-2 sm:p-3 transition flex flex-col justify-between gap-2"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700">{box.label}</span>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] sm:text-xs font-bold text-slate-700 truncate">
+                    <span className="sm:hidden">{box.label}</span>
+                    <span className="hidden sm:inline">{box.fullLabel}</span>
+                  </span>
                   {box.src && (
                     <button
                       type="button"
                       onClick={box.onRemove}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:underline"
+                      className="inline-flex items-center gap-0.5 text-[10px] sm:text-[11px] font-bold text-rose-600 hover:underline shrink-0"
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Retirer
+                      <Trash2 className="h-3 w-3" />
+                      <span className="hidden sm:inline">Retirer</span>
                     </button>
                   )}
                 </div>
 
                 {box.src ? (
-                  <div className="relative h-48 w-full rounded-xl overflow-hidden bg-white border border-slate-200">
+                  <div className="relative h-32 sm:h-44 w-full rounded-lg sm:rounded-xl overflow-hidden bg-white border border-slate-200">
                     <img
                       src={box.src}
-                      alt={box.label}
+                      alt={box.fullLabel}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                   </div>
@@ -564,13 +590,13 @@ export default function ProfilPage() {
                   <button
                     type="button"
                     onClick={() => box.inputRef.current?.click()}
-                    className="h-48 w-full rounded-xl bg-white border border-slate-200 hover:bg-brand-50/40 flex flex-col items-center justify-center gap-2 text-slate-500 transition"
+                    className="h-32 sm:h-44 w-full rounded-lg sm:rounded-xl bg-white border border-slate-200 hover:bg-brand-50/40 flex flex-col items-center justify-center gap-1.5 text-slate-500 p-2 transition"
                   >
-                    <ImagePlus className="h-8 w-8 text-brand-600" />
-                    <span className="text-xs font-bold text-slate-700">
-                      Cliquez pour insérer une image
+                    <ImagePlus className="h-6 w-6 sm:h-8 sm:w-8 text-brand-600" />
+                    <span className="text-[11px] sm:text-xs font-bold text-slate-700 text-center leading-tight">
+                      Ajouter une photo
                     </span>
-                    <span className="text-[11px] text-slate-400">JPG, PNG ou WebP</span>
+                    <span className="text-[10px] text-slate-400">JPG, PNG, WebP</span>
                   </button>
                 )}
 
@@ -585,9 +611,9 @@ export default function ProfilPage() {
                 <button
                   type="button"
                   onClick={() => box.inputRef.current?.click()}
-                  className="w-full rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold py-2 transition"
+                  className="w-full rounded-lg sm:rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-[11px] sm:text-xs font-bold py-1.5 sm:py-2 transition"
                 >
-                  {box.src ? "Remplacer cette image" : "Choisir une photo"}
+                  {box.src ? "Remplacer" : "Choisir"}
                 </button>
               </div>
             ))}

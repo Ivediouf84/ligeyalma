@@ -8,33 +8,34 @@ export function CredibilityBar({ credibility }: { credibility: CredibilityResult
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+    <div className="rounded-2xl bg-white p-4 sm:p-5 border border-slate-200/80 shadow-card space-y-3">
+      {/* Top Row: always keeps score cleanly right-aligned on mobile & desktop */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+            className={`h-9 w-9 sm:h-10 sm:w-10 rounded-xl flex items-center justify-center shrink-0 ${
               credibility.isCertifiedCredible
                 ? "bg-emerald-100 text-brand-700"
                 : "bg-amber-50 text-amber-600"
             }`}
           >
-            <Award className="h-5 w-5" />
+            <Award className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
           </div>
-          <div>
-            <h2 className="text-sm font-extrabold text-slate-900">
-              Crédibilité &amp; Certification du profil
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+              Crédibilité &amp; Certification
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-[11px] sm:text-xs text-slate-500 truncate">
               {credibility.isCertifiedCredible
-                ? "Profil certifié crédible sur Ligéyalma."
-                : "Atteignez au moins 85 % pour obtenir le badge Certifié Crédible."}
+                ? "Profil certifié crédible"
+                : "Atteignez 85 % pour être certifié"}
             </p>
           </div>
         </div>
 
-        <div className="text-right">
+        <div className="text-right shrink-0">
           <span
-            className={`text-2xl font-extrabold ${
+            className={`text-xl sm:text-2xl font-extrabold leading-none ${
               credibility.score >= 85
                 ? "text-brand-600"
                 : credibility.score >= 50
@@ -44,12 +45,11 @@ export function CredibilityBar({ credibility }: { credibility: CredibilityResult
           >
             {credibility.score}%
           </span>
-          <p className="text-[11px] font-bold text-slate-500">{credibility.levelLabel}</p>
         </div>
       </div>
 
-      {/* Animated Progress Bar */}
-      <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden border border-slate-200/70">
+      {/* Sleek Animated Progress Bar */}
+      <div className="h-2.5 sm:h-3 w-full rounded-full bg-slate-100 overflow-hidden border border-slate-200/70">
         <div
           className={`h-full rounded-full transition-all duration-500 ${
             credibility.score >= 85
@@ -62,13 +62,13 @@ export function CredibilityBar({ credibility }: { credibility: CredibilityResult
         />
       </div>
 
-      {/* Small collapsible button under the progress bar */}
-      <div className="pt-0.5">
+      {/* Bottom Row: collapsible button + clean status pill */}
+      <div className="flex items-center justify-between gap-2 pt-0.5">
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 transition"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-[11px] sm:text-xs font-bold text-slate-700 transition"
         >
           <span>Effectivité du compte</span>
           {open ? (
@@ -77,11 +77,19 @@ export function CredibilityBar({ credibility }: { credibility: CredibilityResult
             <ChevronDown className="h-3.5 w-3.5 text-brand-600" />
           )}
         </button>
+
+        <span
+          className={`text-[11px] font-bold truncate ${
+            credibility.isCertifiedCredible ? "text-brand-700" : "text-slate-500"
+          }`}
+        >
+          {credibility.levelLabel}
+        </span>
       </div>
 
       {/* Hidden by default — opens on click */}
       {open && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2.5 border-t border-slate-100">
           {credibility.items.map((item) => (
             <div
               key={item.id}
