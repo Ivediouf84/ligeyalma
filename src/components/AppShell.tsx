@@ -20,6 +20,7 @@ import {
   X,
   PlusCircle,
   LogIn,
+  UserPlus,
   HelpCircle,
   ShieldCheck,
   Megaphone,
@@ -218,6 +219,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   <span>Connexion</span>
+                </Link>
+                <Link
+                  href="/inscription"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 shadow-sm transition"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>Inscription</span>
                 </Link>
               </div>
             )}
