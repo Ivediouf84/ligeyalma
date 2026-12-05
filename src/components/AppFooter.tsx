@@ -14,19 +14,13 @@ export function AppFooter() {
         {/* Colonne 1 : Ligéyalma */}
         <div className="xl:col-span-3 space-y-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700">
-              <svg viewBox="0 0 40 40" className="h-6 w-6" fill="none">
-                <circle cx="20" cy="12" r="5" fill="#ffffff" />
-                <circle cx="10.5" cy="15.5" r="3.5" fill="#bbf7d0" />
-                <circle cx="29.5" cy="15.5" r="3.5" fill="#bbf7d0" />
-                <path
-                  d="M11 31c0-5 4-8.5 9-8.5s9 3.5 9 8.5"
-                  stroke="#ffffff"
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
+            <img
+              src="/logo-ligeyalma.jpg"
+              alt="Logo Ligéyalma"
+              loading="lazy"
+              decoding="async"
+              className="h-10 w-10 shrink-0 rounded-full object-cover bg-white ring-2 ring-emerald-500/40"
+            />
             <span className="text-xl font-extrabold tracking-tight text-white">
               Ligéyal<span className="text-emerald-400">ma</span>
             </span>
