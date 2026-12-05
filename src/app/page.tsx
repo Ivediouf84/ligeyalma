@@ -41,55 +41,75 @@ export default async function DashboardHomePage() {
         },
       }),
       prisma.user.findMany({
-        where: { talentProfile: { isNot: null } },
+        where: { talentProfile: { isNot: null }, isSuspended: false },
         take: 4,
-        include: { talentProfile: true },
+        select: {
+          id: true,
+          fullName: true,
+          avatarUrl: true,
+          city: true,
+          neighborhood: true,
+          isVerified: true,
+          talentProfile: {
+            select: { title: true, hourlyRate: true, ratingAvg: true },
+          },
+        },
         orderBy: { createdAt: "asc" },
       }),
     ]);
 
   return (
     <div className="space-y-5">
-      {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#062514] via-[#0c4a25] to-[#16a34a] p-6 text-white shadow-card">
-        <div className="relative z-10 max-w-3xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-bold text-emerald-100">
-            <MapPin className="h-3.5 w-3.5" />
-            Géolocalisation temps réel • Tous les métiers au Sénégal
-          </span>
-          <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
-            Trouvez un travailleur ou un client dans votre rayon sur{" "}
+      {/* Welcome Banner — Responsive mobile-first hero */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#062514] via-[#0c4a25] to-[#16a34a] p-4 sm:p-6 lg:p-7 text-white shadow-card">
+        <div className="relative z-10 max-w-3xl mx-auto sm:mx-0">
+          <div className="flex justify-center sm:justify-start">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3 py-1 text-[11px] sm:text-xs font-bold text-emerald-100">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              <span>14 régions du Sénégal • Géolocalisation en direct</span>
+            </span>
+          </div>
+
+          <h1 className="mt-3 text-xl sm:text-3xl font-extrabold tracking-tight leading-snug text-center sm:text-left">
+            Trouvez un travail ou le bon professionnel près de chez vous sur{" "}
             <span className="text-emerald-300">Ligéyalma</span>
           </h1>
-          <p className="mt-2 text-sm text-emerald-50/90 leading-relaxed">
-            Choisissez votre quartier (Dakar, Thiès, Mbour, Saint-Louis, Touba...), définissez un
-            rayon de 2 km à 50 km sur la carte et connectez-vous directement avec des artisans,
-            freelances et recruteurs vérifiés.
+
+          <p className="mt-2 text-xs sm:text-sm text-emerald-50/95 leading-relaxed text-center sm:text-left">
+            Besoin d&apos;un artisan, d&apos;un prestataire ou d&apos;un client ? Localisez en un
+            clic les travailleurs et recruteurs disponibles autour de vous, partout au Sénégal, et
+            contactez-les directement — sans intermédiaire !
           </p>
 
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link
-              href="/carte-talents"
-              className="inline-flex items-center gap-2 rounded-xl bg-white text-brand-800 hover:bg-emerald-50 font-extrabold text-sm px-5 py-3 shadow-sm transition"
-            >
-              <MapPin className="h-4 w-4 text-brand-600" />
-              <span>Ouvrir la Carte des Talents</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/carte-recruteurs"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-950/60 hover:bg-emerald-950/80 border border-emerald-400/40 text-white font-bold text-sm px-5 py-3 transition"
-            >
-              <Handshake className="h-4 w-4 text-emerald-300" />
-              <span>Carte des Recruteurs &amp; Besoins</span>
-            </Link>
-            <Link
-              href="/matching"
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm px-4 py-3 transition"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>Matching IA</span>
-            </Link>
+          {/* 2 boutons alignés côte à côte + Matching IA centré en bas */}
+          <div className="mt-5 max-w-xl mx-auto sm:mx-0 space-y-2.5 sm:space-y-3">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+              <Link
+                href="/carte-talents"
+                className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-white text-brand-800 hover:bg-emerald-50 font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3 shadow-sm transition text-center"
+              >
+                <MapPin className="h-4 w-4 text-brand-600 shrink-0" />
+                <span className="leading-tight">Carte des Talents</span>
+                <ArrowRight className="hidden sm:inline h-4 w-4 shrink-0" />
+              </Link>
+              <Link
+                href="/carte-recruteurs"
+                className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-emerald-950/60 hover:bg-emerald-950/80 border border-emerald-400/40 text-white font-bold text-xs sm:text-sm px-3 sm:px-5 py-3 transition text-center"
+              >
+                <Handshake className="h-4 w-4 text-emerald-300 shrink-0" />
+                <span className="leading-tight">Carte Recruteurs</span>
+              </Link>
+            </div>
+
+            <div className="flex justify-center">
+              <Link
+                href="/matching"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm px-6 py-2.5 sm:py-3 min-w-[190px] shadow-md transition"
+              >
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span>Matching IA</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>
