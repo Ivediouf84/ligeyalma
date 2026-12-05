@@ -116,14 +116,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f3f7f4]">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-40 h-16 bg-white border-b border-slate-200/80 shadow-xs">
-        <div className="h-full px-4 lg:px-5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen flex flex-col bg-[#f3f7f4] overflow-x-hidden">
+      {/* Top Navbar — compact & 100% responsive on 320px+ mobile screens */}
+      <header className="sticky top-0 z-40 h-14 sm:h-16 bg-white border-b border-slate-200/80 shadow-xs">
+        <div className="h-full px-2.5 sm:px-4 lg:px-5 flex items-center justify-between gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
+              className="lg:hidden p-1.5 sm:p-2 rounded-lg text-slate-700 hover:bg-slate-100 shrink-0"
               aria-label="Menu"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -149,40 +149,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </form>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <Link
               href="/offres?publier=1"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 shadow-sm transition"
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 shadow-sm transition whitespace-nowrap"
             >
               <PlusCircle className="h-4 w-4" />
               <span>Publier un besoin</span>
             </Link>
 
-            <Link
-              href="/messages"
-              prefetch={false}
-              className="relative p-2 rounded-full text-slate-600 hover:bg-slate-100 transition"
-              title="Messages et notifications"
-            >
-              <Bell className="h-5 w-5" />
-              {unreadMessages > 0 && (
-                <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                  {unreadMessages}
-                </span>
-              )}
-            </Link>
+            {user && (
+              <Link
+                href="/messages"
+                prefetch={false}
+                className="relative p-1.5 sm:p-2 rounded-full text-slate-600 hover:bg-slate-100 transition"
+                title="Messages et notifications"
+              >
+                <Bell className="h-5 w-5" />
+                {unreadMessages > 0 && (
+                  <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                    {unreadMessages}
+                  </span>
+                )}
+              </Link>
+            )}
 
             {user ? (
               <Link
                 href="/profil"
                 prefetch={false}
-                className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full hover:bg-slate-100 transition border border-transparent hover:border-slate-200"
+                className="flex items-center gap-2 pl-1 pr-1.5 sm:pl-1.5 sm:pr-3 py-1 rounded-full hover:bg-slate-100 transition border border-transparent hover:border-slate-200"
               >
-                <div className="relative">
+                <div className="relative shrink-0">
                   <img
                     src={user.avatarUrl || ""}
                     alt={user.fullName}
-                    className="h-9 w-9 rounded-full object-cover ring-2 ring-brand-500/30"
+                    className="h-8 w-8 sm:h-9 sm:w-9 rounded-full object-cover ring-2 ring-brand-500/30"
                   />
                   <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-white" />
                 </div>
@@ -215,16 +217,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 <Link
                   href="/connexion"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 transition"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3.5 py-1.5 sm:py-2 transition whitespace-nowrap"
                 >
-                  <LogIn className="h-3.5 w-3.5" />
+                  <LogIn className="hidden sm:inline h-3.5 w-3.5" />
                   <span>Connexion</span>
                 </Link>
                 <Link
                   href="/inscription"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 shadow-sm transition"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3.5 py-1.5 sm:py-2 shadow-sm transition whitespace-nowrap"
                 >
-                  <UserPlus className="h-3.5 w-3.5" />
+                  <UserPlus className="hidden sm:inline h-3.5 w-3.5" />
                   <span>Inscription</span>
                 </Link>
               </div>
@@ -234,7 +236,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Body with Deep Forest Green Sidebar */}
-      <div className="flex-1 flex relative">
+      <div className="flex-1 flex relative min-w-0">
         {/* Mobile Backdrop */}
         {mobileOpen && (
           <div
@@ -245,7 +247,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Sidebar matching Ligéyalma mockups */}
         <aside
-          className={`fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] w-60 shrink-0 bg-gradient-to-b from-[#062514] via-[#052011] to-[#03150b] text-white flex flex-col justify-between transition-transform duration-200 overflow-y-auto ${
+          className={`fixed lg:sticky top-14 sm:top-16 left-0 z-30 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] w-60 shrink-0 bg-gradient-to-b from-[#062514] via-[#052011] to-[#03150b] text-white flex flex-col justify-between transition-transform duration-200 overflow-y-auto ${
             mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
           }`}
         >
@@ -361,7 +363,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 min-w-0 p-4 lg:p-5">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5 overflow-x-hidden">
           {appSettings?.globalAnnouncement && (
             <div className="mb-4 rounded-xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-xs font-bold text-amber-950 flex items-center gap-2">
               <Megaphone className="h-4 w-4 text-amber-600 shrink-0" />

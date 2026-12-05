@@ -7,9 +7,12 @@
   --sidebar-bg: #062514;
 }
 
+html,
 body {
   background-color: #f3f7f4;
   color: #0f172a;
+  overflow-x: hidden;
+  max-width: 100vw;
 }
 
 /* Custom Leaflet overrides for Ligéyalma map styling */
