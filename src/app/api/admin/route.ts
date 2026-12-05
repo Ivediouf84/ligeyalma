@@ -170,23 +170,26 @@ export async function GET() {
       completedPaymentsCount: completedPayments.length,
     };
 
-    return NextResponse.json({
-      overview,
-      usersByRegion,
-      talentsByDomain,
-      revenueByProvider: Array.from(providerMap.entries()).map(([provider, amount]) => ({
-        provider,
-        amount,
-      })),
-      revenueByPlan: Array.from(planRevMap.entries()).map(([planCode, amount]) => ({
-        planCode,
-        amount,
-      })),
-      settings,
-      users,
-      requests,
-      payments,
-    });
+    return NextResponse.json(
+      {
+        overview,
+        usersByRegion,
+        talentsByDomain,
+        revenueByProvider: Array.from(providerMap.entries()).map(([provider, amount]) => ({
+          provider,
+          amount,
+        })),
+        revenueByPlan: Array.from(planRevMap.entries()).map(([planCode, amount]) => ({
+          planCode,
+          amount,
+        })),
+        settings,
+        users,
+        requests,
+        payments,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (error) {
     console.error("GET /api/admin error:", error);
     return NextResponse.json({ error: "Erreur serveur admin" }, { status: 500 });

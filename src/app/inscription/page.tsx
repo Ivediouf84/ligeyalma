@@ -15,7 +15,7 @@ export default function InscriptionPage() {
   const [role, setRole] = useState<"BOTH" | "TALENT" | "RECRUITER">("BOTH");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [phone, setPhone] = useState("+221 77 ");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -41,35 +41,40 @@ export default function InscriptionPage() {
       SENEGAL_HIERARCHY.find((r) => r.name === region) || SENEGAL_HIERARCHY[0];
 
     setLoading(true);
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        phone: phone.trim(),
-        password,
-        confirmPassword,
-        role,
-        region: regionObj.name,
-        department: department.trim(),
-        city: commune.trim(),
-        neighborhood: commune.trim(),
-        lat: regionObj.lat,
-        lng: regionObj.lng,
-        jobTitle: jobTitle.trim(),
-        companyName: companyName.trim() || undefined,
-      }),
-    });
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          phone: phone.trim(),
+          password,
+          confirmPassword,
+          role,
+          region: regionObj.name,
+          department: department.trim(),
+          city: commune.trim(),
+          neighborhood: commune.trim(),
+          lat: regionObj.lat,
+          lng: regionObj.lng,
+          jobTitle: jobTitle.trim(),
+          companyName: companyName.trim() || undefined,
+        }),
+      });
 
-    const data = await res.json();
-    setLoading(false);
-    if (!res.ok) {
-      setError(data.error || "Erreur lors de l'inscription");
-      return;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Erreur lors de l'inscription");
+        return;
+      }
+      await refreshUser();
+      window.location.assign("/carte-talents");
+    } catch {
+      setError("Erreur réseau lors de la création du compte. Veuillez réessayer.");
+    } finally {
+      setLoading(false);
     }
-    await refreshUser();
-    window.location.assign("/carte-talents");
   };
 
   return (

@@ -122,7 +122,7 @@ export async function POST(req: Request) {
 
     const fullName = `${d.firstName} ${d.lastName}`;
     const resolvedCategory = inferDomain(d.jobTitle, d.category);
-    const passwordHash = await bcrypt.hash(d.password, 12);
+    const passwordHash = await bcrypt.hash(d.password, 10);
 
     const user = await prisma.user.create({
       data: {

@@ -47,13 +47,13 @@ export function MapExplorer({ mode }: MapExplorerProps) {
   const initialQ = searchParams.get("q") || "";
   const { user, refreshUser } = useAuth();
 
-  // Strictly 3 clean form fields: Région, Métier, Rayon (200 m -> 14 régions)
-  const [selectedRegion, setSelectedRegion] = useState("Dakar");
+  // Default to ALL 14 regions of Senegal so EVERY registered user (Dakar, Fatick, Thiès, Touba...) is visible immediately!
+  const [selectedRegion, setSelectedRegion] = useState("14 régions");
   const [selectedTrade, setSelectedTrade] = useState("Tous les métiers");
-  const [radiusIndex, setRadiusIndex] = useState(5); // default index 5 -> 10 km
+  const [radiusIndex, setRadiusIndex] = useState(RADIUS_OPTIONS.length - 1); // Tout le Sénégal (700 km)
 
-  const [centerLat, setCenterLat] = useState(14.6928);
-  const [centerLng, setCenterLng] = useState(-17.4467);
+  const [centerLat, setCenterLat] = useState(14.4974);
+  const [centerLng, setCenterLng] = useState(-14.4524);
   const [sort, setSort] = useState("distance");
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
 
