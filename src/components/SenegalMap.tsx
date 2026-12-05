@@ -228,7 +228,7 @@ export default function SenegalMap({
   }, [selectedItem]);
 
   return (
-    <div className="relative w-full h-[540px] lg:h-[600px] rounded-2xl overflow-hidden border border-slate-200/90 shadow-card bg-sky-100">
+    <div className="relative w-full h-[420px] sm:h-[520px] lg:h-[600px] rounded-2xl overflow-hidden border border-slate-200/90 shadow-card bg-sky-100">
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Top-right helper pill */}
