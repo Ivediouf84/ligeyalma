@@ -49,18 +49,30 @@ export function AppFooter() {
               </Link>
             </li>
             <li>
-              <Link href="/carte-talents" className="hover:text-emerald-400 transition">
+              <Link
+                href={user ? "/carte-talents" : "/inscription"}
+                prefetch={false}
+                className="hover:text-emerald-400 transition"
+              >
                 Carte des talents
               </Link>
             </li>
             <li>
-              <Link href="/carte-recruteurs" className="hover:text-emerald-400 transition">
+              <Link
+                href={user ? "/carte-recruteurs" : "/inscription"}
+                prefetch={false}
+                className="hover:text-emerald-400 transition"
+              >
                 Carte des recruteurs
               </Link>
             </li>
             {!user?.isAdmin && (
               <li>
-                <Link href="/abonnement" className="hover:text-emerald-400 transition">
+                <Link
+                  href={user ? "/abonnement" : "/inscription"}
+                  prefetch={false}
+                  className="hover:text-emerald-400 transition"
+                >
                   Grille des Tarifs (0 / 1 000 / 5 000 FCFA)
                 </Link>
               </li>

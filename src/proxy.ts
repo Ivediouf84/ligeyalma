@@ -1,12 +1,25 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const PROTECTED_PREFIXES = ["/admin", "/profil", "/messages", "/favoris", "/paiement"];
+const PROTECTED_PREFIXES = [
+  "/carte-talents",
+  "/carte-recruteurs",
+  "/offres",
+  "/matching",
+  "/utilisateurs",
+  "/abonnement",
+  "/admin",
+  "/profil",
+  "/messages",
+  "/favoris",
+  "/paiement",
+];
 
 /**
- * Server-side route protection proxy (Next.js 16 convention, M-02).
- * Redirects unauthenticated visitors away from private/admin routes before rendering client bundles.
- * Sets Cache-Control: no-store + Vary: Cookie so redirects are NEVER cached by Next.js router prefetches.
+ * Server-side route protection proxy (Next.js 16 convention).
+ * Any visitor without an active account/session can ONLY view the Dashboard home (/),
+ * /inscription, /connexion, /mot-de-passe-oublie, and /legal.
+ * All other routes redirect directly to /inscription with no-store headers.
  */
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -16,9 +29,8 @@ export function proxy(req: NextRequest) {
     const looksLikeSignedToken = Boolean(token && token.includes(".") && token.length > 20);
 
     if (!looksLikeSignedToken) {
-      const loginUrl = new URL("/connexion", req.url);
-      loginUrl.searchParams.set("next", pathname);
-      const res = NextResponse.redirect(loginUrl);
+      const registerUrl = new URL("/inscription", req.url);
+      const res = NextResponse.redirect(registerUrl);
       res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
       res.headers.set("Vary", "Cookie");
       return res;
@@ -30,6 +42,12 @@ export function proxy(req: NextRequest) {
 
 export const config = {
   matcher: [
+    "/carte-talents/:path*",
+    "/carte-recruteurs/:path*",
+    "/offres/:path*",
+    "/matching/:path*",
+    "/utilisateurs/:path*",
+    "/abonnement/:path*",
     "/admin/:path*",
     "/profil/:path*",
     "/messages/:path*",

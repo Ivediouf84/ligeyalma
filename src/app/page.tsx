@@ -11,54 +11,64 @@ import {
   Clock,
   ShieldCheck,
   Users,
-  Wallet,
+  Lock,
+  UserPlus,
+  LogIn,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import { formatFCFA, JOB_CATEGORIES } from "@/lib/senegal";
 import { TOTAL_TRADES_COUNT } from "@/lib/trades";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardHomePage() {
+  const currentUser = await getCurrentUser();
+  const isAuthenticated = Boolean(currentUser);
+
   const [talentsCount, recruitersCount, openRequestsCount, latestRequests, topTalents] =
-    await Promise.all([
-      prisma.talentProfile.count(),
-      prisma.recruiterProfile.count(),
-      prisma.serviceRequest.count({ where: { status: "OPEN" } }),
-      prisma.serviceRequest.findMany({
-        where: { status: "OPEN" },
-        orderBy: { createdAt: "desc" },
-        take: 4,
-        include: {
-          author: {
+    isAuthenticated
+      ? await Promise.all([
+          prisma.talentProfile.count(),
+          prisma.recruiterProfile.count(),
+          prisma.serviceRequest.count({ where: { status: "OPEN" } }),
+          prisma.serviceRequest.findMany({
+            where: { status: "OPEN" },
+            orderBy: { createdAt: "desc" },
+            take: 4,
+            include: {
+              author: {
+                select: {
+                  fullName: true,
+                  avatarUrl: true,
+                  isVerified: true,
+                  recruiterProfile: { select: { companyName: true } },
+                },
+              },
+              _count: { select: { proposals: true } },
+            },
+          }),
+          prisma.user.findMany({
+            where: { talentProfile: { isNot: null }, isSuspended: false },
+            take: 6,
             select: {
+              id: true,
               fullName: true,
               avatarUrl: true,
+              city: true,
+              neighborhood: true,
+              isOnline: true,
               isVerified: true,
-              recruiterProfile: { select: { companyName: true } },
+              talentProfile: {
+                select: { title: true, hourlyRate: true, ratingAvg: true },
+              },
             },
-          },
-          _count: { select: { proposals: true } },
-        },
-      }),
-      prisma.user.findMany({
-        where: { talentProfile: { isNot: null }, isSuspended: false },
-        take: 6,
-        select: {
-          id: true,
-          fullName: true,
-          avatarUrl: true,
-          city: true,
-          neighborhood: true,
-          isOnline: true,
-          isVerified: true,
-          talentProfile: {
-            select: { title: true, hourlyRate: true, ratingAvg: true },
-          },
-        },
-        orderBy: [{ isOnline: "desc" }, { createdAt: "desc" }],
-      }),
-    ]);
+            orderBy: [{ isOnline: "desc" }, { createdAt: "desc" }],
+          }),
+        ])
+      : [0, 0, 0, [], []];
+
+  const gateHref = (target: string) => (isAuthenticated ? target : "/inscription");
 
   return (
     <div className="space-y-5">
@@ -83,11 +93,12 @@ export default async function DashboardHomePage() {
             contactez-les directement — sans intermédiaire !
           </p>
 
-          {/* 4 boutons principaux équilibrés : Cartes + Offres & Besoins + Matching IA */}
+          {/* 4 boutons principaux équilibrés : redirigent vers /inscription si non connecté */}
           <div className="mt-5 max-w-xl mx-auto sm:mx-0 space-y-2.5 sm:space-y-3">
             <div className="grid grid-cols-2 gap-2 sm:gap-3">
               <Link
-                href="/carte-talents"
+                href={gateHref("/carte-talents")}
+                prefetch={false}
                 className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-white text-brand-800 hover:bg-emerald-50 font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3 shadow-sm transition text-center"
               >
                 <MapPin className="h-4 w-4 text-brand-600 shrink-0" />
@@ -95,21 +106,24 @@ export default async function DashboardHomePage() {
                 <ArrowRight className="hidden sm:inline h-4 w-4 shrink-0" />
               </Link>
               <Link
-                href="/carte-recruteurs"
+                href={gateHref("/carte-recruteurs")}
+                prefetch={false}
                 className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-emerald-950/60 hover:bg-emerald-950/80 border border-emerald-400/40 text-white font-bold text-xs sm:text-sm px-3 sm:px-5 py-3 transition text-center"
               >
                 <Handshake className="h-4 w-4 text-emerald-300 shrink-0" />
                 <span className="leading-tight">Carte Recruteurs</span>
               </Link>
               <Link
-                href="/offres"
+                href={gateHref("/offres")}
+                prefetch={false}
                 className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-300/50 text-white font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3 shadow-sm transition text-center"
               >
                 <Briefcase className="h-4 w-4 text-amber-300 shrink-0" />
                 <span className="leading-tight">Offres &amp; Besoins</span>
               </Link>
               <Link
-                href="/matching"
+                href={gateHref("/matching")}
+                prefetch={false}
                 className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3 shadow-md transition text-center"
               >
                 <Sparkles className="h-4 w-4 shrink-0" />
@@ -120,88 +134,94 @@ export default async function DashboardHomePage() {
         </div>
       </div>
 
-      {/* KPI Cards — Compact, polished & responsive on mobile */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-        <Link
-          href="/carte-talents"
-          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-emerald-50/70 p-3 sm:p-4 border border-emerald-200/70 shadow-sm hover:shadow-md hover:border-brand-400 transition-all"
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Users className="h-4 w-4 sm:h-5 sm:w-5" />
-            </span>
-            <span className="rounded-full bg-emerald-100/90 text-brand-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
-              En ligne
-            </span>
-          </div>
-          <p className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">
-            {talentsCount}
-          </p>
-          <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
-            Travailleurs &amp; artisans
-          </p>
-        </Link>
+      {/* KPI Cards — VISIBLES UNIQUEMENT AUX UTILISATEURS INSCRITS / CONNECTÉS */}
+      {isAuthenticated && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+          <Link
+            href="/carte-talents"
+            prefetch={false}
+            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-emerald-50/70 p-3 sm:p-4 border border-emerald-200/70 shadow-sm hover:shadow-md hover:border-brand-400 transition-all"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Users className="h-4 w-4 sm:h-5 sm:w-5" />
+              </span>
+              <span className="rounded-full bg-emerald-100/90 text-brand-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
+                En ligne
+              </span>
+            </div>
+            <p className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">
+              {talentsCount}
+            </p>
+            <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
+              Travailleurs &amp; artisans
+            </p>
+          </Link>
 
-        <Link
-          href="/carte-recruteurs"
-          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-teal-50/70 p-3 sm:p-4 border border-teal-200/70 shadow-sm hover:shadow-md hover:border-teal-400 transition-all"
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Handshake className="h-4 w-4 sm:h-5 sm:w-5" />
-            </span>
-            <span className="rounded-full bg-teal-100/90 text-teal-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
-              Actifs
-            </span>
-          </div>
-          <p className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">
-            {recruitersCount}
-          </p>
-          <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
-            Recruteurs &amp; clients
-          </p>
-        </Link>
+          <Link
+            href="/carte-recruteurs"
+            prefetch={false}
+            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-teal-50/70 p-3 sm:p-4 border border-teal-200/70 shadow-sm hover:shadow-md hover:border-teal-400 transition-all"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Handshake className="h-4 w-4 sm:h-5 sm:w-5" />
+              </span>
+              <span className="rounded-full bg-teal-100/90 text-teal-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
+                Actifs
+              </span>
+            </div>
+            <p className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">
+              {recruitersCount}
+            </p>
+            <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
+              Recruteurs &amp; clients
+            </p>
+          </Link>
 
-        <Link
-          href="/offres"
-          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-amber-50/70 p-3 sm:p-4 border border-amber-200/80 shadow-sm hover:shadow-md hover:border-amber-400 transition-all"
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Briefcase className="h-4 w-4 sm:h-5 sm:w-5" />
-            </span>
-            <span className="rounded-full bg-amber-100/90 text-amber-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
-              Ouverts
-            </span>
-          </div>
-          <p className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">
-            {openRequestsCount}
-          </p>
-          <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
-            Besoins &amp; missions
-          </p>
-        </Link>
+          <Link
+            href="/offres"
+            prefetch={false}
+            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-amber-50/70 p-3 sm:p-4 border border-amber-200/80 shadow-sm hover:shadow-md hover:border-amber-400 transition-all"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Briefcase className="h-4 w-4 sm:h-5 sm:w-5" />
+              </span>
+              <span className="rounded-full bg-amber-100/90 text-amber-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
+                Ouverts
+              </span>
+            </div>
+            <p className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">
+              {openRequestsCount}
+            </p>
+            <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
+              Offres &amp; besoins
+            </p>
+          </Link>
 
-        <Link
-          href="/carte-talents"
-          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-sky-50/70 p-3 sm:p-4 border border-sky-200/80 shadow-sm hover:shadow-md hover:border-sky-400 transition-all"
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <MapPin className="h-4 w-4 sm:h-5 sm:w-5" />
-            </span>
-            <span className="rounded-full bg-sky-100/90 text-sky-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
-              Sénégal
-            </span>
-          </div>
-          <p className="mt-2.5 sm:mt-3 text-base sm:text-xl font-extrabold text-slate-900 leading-none whitespace-nowrap">
-            14 Régions
-          </p>
-          <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
-            {TOTAL_TRADES_COUNT} métiers couverts
-          </p>
-        </Link>
-      </div>
+          <Link
+            href="/carte-talents"
+            prefetch={false}
+            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-sky-50/70 p-3 sm:p-4 border border-sky-200/80 shadow-sm hover:shadow-md hover:border-sky-400 transition-all"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <MapPin className="h-4 w-4 sm:h-5 sm:w-5" />
+              </span>
+              <span className="rounded-full bg-sky-100/90 text-sky-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
+                Sénégal
+              </span>
+            </div>
+            <p className="mt-2.5 sm:mt-3 text-base sm:text-xl font-extrabold text-slate-900 leading-none whitespace-nowrap">
+              14 Régions
+            </p>
+            <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
+              {TOTAL_TRADES_COUNT} métiers couverts
+            </p>
+          </Link>
+        </div>
+      )}
 
       {/* Categories Strip */}
       <div className="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-card">
@@ -209,7 +229,11 @@ export default async function DashboardHomePage() {
           <h2 className="text-sm font-extrabold text-slate-900">
             Explorer tous les métiers au Sénégal
           </h2>
-          <Link href="/carte-talents" className="text-xs font-bold text-brand-600 hover:underline">
+          <Link
+            href={gateHref("/carte-talents")}
+            prefetch={false}
+            className="text-xs font-bold text-brand-600 hover:underline"
+          >
             Voir sur la carte →
           </Link>
         </div>
@@ -217,7 +241,8 @@ export default async function DashboardHomePage() {
           {JOB_CATEGORIES.filter((c) => c !== "Tous les domaines").map((cat) => (
             <Link
               key={cat}
-              href={`/carte-talents?q=${encodeURIComponent(cat.split("&")[0].trim())}`}
+              href={gateHref(`/carte-talents?q=${encodeURIComponent(cat.split("&")[0].trim())}`)}
+              prefetch={false}
               className="rounded-full border border-slate-200 bg-slate-50 hover:bg-brand-50 hover:border-brand-300 hover:text-brand-800 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition"
             >
               {cat}
@@ -226,133 +251,177 @@ export default async function DashboardHomePage() {
         </div>
       </div>
 
-      {/* Two Columns: Top Talents Nearby + Latest Open Needs */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        {/* Top Talents */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900">
-                Talents disponibles au Sénégal
-              </h2>
-              <p className="text-xs text-slate-500">Derniers artisans et professionnels inscrits</p>
-            </div>
+      {/* Si NON connecté : carte d'invitation à s'inscrire (aucune donnée ni statistique exposée) */}
+      {!isAuthenticated ? (
+        <div className="rounded-2xl bg-white p-6 sm:p-8 border border-brand-200/80 shadow-card text-center space-y-4">
+          <div className="h-12 w-12 rounded-2xl bg-emerald-50 border border-brand-200 text-brand-600 flex items-center justify-center mx-auto">
+            <Lock className="h-6 w-6" />
+          </div>
+          <div className="max-w-xl mx-auto space-y-1.5">
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
+              Créez votre compte gratuit pour accéder à toute la plateforme
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Inscrivez-vous en moins d&apos;une minute pour consulter la carte géolocalisée des
+              talents et recruteurs, parcourir les offres &amp; besoins, voir les profils et
+              contacter directement les membres partout au Sénégal.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <Link
-              href="/carte-talents"
-              className="text-xs font-bold text-brand-600 hover:text-brand-700"
+              href="/inscription"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm px-6 py-3 shadow-glow transition"
             >
-              Voir la carte →
+              <UserPlus className="h-4 w-4" />
+              <span>Créer mon compte gratuitement</span>
+            </Link>
+            <Link
+              href="/connexion"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-sm px-5 py-3 transition"
+            >
+              <LogIn className="h-4 w-4 text-brand-600" />
+              <span>Déjà inscrit ? Se connecter</span>
             </Link>
           </div>
-
-          <div className="space-y-3">
-            {topTalents.map((t) => (
-              <div
-                key={t.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3 hover:border-brand-300 transition"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative shrink-0">
-                    <img
-                      src={t.avatarUrl || ""}
-                      alt={t.fullName}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-11 w-11 rounded-full object-cover"
-                    />
-                    <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 ring-2 ring-white" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-extrabold text-slate-900 truncate flex items-center gap-1">
-                      {t.fullName}
-                      {t.isVerified && <CheckCircle2 className="h-3.5 w-3.5 text-brand-600" />}
-                    </p>
-                    <p className="text-xs font-semibold text-brand-700 truncate">
-                      {t.talentProfile?.title}
-                    </p>
-                    <p className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
-                      <span>
-                        {t.city}, {t.neighborhood}
-                      </span>
-                      <span className="flex items-center gap-0.5 font-bold text-slate-700">
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        {t.talentProfile?.ratingAvg.toFixed(1)}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-xs font-extrabold text-slate-900">
-                    {formatFCFA(t.talentProfile?.hourlyRate ?? 0)}
-                  </p>
-                  <Link
-                    href={`/utilisateurs/${t.id}`}
-                    className="mt-1 inline-block rounded-lg bg-brand-600 hover:bg-brand-700 px-3 py-1 text-[11px] font-bold text-white"
-                  >
-                    Profil
-                  </Link>
-                </div>
+        </div>
+      ) : (
+        /* Two Columns: Top Talents Nearby + Latest Open Needs (membres connectés uniquement) */
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          {/* Top Talents */}
+          <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Talents disponibles au Sénégal
+                </h2>
+                <p className="text-xs text-slate-500">Derniers artisans et professionnels inscrits</p>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Latest Open Needs */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900">
-                Derniers besoins &amp; offres publiés
-              </h2>
-              <p className="text-xs text-slate-500">Envoyez un devis FCFA et décrochez des missions</p>
-            </div>
-            <Link href="/offres" className="text-xs font-bold text-brand-600 hover:text-brand-700">
-              Toutes les offres →
-            </Link>
-          </div>
-
-          <div className="space-y-3">
-            {latestRequests.map((req) => (
               <Link
-                key={req.id}
-                href={`/offres?selected=${req.id}`}
-                className="block rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 hover:border-brand-300 transition"
+                href="/carte-talents"
+                prefetch={false}
+                className="text-xs font-bold text-brand-600 hover:text-brand-700"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-sm font-extrabold text-slate-900 line-clamp-1">
-                    {req.title}
-                  </h3>
-                  <span className="rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-bold text-brand-700 shrink-0">
-                    {req.urgency}
-                  </span>
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                  <span className="font-semibold text-slate-800">
-                    {req.author.recruiterProfile?.companyName || req.author.fullName}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <MapPin className="h-3 w-3 text-slate-400" />
-                    {req.city}, {req.neighborhood}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-3 w-3 text-slate-400" />
-                    {req._count.proposals} devis
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-brand-700">
-                    Budget : {formatFCFA(req.budgetMin)} – {formatFCFA(req.budgetMax)}
-                  </span>
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <ShieldCheck className="h-3.5 w-3.5 text-brand-600" />
-                    Proposer un devis →
-                  </span>
-                </div>
+                Voir la carte →
               </Link>
-            ))}
+            </div>
+
+            <div className="space-y-3">
+              {topTalents.map((t) => (
+                <div
+                  key={t.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3 hover:border-brand-300 transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="relative shrink-0">
+                      <img
+                        src={t.avatarUrl || ""}
+                        alt={t.fullName}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-11 w-11 rounded-full object-cover"
+                      />
+                      <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 ring-2 ring-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-slate-900 truncate flex items-center gap-1">
+                        {t.fullName}
+                        {t.isVerified && <CheckCircle2 className="h-3.5 w-3.5 text-brand-600" />}
+                      </p>
+                      <p className="text-xs font-semibold text-brand-700 truncate">
+                        {t.talentProfile?.title}
+                      </p>
+                      <p className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                        <span>
+                          {t.city}, {t.neighborhood}
+                        </span>
+                        <span className="flex items-center gap-0.5 font-bold text-slate-700">
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                          {t.talentProfile?.ratingAvg.toFixed(1)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-xs font-extrabold text-slate-900">
+                      {formatFCFA(t.talentProfile?.hourlyRate ?? 0)}
+                    </p>
+                    <Link
+                      href={`/utilisateurs/${t.id}`}
+                      prefetch={false}
+                      className="mt-1 inline-block rounded-lg bg-brand-600 hover:bg-brand-700 px-3 py-1 text-[11px] font-bold text-white"
+                    >
+                      Profil
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Latest Open Needs */}
+          <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Derniers besoins &amp; offres publiés
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Consultez les publications et contactez directement les auteurs
+                </p>
+              </div>
+              <Link
+                href="/offres"
+                prefetch={false}
+                className="text-xs font-bold text-brand-600 hover:text-brand-700"
+              >
+                Toutes les offres →
+              </Link>
+            </div>
+
+            <div className="space-y-3">
+              {latestRequests.map((req) => (
+                <Link
+                  key={req.id}
+                  href={`/offres?selected=${req.id}`}
+                  prefetch={false}
+                  className="block rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 hover:border-brand-300 transition"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-sm font-extrabold text-slate-900 line-clamp-1">
+                      {req.title}
+                    </h3>
+                    <span className="rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-bold text-brand-700 shrink-0">
+                      {req.urgency}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
+                    <span className="font-semibold text-slate-800">
+                      {req.author.recruiterProfile?.companyName || req.author.fullName}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <MapPin className="h-3 w-3 text-slate-400" />
+                      {req.city}, {req.neighborhood}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3 w-3 text-slate-400" />
+                      {req._count.proposals} devis
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-brand-700">
+                      Budget : {formatFCFA(req.budgetMin)} – {formatFCFA(req.budgetMax)}
+                    </span>
+                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                      <ShieldCheck className="h-3.5 w-3.5 text-brand-600" />
+                      Voir &amp; contacter →
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

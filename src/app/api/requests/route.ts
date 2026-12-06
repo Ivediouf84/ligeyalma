@@ -24,9 +24,11 @@ export async function GET(req: Request) {
     const mine = searchParams.get("mine") === "1";
 
     const currentUser = await getCurrentUser();
-    // Fix B-01: mine=1 requires authentication instead of falling back to all requests
-    if (mine && !currentUser) {
-      return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: "Inscrivez-vous ou connectez-vous pour consulter les offres et besoins." },
+        { status: 401, headers: { "Cache-Control": "private, no-store" } }
+      );
     }
 
     const requests = await prisma.serviceRequest.findMany({

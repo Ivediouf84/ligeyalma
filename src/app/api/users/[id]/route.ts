@@ -11,6 +11,12 @@ export async function GET(
   try {
     const { id } = await context.params;
     const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: "Inscrivez-vous ou connectez-vous pour consulter ce profil." },
+        { status: 401, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
 
     // Privacy & Suspension Fix (H-03, M-09):
     // Explicit select excludes passwordHash, email, isAdmin, isSuspended, exact lat/lng.

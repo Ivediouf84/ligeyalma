@@ -104,6 +104,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      router.push("/inscription");
+      return;
+    }
     const target = pathname.includes("recruteur") ? "/carte-recruteurs" : "/carte-talents";
     router.push(`${target}?q=${encodeURIComponent(globalQuery.trim())}`);
   };
@@ -151,7 +155,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Right Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <Link
-              href="/offres?publier=1"
+              href={user ? "/offres?publier=1" : "/inscription"}
+              prefetch={false}
               className="hidden xl:inline-flex items-center gap-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 shadow-sm transition whitespace-nowrap"
             >
               <PlusCircle className="h-4 w-4" />
@@ -261,11 +266,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 item.href === "/"
                   ? pathname === "/"
                   : pathname.startsWith(item.href);
+              const targetHref = !user && item.href !== "/" ? "/inscription" : item.href;
 
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={targetHref}
                   prefetch={false}
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${

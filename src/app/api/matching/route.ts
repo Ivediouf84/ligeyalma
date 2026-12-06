@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import { haversineDistanceKm } from "@/lib/geo";
 
 function parseFiniteFloat(raw: string | null, fallback: number, min: number, max: number): number {
@@ -10,6 +11,13 @@ function parseFiniteFloat(raw: string | null, fallback: number, min: number, max
 
 export async function GET(req: Request) {
   try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: "Inscrivez-vous ou connectez-vous pour utiliser le Matching IA." },
+        { status: 401, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
     const { searchParams } = new URL(req.url);
     const need = (searchParams.get("need") || "").trim().slice(0, 160).toLowerCase();
     const category = (searchParams.get("category") || "Tous les domaines").slice(0, 120);
@@ -133,7 +141,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json(
       { matches },
-      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } }
+      { headers: { "Cache-Control": "private, no-store" } }
     );
   } catch (error) {
     console.error("GET /api/matching error:", error);

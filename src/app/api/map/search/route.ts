@@ -38,6 +38,12 @@ export async function GET(req: Request) {
     const sort = searchParams.get("sort") || "distance";
 
     const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json(
+        { error: "Inscrivez-vous ou connectez-vous pour accéder à la carte Ligéyalma." },
+        { status: 401, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
     const favoriteSet = new Set<string>();
     if (currentUser) {
       const favs = await prisma.favorite.findMany({
