@@ -15,7 +15,7 @@ export function AppFooter() {
         <div className="xl:col-span-3 space-y-3.5">
           <div className="flex items-center gap-2.5">
             <img
-              src="/logo-ligeyalma.jpg"
+              src="/logo-ligeyalma.jpg?v=3"
               alt="Logo Ligéyalma"
               loading="lazy"
               decoding="async"

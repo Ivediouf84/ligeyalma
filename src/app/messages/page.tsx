@@ -3,8 +3,28 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Send, MessageSquare, MapPin, CheckCircle2, Phone } from "lucide-react";
+import {
+  Send,
+  MessageSquare,
+  MapPin,
+  CheckCircle2,
+  Phone,
+  Ban,
+  ShieldAlert,
+  X,
+  Check,
+  Unlock,
+} from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
+
+const BLOCK_REASONS = [
+  "Harcèlement",
+  "Spam / Publicité non sollicitée",
+  "Arnaque / Tentative de fraude",
+  "Propos injurieux ou inappropriés",
+  "Faux profil / Usurpation d'identité",
+  "Autre",
+];
 
 interface Conversation {
   peer: {
@@ -42,6 +62,12 @@ interface ActivePeer {
   recruiterProfile?: { companyName: string; sector: string } | null;
 }
 
+interface BlockStatus {
+  blockedByMe: boolean;
+  blockedByPeer: boolean;
+  reason: string | null;
+}
+
 function MessagesContent() {
   const searchParams = useSearchParams();
   const initialPeerId = searchParams.get("peerId");
@@ -49,11 +75,30 @@ function MessagesContent() {
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activePeer, setActivePeer] = useState<ActivePeer | null>(null);
+  const [blockStatus, setBlockStatus] = useState<BlockStatus>({
+    blockedByMe: false,
+    blockedByPeer: false,
+    reason: null,
+  });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [selectedPeerId, setSelectedPeerId] = useState<string | null>(initialPeerId);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [quotaError, setQuotaError] = useState<string | null>(null);
+  const [infoToast, setInfoToast] = useState<string | null>(null);
+
+  // Block modal state
+  const [showBlockModal, setShowBlockModal] = useState(false);
+  const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
+  const [blockDetails, setBlockDetails] = useState("");
+  const [blocking, setBlocking] = useState(false);
+  const [blockError, setBlockError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialPeerId) {
+      setSelectedPeerId(initialPeerId);
+    }
+  }, [initialPeerId]);
 
   const loadChat = useCallback(async () => {
     if (!user) return;
@@ -63,6 +108,9 @@ function MessagesContent() {
     const data = await res.json();
     setConversations(data.conversations || []);
     setActivePeer(data.activePeer || null);
+    setBlockStatus(
+      data.blockStatus || { blockedByMe: false, blockedByPeer: false, reason: null }
+    );
     setMessages(data.messages || []);
     if (!selectedPeerId && data.activePeer?.id) {
       setSelectedPeerId(data.activePeer.id);
@@ -85,14 +133,72 @@ function MessagesContent() {
       body: JSON.stringify({ receiverId: activePeer.id, content: text.trim() }),
     });
     setSending(false);
-    if (res.status === 402) {
-      const data = await res.json();
-      setQuotaError(data.error || "Limite de 10 messages atteinte sur le Plan Gratuit.");
+    if (res.status === 402 || res.status === 403) {
+      const data = await res.json().catch(() => ({}));
+      setQuotaError(data.error || "Impossible d'envoyer ce message.");
       return;
     }
     if (res.ok) {
       setText("");
       await loadChat();
+    }
+  };
+
+  const toggleReason = (reason: string) => {
+    setSelectedReasons((prev) =>
+      prev.includes(reason) ? prev.filter((r) => r !== reason) : [...prev, reason]
+    );
+  };
+
+  const handleConfirmBlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activePeer) return;
+    if (selectedReasons.length === 0) {
+      setBlockError("Veuillez cocher au moins une raison.");
+      return;
+    }
+    setBlocking(true);
+    setBlockError(null);
+    try {
+      const res = await fetch("/api/blocks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          blockedId: activePeer.id,
+          reasons: selectedReasons,
+          details: blockDetails.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBlockError(data.error || "Erreur lors du blocage.");
+        return;
+      }
+      setShowBlockModal(false);
+      setSelectedReasons([]);
+      setBlockDetails("");
+      setInfoToast(`${activePeer.fullName} a été bloqué(e). Il/elle ne peut plus vous écrire.`);
+      await loadChat();
+    } catch {
+      setBlockError("Erreur réseau lors du blocage.");
+    } finally {
+      setBlocking(false);
+    }
+  };
+
+  const handleUnblock = async () => {
+    if (!activePeer) return;
+    setBlocking(true);
+    try {
+      const res = await fetch(`/api/blocks?blockedId=${encodeURIComponent(activePeer.id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setInfoToast(`${activePeer.fullName} a été débloqué(e).`);
+        await loadChat();
+      }
+    } finally {
+      setBlocking(false);
     }
   };
 
@@ -123,195 +229,385 @@ function MessagesContent() {
     );
   }
 
-  return (
-    <div className="rounded-2xl bg-white border border-slate-200/80 shadow-card overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-7.5rem)] min-h-[540px]">
-      {/* Conversations List */}
-      <div className="md:col-span-4 border-r border-slate-200 flex flex-col">
-        <div className="p-4 border-b border-slate-100">
-          <h1 className="text-base font-extrabold text-slate-900">Messages</h1>
-          <p className="text-xs text-slate-500">Discussions directes client ↔ prestataire</p>
-        </div>
+  const isConversationBlocked = blockStatus.blockedByMe || blockStatus.blockedByPeer;
 
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
-          {conversations.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-500">
-              Aucune conversation encore. Contactez un talent depuis la carte !
-            </div>
-          ) : (
-            conversations.map((c) => {
-              const active = c.peer.id === activePeer?.id;
-              return (
-                <button
-                  key={c.peer.id}
-                  onClick={() => setSelectedPeerId(c.peer.id)}
-                  className={`w-full text-left p-3.5 flex items-start gap-3 transition ${
-                    active ? "bg-brand-50/70" : "hover:bg-slate-50"
-                  }`}
-                >
-                  <div className="relative shrink-0">
-                    <img
-                      src={c.peer.avatarUrl || ""}
-                      alt={c.peer.fullName}
-                      className="h-11 w-11 rounded-full object-cover"
-                    />
-                    {c.peer.isOnline && (
-                      <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 ring-2 ring-white" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-bold text-slate-900 truncate">{c.peer.fullName}</p>
-                      {c.unreadCount > 0 && (
-                        <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          {c.unreadCount}
-                        </span>
+  return (
+    <div className="space-y-3">
+      {infoToast && (
+        <div className="rounded-xl bg-emerald-50 border border-brand-200 px-4 py-2.5 text-xs font-bold text-brand-900 flex items-center justify-between gap-2">
+          <span>{infoToast}</span>
+          <button type="button" onClick={() => setInfoToast(null)} className="text-brand-700">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-card overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-8rem)] min-h-[540px]">
+        {/* Conversations List */}
+        <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col max-h-56 md:max-h-none">
+          <div className="p-3.5 sm:p-4 border-b border-slate-100">
+            <h1 className="text-base font-extrabold text-slate-900">Messages</h1>
+            <p className="text-xs text-slate-500">Discussions directes client ↔ prestataire</p>
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+            {conversations.length === 0 ? (
+              <div className="p-5 text-center text-xs text-slate-500">
+                Aucune conversation encore. Contactez un membre depuis la carte ou les offres !
+              </div>
+            ) : (
+              conversations.map((c) => {
+                const active = c.peer.id === activePeer?.id;
+                return (
+                  <button
+                    key={c.peer.id}
+                    onClick={() => setSelectedPeerId(c.peer.id)}
+                    className={`w-full text-left p-3.5 flex items-start gap-3 transition ${
+                      active ? "bg-brand-50/70" : "hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="relative shrink-0">
+                      <img
+                        src={c.peer.avatarUrl || ""}
+                        alt={c.peer.fullName}
+                        className="h-11 w-11 rounded-full object-cover"
+                      />
+                      {c.peer.isOnline && (
+                        <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 ring-2 ring-white" />
                       )}
                     </div>
-                    <p className="text-[11px] font-semibold text-brand-700 truncate">
-                      {c.peer.subtitle}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-slate-900 truncate">{c.peer.fullName}</p>
+                        {c.unreadCount > 0 && (
+                          <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            {c.unreadCount}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] font-semibold text-brand-700 truncate">
+                        {c.peer.subtitle}
+                      </p>
+                      <p className="text-xs text-slate-500 truncate mt-0.5">{c.lastMessage}</p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Active Chat Thread */}
+        <div className="md:col-span-8 flex flex-col bg-slate-50/60 min-h-0">
+          {activePeer ? (
+            <>
+              <div className="bg-white px-4 sm:px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2.5 flex-wrap">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={activePeer.avatarUrl || ""}
+                    alt={activePeer.fullName}
+                    className="h-10 w-10 rounded-full object-cover shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <Link
+                      href={`/utilisateurs/${activePeer.id}`}
+                      prefetch={false}
+                      className="text-sm font-extrabold text-slate-900 hover:text-brand-700 flex items-center gap-1 truncate"
+                    >
+                      <span className="truncate">{activePeer.fullName}</span>
+                      {activePeer.isVerified && (
+                        <CheckCircle2 className="h-4 w-4 text-brand-600 shrink-0" />
+                      )}
+                    </Link>
+                    <p className="text-xs text-slate-500 flex items-center gap-2 truncate">
+                      <span className="truncate">
+                        {activePeer.talentProfile?.title ||
+                          activePeer.recruiterProfile?.companyName ||
+                          "Membre Ligéyalma"}
+                      </span>
+                      <span className="hidden sm:inline-flex items-center gap-0.5 shrink-0">
+                        <MapPin className="h-3 w-3" /> {activePeer.city}
+                      </span>
                     </p>
-                    <p className="text-xs text-slate-500 truncate mt-0.5">{c.lastMessage}</p>
                   </div>
-                </button>
-              );
-            })
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {activePeer.phone && !isConversationBlocked && (
+                    <a
+                      href={`tel:${activePeer.phone}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-100"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">{activePeer.phone}</span>
+                    </a>
+                  )}
+
+                  {blockStatus.blockedByMe ? (
+                    <button
+                      type="button"
+                      disabled={blocking}
+                      onClick={handleUnblock}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 transition"
+                    >
+                      <Unlock className="h-3.5 w-3.5" />
+                      <span>Débloquer</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBlockError(null);
+                        setSelectedReasons([]);
+                        setBlockDetails("");
+                        setShowBlockModal(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-700 transition"
+                      title="Bloquer cet utilisateur"
+                    >
+                      <Ban className="h-3.5 w-3.5" />
+                      <span>Bloquer</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+                {messages.length === 0 ? (
+                  <div className="h-full flex items-center justify-center text-xs text-slate-400 text-center">
+                    Démarrez la discussion avec {activePeer.fullName} ci-dessous.
+                  </div>
+                ) : (
+                  messages.map((m) => {
+                    const isMe = m.senderId === user.id;
+                    return (
+                      <div
+                        key={m.id}
+                        className={`flex ${isMe ? "justify-end" : "justify-start"}`}
+                      >
+                        <div
+                          className={`max-w-[82%] sm:max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-xs ${
+                            isMe
+                              ? "bg-brand-600 text-white rounded-br-sm"
+                              : "bg-white text-slate-800 border border-slate-200 rounded-bl-sm"
+                          }`}
+                        >
+                          <p className="leading-relaxed whitespace-pre-wrap break-words">
+                            {m.content}
+                          </p>
+                          <p
+                            className={`mt-1 text-[10px] ${
+                              isMe ? "text-emerald-100" : "text-slate-400"
+                            }`}
+                          >
+                            {new Date(m.createdAt).toLocaleTimeString("fr-SN", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {quota && !quota.isPaid && !isConversationBlocked && (
+                <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-amber-900">
+                    Plan Gratuit : <strong>{quota.usage.messages}/{quota.limits.messages}</strong>{" "}
+                    messages utilisés
+                  </span>
+                  <Link
+                    href="/abonnement"
+                    className="font-extrabold text-brand-700 hover:underline shrink-0"
+                  >
+                    Passer en illimité (1 000 F) →
+                  </Link>
+                </div>
+              )}
+
+              {quotaError && (
+                <div className="bg-rose-50 border-t border-rose-200 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                  <span className="font-bold text-rose-700">{quotaError}</span>
+                  {quotaError.toLowerCase().includes("plan gratuit") && (
+                    <Link
+                      href="/abonnement"
+                      className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-bold px-3 py-1.5 shrink-0"
+                    >
+                      Payer maintenant
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              {isConversationBlocked ? (
+                <div className="bg-rose-50 border-t border-rose-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-xs text-rose-800">
+                    <ShieldAlert className="h-4.5 w-4.5 text-rose-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-extrabold">
+                        {blockStatus.blockedByMe
+                          ? `Vous avez bloqué ${activePeer.fullName}`
+                          : "Discussion bloquée"}
+                      </p>
+                      <p className="text-rose-700 mt-0.5">
+                        {blockStatus.blockedByMe
+                          ? `Raison : ${blockStatus.reason || "Signalé"}. Cet utilisateur ne peut plus vous envoyer de message.`
+                          : "Vous ne pouvez plus envoyer de message à cet utilisateur."}
+                      </p>
+                    </div>
+                  </div>
+                  {blockStatus.blockedByMe && (
+                    <button
+                      type="button"
+                      disabled={blocking}
+                      onClick={handleUnblock}
+                      className="rounded-xl bg-white border border-rose-300 hover:bg-rose-100 text-rose-800 font-bold text-xs px-3.5 py-2 shrink-0 transition"
+                    >
+                      Débloquer
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleSend}
+                  className="bg-white p-3.5 border-t border-slate-200 flex items-center gap-2.5"
+                >
+                  <input
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    placeholder={`Écrire un message à ${activePeer.fullName}...`}
+                    className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand-500 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || !text.trim()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold text-sm px-4 py-2.5"
+                  >
+                    <Send className="h-4 w-4" />
+                    <span className="hidden sm:inline">Envoyer</span>
+                  </button>
+                </form>
+              )}
+            </>
+          ) : (
+            <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
+              Sélectionnez une conversation
+            </div>
           )}
         </div>
       </div>
 
-      {/* Active Chat Thread */}
-      <div className="md:col-span-8 flex flex-col bg-slate-50/60">
-        {activePeer ? (
-          <>
-            <div className="bg-white px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src={activePeer.avatarUrl || ""}
-                  alt={activePeer.fullName}
-                  className="h-10 w-10 rounded-full object-cover"
-                />
+      {/* Modal Bloquer l'utilisateur en cochant la raison */}
+      {showBlockModal && activePeer && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowBlockModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <div className="h-10 w-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                  <Ban className="h-5 w-5" />
+                </div>
                 <div>
-                  <Link
-                    href={`/utilisateurs/${activePeer.id}`}
-                    className="text-sm font-extrabold text-slate-900 hover:text-brand-700 flex items-center gap-1"
-                  >
-                    {activePeer.fullName}
-                    {activePeer.isVerified && <CheckCircle2 className="h-4 w-4 text-brand-600" />}
-                  </Link>
-                  <p className="text-xs text-slate-500 flex items-center gap-2">
-                    <span>
-                      {activePeer.talentProfile?.title ||
-                        activePeer.recruiterProfile?.companyName ||
-                        "Membre Ligéyalma"}
-                    </span>
-                    <span className="flex items-center gap-0.5">
-                      <MapPin className="h-3 w-3" /> {activePeer.city}, {activePeer.neighborhood}
-                    </span>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Bloquer {activePeer.fullName}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Cochez la ou les raisons du blocage :
                   </p>
                 </div>
               </div>
-
-              {activePeer.phone && (
-                <a
-                  href={`tel:${activePeer.phone}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-100"
-                >
-                  <Phone className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{activePeer.phone}</span>
-                </a>
-              )}
+              <button
+                type="button"
+                onClick={() => setShowBlockModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-3">
-              {messages.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-xs text-slate-400">
-                  Démarrez la discussion avec {activePeer.fullName} ci-dessous.
-                </div>
-              ) : (
-                messages.map((m) => {
-                  const isMe = m.senderId === user.id;
+            {blockError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+                {blockError}
+              </div>
+            )}
+
+            <form onSubmit={handleConfirmBlock} className="space-y-3.5">
+              <div className="space-y-2">
+                {BLOCK_REASONS.map((reason) => {
+                  const checked = selectedReasons.includes(reason);
                   return (
-                    <div
-                      key={m.id}
-                      className={`flex ${isMe ? "justify-end" : "justify-start"}`}
+                    <label
+                      key={reason}
+                      onClick={() => toggleReason(reason)}
+                      className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 cursor-pointer transition select-none text-xs font-bold ${
+                        checked
+                          ? "bg-rose-50 border-rose-400 text-rose-900"
+                          : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                      }`}
                     >
-                      <div
-                        className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-xs ${
-                          isMe
-                            ? "bg-brand-600 text-white rounded-br-sm"
-                            : "bg-white text-slate-800 border border-slate-200 rounded-bl-sm"
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleReason(reason)}
+                        className="sr-only"
+                      />
+                      <span
+                        className={`h-4.5 w-4.5 rounded-md border-2 flex items-center justify-center shrink-0 ${
+                          checked
+                            ? "bg-rose-600 border-rose-600 text-white"
+                            : "bg-white border-slate-300"
                         }`}
                       >
-                        <p className="leading-relaxed">{m.content}</p>
-                        <p
-                          className={`mt-1 text-[10px] ${
-                            isMe ? "text-emerald-100" : "text-slate-400"
-                          }`}
-                        >
-                          {new Date(m.createdAt).toLocaleTimeString("fr-SN", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </p>
-                      </div>
-                    </div>
+                        {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                      </span>
+                      <span>{reason}</span>
+                    </label>
                   );
-                })
-              )}
-            </div>
-
-            {quota && !quota.isPaid && (
-              <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-amber-900">
-                  Plan Gratuit : <strong>{quota.usage.messages}/{quota.limits.messages}</strong> messages utilisés
-                </span>
-                <Link
-                  href="/abonnement"
-                  className="font-extrabold text-brand-700 hover:underline shrink-0"
-                >
-                  Passer en illimité (1 000 F) →
-                </Link>
+                })}
               </div>
-            )}
 
-            {quotaError && (
-              <div className="bg-rose-50 border-t border-rose-200 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
-                <span className="font-bold text-rose-700">{quotaError}</span>
-                <Link
-                  href="/abonnement"
-                  className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-bold px-3 py-1.5 shrink-0"
-                >
-                  Payer maintenant
-                </Link>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Précision <span className="font-normal text-slate-400">(facultatif)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={300}
+                  value={blockDetails}
+                  onChange={(e) => setBlockDetails(e.target.value)}
+                  placeholder="Expliquez brièvement si besoin..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-rose-400 focus:outline-none"
+                />
               </div>
-            )}
 
-            <form
-              onSubmit={handleSend}
-              className="bg-white p-3.5 border-t border-slate-200 flex items-center gap-2.5"
-            >
-              <input
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder={`Écrire un message à ${activePeer.fullName}...`}
-                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand-500 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={sending || !text.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold text-sm px-4 py-2.5"
-              >
-                <Send className="h-4 w-4" />
-                <span className="hidden sm:inline">Envoyer</span>
-              </button>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowBlockModal(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={blocking || selectedReasons.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-extrabold text-xs px-4 py-2.5 shadow-sm transition"
+                >
+                  <Ban className="h-3.5 w-3.5" />
+                  <span>{blocking ? "Blocage..." : "Confirmer le blocage"}</span>
+                </button>
+              </div>
             </form>
-          </>
-        ) : (
-          <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
-            Sélectionnez une conversation
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

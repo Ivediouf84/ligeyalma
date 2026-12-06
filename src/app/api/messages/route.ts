@@ -102,6 +102,11 @@ export async function GET(req: Request) {
     const targetPeerId = peerId || conversations[0]?.peer.id || null;
 
     let activePeer = null;
+    let blockStatus: {
+      blockedByMe: boolean;
+      blockedByPeer: boolean;
+      reason: string | null;
+    } = { blockedByMe: false, blockedByPeer: false, reason: null };
     let thread: {
       id: string;
       senderId: string;
@@ -112,22 +117,48 @@ export async function GET(req: Request) {
     }[] = [];
 
     if (targetPeerId && targetPeerId !== user.id) {
-      const peerUser = await prisma.user.findFirst({
-        where: { id: targetPeerId, isSuspended: false },
-        select: {
-          id: true,
-          fullName: true,
-          avatarUrl: true,
-          phone: true,
-          city: true,
-          neighborhood: true,
-          isOnline: true,
-          isVerified: true,
-          talentProfile: { select: { title: true, hourlyRate: true } },
-          recruiterProfile: { select: { companyName: true, sector: true } },
-        },
-      });
-      activePeer = peerUser;
+      const [peerUser, blocks] = await Promise.all([
+        prisma.user.findFirst({
+          where: { id: targetPeerId, isSuspended: false },
+          select: {
+            id: true,
+            fullName: true,
+            avatarUrl: true,
+            phone: true,
+            city: true,
+            neighborhood: true,
+            isOnline: true,
+            isVerified: true,
+            talentProfile: { select: { title: true, hourlyRate: true } },
+            recruiterProfile: { select: { companyName: true, sector: true } },
+          },
+        }),
+        prisma.userBlock.findMany({
+          where: {
+            OR: [
+              { blockerId: user.id, blockedId: targetPeerId },
+              { blockerId: targetPeerId, blockedId: user.id },
+            ],
+          },
+          select: { blockerId: true, blockedId: true, reason: true },
+        }),
+      ]);
+
+      const myBlock = blocks.find((b) => b.blockerId === user.id);
+      const peerBlock = blocks.find((b) => b.blockerId === targetPeerId);
+      blockStatus = {
+        blockedByMe: Boolean(myBlock),
+        blockedByPeer: Boolean(peerBlock),
+        reason: myBlock?.reason || null,
+      };
+
+      activePeer = peerUser
+        ? {
+            ...peerUser,
+            // Hide phone number if either party has blocked the conversation
+            phone: myBlock || peerBlock ? null : peerUser.phone,
+          }
+        : null;
 
       if (peerUser) {
         await prisma.message.updateMany({
@@ -161,6 +192,7 @@ export async function GET(req: Request) {
       {
         conversations,
         activePeer,
+        blockStatus,
         messages: thread,
       },
       { headers: { "Cache-Control": "private, no-store" } }
@@ -229,6 +261,28 @@ export async function POST(req: Request) {
     });
     if (!receiver) {
       return NextResponse.json({ error: "Destinataire introuvable." }, { status: 404 });
+    }
+
+    // Enforce user blocking (either direction prevents sending messages)
+    const existingBlock = await prisma.userBlock.findFirst({
+      where: {
+        OR: [
+          { blockerId: user.id, blockedId: receiver.id },
+          { blockerId: receiver.id, blockedId: user.id },
+        ],
+      },
+      select: { blockerId: true },
+    });
+    if (existingBlock) {
+      return NextResponse.json(
+        {
+          error:
+            existingBlock.blockerId === user.id
+              ? "Vous avez bloqué cet utilisateur. Débloquez-le pour lui écrire à nouveau."
+              : "Impossible d'envoyer ce message : cet utilisateur ne souhaite plus recevoir vos messages.",
+        },
+        { status: 403 }
+      );
     }
 
     const settings = await getAppSettings();

@@ -295,48 +295,18 @@ export default function UserProfileDetailPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
-              <Link
-                href={`/messages?peerId=${profile.id}`}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 shadow-glow transition"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>Contacter</span>
-              </Link>
-              {profile.phone && (
-                <>
-                  <a
-                    href={`https://wa.me/${profile.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                      `Bonjour ${profile.fullName}, je vous contacte via Ligéyalma Sénégal.`
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-xs sm:text-sm px-4 py-2.5 shadow-sm"
-                  >
-                    <span>WhatsApp</span>
-                  </a>
-                  <a
-                    href={`tel:${profile.phone}`}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs sm:text-sm px-3.5 py-2.5"
-                  >
-                    <Phone className="h-3.5 w-3.5 text-brand-600" />
-                    <span className="truncate">{profile.phone}</span>
-                  </a>
-                </>
-              )}
-              <button
-                onClick={toggleFav}
-                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition ${
-                  isFavorite
-                    ? "bg-rose-50 border-rose-200 text-rose-600"
-                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                }`}
-                title="Ajouter aux favoris"
-              >
-                <Heart className={`h-4 w-4 ${isFavorite ? "fill-rose-500" : ""}`} />
-                <span className="sm:hidden">{isFavorite ? "Favori" : "Enregistrer"}</span>
-              </button>
-            </div>
+            {user?.id !== profile.id && (
+              <div className="flex items-center justify-center sm:justify-end w-full md:w-auto">
+                <Link
+                  href={`/messages?peerId=${profile.id}`}
+                  prefetch={false}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs sm:text-sm px-5 py-2.5 shadow-glow transition w-full sm:w-auto"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>Contacter</span>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -492,43 +462,6 @@ export default function UserProfileDetailPage() {
                   </div>
                 ))}
               </div>
-            )}
-
-            {user && user.id !== profile.id && (
-              <form onSubmit={submitReview} className="pt-4 border-t border-slate-100 space-y-3">
-                <h3 className="text-sm font-bold text-slate-900">Laisser un avis</h3>
-                <div className="flex items-center gap-1">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button
-                      type="button"
-                      key={n}
-                      onClick={() => setRating(n)}
-                      className="p-1"
-                    >
-                      <Star
-                        className={`h-5 w-5 ${
-                          n <= rating ? "fill-amber-400 text-amber-400" : "text-slate-300"
-                        }`}
-                      />
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  required
-                  rows={2}
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Partagez votre expérience avec ce prestataire/client..."
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
-                {reviewMsg && <p className="text-xs font-bold text-brand-700">{reviewMsg}</p>}
-                <button
-                  type="submit"
-                  className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2"
-                >
-                  Publier mon avis
-                </button>
-              </form>
             )}
           </div>
         </div>

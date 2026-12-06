@@ -193,11 +193,11 @@ export function InstallAppGate() {
             <X className="h-4 w-4" />
           </button>
 
-          <div className="mx-auto h-20 w-20 rounded-2xl bg-white p-1.5 shadow-lg ring-4 ring-white/20">
+          <div className="mx-auto h-24 w-24 rounded-full bg-white p-1 shadow-lg ring-4 ring-white/25">
             <img
-              src="/icons/icon-192.png"
+              src="/icons/icon-192.png?v=3"
               alt="Logo Ligéyalma"
-              className="h-full w-full rounded-xl object-cover"
+              className="h-full w-full rounded-full object-cover"
             />
           </div>
 

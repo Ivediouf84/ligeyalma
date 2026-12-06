@@ -724,71 +724,27 @@ function OffresContent() {
               </p>
             </div>
 
-            {/* Bloc Contacter directement (100 caractères maximum) */}
+            {/* Bouton Contacter directement -> ouvre la messagerie du publieur */}
             {user?.id !== selectedRequest.authorId && (
-              <div className="rounded-2xl bg-emerald-50/70 border border-brand-200 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+              <div className="rounded-2xl bg-emerald-50/70 border border-brand-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
                   <h3 className="text-sm font-extrabold text-brand-900 flex items-center gap-2">
                     <MessageSquare className="h-4 w-4 text-brand-600" />
-                    <span>Contacter {selectedRequest.author.fullName}</span>
+                    <span>Discuter directement avec {selectedRequest.author.fullName}</span>
                   </h3>
-                  <span
-                    className={`text-xs font-extrabold ${
-                      detailContactMsg.length >= MAX_CONTACT_CHARS
-                        ? "text-rose-600"
-                        : "text-brand-700"
-                    }`}
-                  >
-                    {detailContactMsg.length} / {MAX_CONTACT_CHARS}
-                  </span>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Ouvrez la messagerie pour discuter en direct avec l&apos;auteur de cette
+                    publication.
+                  </p>
                 </div>
-
-                {user ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      sendShortMessage(selectedRequest, detailContactMsg, "detail");
-                    }}
-                    className="space-y-2.5"
-                  >
-                    <textarea
-                      required
-                      rows={2}
-                      maxLength={MAX_CONTACT_CHARS}
-                      value={detailContactMsg}
-                      onChange={(e) =>
-                        setDetailContactMsg(e.target.value.slice(0, MAX_CONTACT_CHARS))
-                      }
-                      placeholder="Écrivez un message court (100 caractères maximum)..."
-                      className="w-full rounded-xl border border-brand-200 bg-white px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] text-slate-500">
-                        Maximum {MAX_CONTACT_CHARS} caractères par message de contact.
-                      </span>
-                      <button
-                        type="submit"
-                        disabled={sendingDetailContact || !detailContactMsg.trim()}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        <span>
-                          {sendingDetailContact ? "Envoi..." : "Contacter"}
-                        </span>
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
-                    <span>Connectez-vous pour envoyer un message à l&apos;auteur.</span>
-                    <Link
-                      href="/connexion"
-                      className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold px-4 py-2"
-                    >
-                      Se connecter
-                    </Link>
-                  </div>
-                )}
+                <Link
+                  href={`/messages?peerId=${selectedRequest.authorId}`}
+                  prefetch={false}
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs sm:text-sm px-5 py-2.5 shadow-sm transition shrink-0"
+                >
+                  <MessageSquare className="h-4 w-4" />
+                  <span>Contacter</span>
+                </Link>
               </div>
             )}
 
@@ -1121,14 +1077,17 @@ function OffresContent() {
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => openContactModal(e, req)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs px-3 py-2 shadow-xs transition"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          <span>Contacter</span>
-                        </button>
+                        {user?.id !== req.authorId && (
+                          <Link
+                            href={`/messages?peerId=${req.authorId}`}
+                            prefetch={false}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs px-3 py-2 shadow-xs transition"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" />
+                            <span>Contacter</span>
+                          </Link>
+                        )}
                         <span className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 group-hover:bg-brand-50 group-hover:border-brand-200 text-slate-700 group-hover:text-brand-800 font-bold text-xs px-2.5 py-2 transition">
                           <span className="hidden sm:inline">Lire</span>
                           <ChevronRight className="h-3.5 w-3.5" />
@@ -1141,102 +1100,6 @@ function OffresContent() {
             </div>
           )}
         </>
-      )}
-
-      {/* Modal Rapide Contacter (Message de 100 caractères maximum) */}
-      {contactTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setContactTarget(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white p-5 border border-slate-200 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-brand-600">
-                  Contacter l&apos;auteur
-                </p>
-                <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
-                  {contactTarget.author.fullName}
-                </h3>
-                <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
-                  Objet : {contactTarget.title}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setContactTarget(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
-                aria-label="Fermer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {contactError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
-                {contactError}
-              </div>
-            )}
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendShortMessage(contactTarget, contactMessage, "modal");
-              }}
-              className="space-y-3"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700">
-                    Votre message (100 caractères max) *
-                  </label>
-                  <span
-                    className={`text-xs font-extrabold ${
-                      contactMessage.length >= MAX_CONTACT_CHARS
-                        ? "text-rose-600"
-                        : "text-brand-700"
-                    }`}
-                  >
-                    {contactMessage.length} / {MAX_CONTACT_CHARS}
-                  </span>
-                </div>
-                <textarea
-                  required
-                  autoFocus
-                  rows={3}
-                  maxLength={MAX_CONTACT_CHARS}
-                  value={contactMessage}
-                  onChange={(e) =>
-                    setContactMessage(e.target.value.slice(0, MAX_CONTACT_CHARS))
-                  }
-                  placeholder="Ex: Bonjour, je suis disponible dès aujourd'hui. Pouvons-nous en discuter ?"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setContactTarget(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={sendingContact || !contactMessage.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-extrabold text-xs px-4 py-2.5 shadow-sm"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>{sendingContact ? "Envoi..." : "Envoyer le message"}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
     </div>
   );

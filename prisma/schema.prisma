@@ -43,6 +43,8 @@ model User {
   favoritedBy        Favorite[]          @relation("TargetFavorites")
   payments           Payment[]           @relation("UserPayments")
   passwordResetCodes PasswordResetCode[] @relation("UserResetCodes")
+  blocksGiven        UserBlock[]         @relation("BlocksGiven")
+  blocksReceived     UserBlock[]         @relation("BlocksReceived")
 }
 
 model TalentProfile {
@@ -203,4 +205,18 @@ model PasswordResetCode {
 
   @@index([userId, createdAt])
   @@index([phone, createdAt])
+}
+
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blocker   User     @relation("BlocksGiven", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("BlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+  reason    String
+  details   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }

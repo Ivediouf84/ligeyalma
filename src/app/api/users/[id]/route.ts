@@ -94,7 +94,18 @@ const reviewSchema = z.object({
   comment: z.string().trim().min(5, "Commentaire trop court (min. 5 caractères)").max(1000),
 });
 
-export async function POST(
+export async function POST() {
+  return NextResponse.json(
+    {
+      error:
+        "Aucune action n'est autorisée sur le profil d'un autre utilisateur à part le contacter.",
+    },
+    { status: 403 }
+  );
+}
+
+/* Legacy review POST disabled per owner policy (other users can only contact a profile) */
+async function _disabledPostReview(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {

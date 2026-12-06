@@ -1,7 +1,7 @@
 // Ligéyalma PWA Service Worker — enables real native installation on Android & Desktop (Chrome/Edge)
 // Never caches /api/* or authenticated HTML pages so auth & profile data stay 100% live.
-const CACHE_NAME = "ligeyalma-static-v1";
-const PRECACHE_URLS = ["/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
+const CACHE_NAME = "ligeyalma-static-v3";
+const PRECACHE_URLS = ["/icons/icon-192.png?v=3", "/icons/icon-512.png?v=3", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

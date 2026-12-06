@@ -6,7 +6,7 @@ export function BrandLogo({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-1.5 sm:gap-2.5 select-none min-w-0">
       <img
-        src="/logo-ligeyalma.jpg"
+        src="/logo-ligeyalma.jpg?v=3"
         alt="Logo Ligéyalma"
         decoding="async"
         className="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-full object-cover bg-white ring-2 ring-brand-500/25 shadow-sm"
