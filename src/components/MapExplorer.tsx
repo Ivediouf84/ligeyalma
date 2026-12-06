@@ -325,9 +325,9 @@ export function MapExplorer({ mode }: MapExplorerProps) {
           </div>
         </div>
 
-        {/* Compact Slider + Map/List Toggle on a single row */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
+        {/* Compact Slider + Map/List/Offres & Besoins Toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div className="flex items-center gap-2 flex-1 min-w-[160px]">
             <SlidersHorizontal className="h-3.5 w-3.5 text-brand-600 shrink-0" />
             <span className="hidden sm:inline text-[11px] font-semibold text-slate-400 shrink-0">
               200 m
@@ -353,31 +353,40 @@ export function MapExplorer({ mode }: MapExplorerProps) {
             </span>
           </div>
 
-          <div className="inline-flex rounded-xl bg-slate-100 p-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setViewMode("map")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] sm:text-xs font-bold transition ${
-                viewMode === "map"
-                  ? "bg-brand-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewMode("map")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] sm:text-xs font-bold transition ${
+                  viewMode === "map"
+                    ? "bg-brand-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <MapIcon className="h-3.5 w-3.5" />
+                Carte
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] sm:text-xs font-bold transition ${
+                  viewMode === "list"
+                    ? "bg-brand-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                Liste
+              </button>
+            </div>
+            <Link
+              href="/offres"
+              className="inline-flex items-center gap-1 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap"
             >
-              <MapIcon className="h-3.5 w-3.5" />
-              Carte
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("list")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] sm:text-xs font-bold transition ${
-                viewMode === "list"
-                  ? "bg-brand-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              Liste
-            </button>
+              <Briefcase className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <span>Offres &amp; Besoins</span>
+            </Link>
           </div>
         </div>
       </div>

@@ -83,7 +83,7 @@ export default async function DashboardHomePage() {
             contactez-les directement — sans intermédiaire !
           </p>
 
-          {/* 2 boutons alignés côte à côte + Matching IA centré en bas */}
+          {/* 4 boutons principaux équilibrés : Cartes + Offres & Besoins + Matching IA */}
           <div className="mt-5 max-w-xl mx-auto sm:mx-0 space-y-2.5 sm:space-y-3">
             <div className="grid grid-cols-2 gap-2 sm:gap-3">
               <Link
@@ -101,15 +101,19 @@ export default async function DashboardHomePage() {
                 <Handshake className="h-4 w-4 text-emerald-300 shrink-0" />
                 <span className="leading-tight">Carte Recruteurs</span>
               </Link>
-            </div>
-
-            <div className="flex justify-center">
+              <Link
+                href="/offres"
+                className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-300/50 text-white font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3 shadow-sm transition text-center"
+              >
+                <Briefcase className="h-4 w-4 text-amber-300 shrink-0" />
+                <span className="leading-tight">Offres &amp; Besoins</span>
+              </Link>
               <Link
                 href="/matching"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm px-6 py-2.5 sm:py-3 min-w-[190px] shadow-md transition"
+                className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3 shadow-md transition text-center"
               >
                 <Sparkles className="h-4 w-4 shrink-0" />
-                <span>Matching IA</span>
+                <span className="leading-tight">Matching IA</span>
               </Link>
             </div>
           </div>

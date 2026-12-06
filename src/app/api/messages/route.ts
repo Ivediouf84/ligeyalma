@@ -171,10 +171,24 @@ export async function GET(req: Request) {
   }
 }
 
-const sendSchema = z.object({
-  receiverId: z.string().trim().min(1).max(64),
-  content: z.string().trim().min(1, "Message vide").max(2000),
-});
+const sendSchema = z
+  .object({
+    receiverId: z.string().trim().min(1).max(64),
+    content: z.string().trim().min(1, "Message vide").max(2000),
+    source: z.enum(["DIRECT", "LISTING_CONTACT"]).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.source === "LISTING_CONTACT" && data.content.length > 100) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.too_big,
+        maximum: 100,
+        origin: "string",
+        inclusive: true,
+        message: "Le message de contact ne doit pas dépasser 100 caractères.",
+        path: ["content"],
+      });
+    }
+  });
 
 export async function POST(req: Request) {
   try {

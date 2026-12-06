@@ -14,6 +14,11 @@ import {
   Wallet,
   Users,
   X,
+  ArrowLeft,
+  MessageSquare,
+  Megaphone,
+  ClipboardList,
+  ChevronRight,
 } from "lucide-react";
 import {
   JOB_CATEGORIES,
@@ -23,6 +28,8 @@ import {
 } from "@/lib/senegal";
 import { formatDistanceKm } from "@/lib/geo";
 import { useAuth } from "@/components/AuthContext";
+
+const MAX_CONTACT_CHARS = 100;
 
 interface ProposalItem {
   id: string;
@@ -45,6 +52,7 @@ interface ProposalItem {
 interface RequestItem {
   id: string;
   authorId: string;
+  kind?: "OFFRE" | "BESOIN" | string;
   title: string;
   category: string;
   description: string;
@@ -67,20 +75,35 @@ interface RequestItem {
   proposals: ProposalItem[];
 }
 
+function normalizeKind(kind?: string): "OFFRE" | "BESOIN" {
+  return kind === "OFFRE" ? "OFFRE" : "BESOIN";
+}
+
 function OffresContent() {
   const searchParams = useSearchParams();
   const { user, refreshUser } = useAuth();
 
+  const initialPublier = searchParams.get("publier");
+  const initialTabParam = (searchParams.get("tab") || "").toUpperCase();
+  const initialSelected = searchParams.get("selected");
+
+  const [activeTab, setActiveTab] = useState<"OFFRE" | "BESOIN">(
+    initialTabParam === "OFFRE" || initialPublier === "offre" ? "OFFRE" : "BESOIN"
+  );
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("Tous les domaines");
   const [locationId, setLocationId] = useState(SENEGAL_LOCATIONS[0]?.id || "");
   const [radiusKm, setRadiusKm] = useState(700);
   const [q, setQ] = useState("");
-  const [showCreate, setShowCreate] = useState(searchParams.get("publier") === "1");
-  const [selectedId, setSelectedId] = useState<string | null>(searchParams.get("selected"));
 
-  // Create form state
+  // Create form state ("OFFRE" | "BESOIN")
+  const [showCreate, setShowCreate] = useState(
+    initialPublier === "1" || initialPublier === "offre" || initialPublier === "besoin"
+  );
+  const [createKind, setCreateKind] = useState<"OFFRE" | "BESOIN">(
+    initialPublier === "offre" ? "OFFRE" : "BESOIN"
+  );
   const [title, setTitle] = useState("");
   const [newCategory, setNewCategory] = useState("Bâtiment, Construction & BTP");
   const [description, setDescription] = useState("");
@@ -92,6 +115,19 @@ function OffresContent() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  // Full Detail View state (null = show List, string = show Detail with Back button)
+  const [detailId, setDetailId] = useState<string | null>(initialSelected);
+
+  // Quick Contact modal/composer state (strictly 100 chars max)
+  const [contactTarget, setContactTarget] = useState<RequestItem | null>(null);
+  const [contactMessage, setContactMessage] = useState("");
+  const [sendingContact, setSendingContact] = useState(false);
+  const [contactError, setContactError] = useState<string | null>(null);
+
+  // Detail inline contact state (strictly 100 chars max)
+  const [detailContactMsg, setDetailContactMsg] = useState("");
+  const [sendingDetailContact, setSendingDetailContact] = useState(false);
+
   // Proposal form state
   const [propPrice, setPropPrice] = useState("35000");
   const [propDelay, setPropDelay] = useState("Aujourd'hui / Demain");
@@ -100,34 +136,133 @@ function OffresContent() {
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
-    const loc = SENEGAL_LOCATIONS.find((l) => l.id === locationId) || SENEGAL_LOCATIONS[0];
-    const params = new URLSearchParams({
-      lat: String(loc.lat),
-      lng: String(loc.lng),
-      radiusKm: String(radiusKm),
-      category,
-    });
-    if (q.trim()) params.set("q", q.trim());
+    try {
+      const loc = SENEGAL_LOCATIONS.find((l) => l.id === locationId) || SENEGAL_LOCATIONS[0];
+      const params = new URLSearchParams({
+        lat: String(loc.lat),
+        lng: String(loc.lng),
+        radiusKm: String(radiusKm),
+        category,
+      });
+      if (q.trim()) params.set("q", q.trim());
 
-    const res = await fetch(`/api/requests?${params.toString()}`, { cache: "no-store" });
-    const data = await res.json();
-    const list: RequestItem[] = data.requests || [];
-    setRequests(list);
-    setSelectedId((prev) => (prev && list.some((r) => r.id === prev) ? prev : list[0]?.id || null));
-    setLoading(false);
+      const res = await fetch(`/api/requests?${params.toString()}`, { cache: "no-store" });
+      const data = await res.json();
+      const list: RequestItem[] = data.requests || [];
+      setRequests(list);
+    } finally {
+      setLoading(false);
+    }
   }, [locationId, radiusKm, category, q]);
 
   useEffect(() => {
     loadRequests();
   }, [loadRequests]);
 
-  const selectedRequest = requests.find((r) => r.id === selectedId) || null;
+  const offresList = requests.filter((r) => normalizeKind(r.kind) === "OFFRE");
+  const besoinsList = requests.filter((r) => normalizeKind(r.kind) === "BESOIN");
+  const currentList = activeTab === "OFFRE" ? offresList : besoinsList;
+
+  const selectedRequest = detailId ? requests.find((r) => r.id === detailId) || null : null;
+
+  const openPublishForm = (kind: "OFFRE" | "BESOIN") => {
+    setCreateKind(kind);
+    setShowCreate(true);
+    setDetailId(null);
+    setFeedback(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openDetail = (item: RequestItem) => {
+    setActiveTab(normalizeKind(item.kind));
+    setDetailId(item.id);
+    setDetailContactMsg("");
+    setShowCreate(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openContactModal = (e: React.MouseEvent, item: RequestItem) => {
+    e.stopPropagation();
+    setContactError(null);
+    if (!user) {
+      setFeedback("Connectez-vous ou créez un compte pour contacter l'auteur.");
+      return;
+    }
+    if (user.id === item.authorId) {
+      setFeedback("C'est votre propre publication.");
+      return;
+    }
+    setContactTarget(item);
+    setContactMessage("");
+  };
+
+  const sendShortMessage = async (
+    targetItem: RequestItem,
+    rawText: string,
+    mode: "modal" | "detail"
+  ) => {
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
+    if (trimmed.length > MAX_CONTACT_CHARS) {
+      const msg = `Le message ne doit pas dépasser ${MAX_CONTACT_CHARS} caractères.`;
+      if (mode === "modal") setContactError(msg);
+      else setFeedback(msg);
+      return;
+    }
+    if (!user) {
+      setFeedback("Connectez-vous pour envoyer un message.");
+      return;
+    }
+    if (mode === "modal") {
+      setSendingContact(true);
+      setContactError(null);
+    } else {
+      setSendingDetailContact(true);
+      setFeedback(null);
+    }
+
+    try {
+      const res = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          receiverId: targetItem.authorId,
+          content: trimmed,
+          source: "LISTING_CONTACT",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errText = data.error || "Impossible d'envoyer le message.";
+        if (mode === "modal") setContactError(errText);
+        else setFeedback(errText);
+        return;
+      }
+      if (mode === "modal") {
+        setContactTarget(null);
+        setContactMessage("");
+      } else {
+        setDetailContactMsg("");
+      }
+      setFeedback(
+        `Message envoyé à ${targetItem.author.fullName} ! Vous pouvez suivre la discussion dans Messages.`
+      );
+      refreshUser();
+    } catch {
+      const netErr = "Erreur réseau lors de l'envoi du message.";
+      if (mode === "modal") setContactError(netErr);
+      else setFeedback(netErr);
+    } finally {
+      if (mode === "modal") setSendingContact(false);
+      else setSendingDetailContact(false);
+    }
+  };
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     if (!user) {
-      setFeedback("Connectez-vous ou créez un compte pour publier un besoin.");
+      setFeedback("Connectez-vous ou créez un compte pour publier une offre ou un besoin.");
       return;
     }
     setSubmitting(true);
@@ -136,6 +271,7 @@ function OffresContent() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        kind: createKind,
         title,
         category: newCategory,
         description,
@@ -143,8 +279,8 @@ function OffresContent() {
         neighborhood: loc.neighborhood,
         lat: loc.lat,
         lng: loc.lng,
-        budgetMin: Number(budgetMin) || 10000,
-        budgetMax: Number(budgetMax) || 30000,
+        budgetMin: Math.max(0, Number(budgetMin) || 0),
+        budgetMax: Math.max(0, Number(budgetMax) || 0),
         urgency,
         contractType,
       }),
@@ -158,9 +294,13 @@ function OffresContent() {
     setTitle("");
     setDescription("");
     setShowCreate(false);
-    setFeedback("Votre besoin a été publié et géolocalisé sur Ligéyalma !");
+    setActiveTab(createKind);
+    setFeedback(
+      createKind === "OFFRE"
+        ? "Votre offre a été publiée et géolocalisée sur Ligéyalma !"
+        : "Votre besoin a été publié et géolocalisé sur Ligéyalma !"
+    );
     await loadRequests();
-    if (data.request?.id) setSelectedId(data.request.id);
   };
 
   const handleSendProposal = async (e: React.FormEvent) => {
@@ -187,7 +327,7 @@ function OffresContent() {
       return;
     }
     setPropMessage("");
-    setFeedback("Votre devis a été envoyé au client avec notification directe !");
+    setFeedback("Votre devis a été envoyé avec notification directe !");
     await loadRequests();
     refreshUser();
   };
@@ -212,35 +352,41 @@ function OffresContent() {
 
   return (
     <div className="space-y-4">
-      {/* Header Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0e7a34] to-[#16a34a] p-5 text-white shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Header Banner avec les 2 boutons côte à côte : Publier une offre + Publier un besoin */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#0e7a34] to-[#16a34a] p-4 sm:p-5 text-white shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
-            <Briefcase className="h-6 w-6" />
-            Offres de missions &amp; Besoins au Sénégal
+          <h1 className="text-lg sm:text-2xl font-extrabold flex items-center gap-2">
+            <Briefcase className="h-5 w-5 sm:h-6 sm:w-6 shrink-0" />
+            <span>Offres &amp; Besoins au Sénégal</span>
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-emerald-50">
-            Publiez un besoin de service ou envoyez un devis FCFA aux clients autour de vous.
+            Consultez les offres et besoins séparément, publiez gratuitement et contactez directement
+            les auteurs.
           </p>
         </div>
-        {user?.role === "TALENT" ? (
-          <span className="rounded-xl bg-white/15 border border-white/25 px-4 py-2.5 text-xs font-bold text-emerald-50 shrink-0">
-            Compte Talent uniquement (envoi de devis activé)
-          </span>
-        ) : (
+
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setShowCreate(!showCreate)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white text-brand-800 hover:bg-emerald-50 font-extrabold text-sm px-5 py-3 shadow-sm transition shrink-0"
+            onClick={() => openPublishForm("OFFRE")}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm transition whitespace-nowrap"
           >
-            <PlusCircle className="h-4 w-4 text-brand-600" />
-            <span>{showCreate ? "Fermer le formulaire" : "Publier un besoin"}</span>
+            <Megaphone className="h-4 w-4 shrink-0" />
+            <span>Publier une offre</span>
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => openPublishForm("BESOIN")}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white hover:bg-emerald-50 text-brand-800 font-extrabold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm transition whitespace-nowrap"
+          >
+            <PlusCircle className="h-4 w-4 text-brand-600 shrink-0" />
+            <span>Publier un besoin</span>
+          </button>
+        </div>
       </div>
 
       {feedback && (
-        <div className="rounded-xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm font-semibold text-brand-800 flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-xl bg-brand-50 border border-brand-200 px-4 py-3 text-xs sm:text-sm font-semibold text-brand-900 flex flex-wrap items-center justify-between gap-2">
           <span>{feedback}</span>
           <div className="flex items-center gap-2">
             {feedback.toLowerCase().includes("plan gratuit") && (
@@ -251,6 +397,14 @@ function OffresContent() {
                 Passer en illimité →
               </Link>
             )}
+            {feedback.toLowerCase().includes("messages") && (
+              <Link
+                href="/messages"
+                className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-3 py-1.5"
+              >
+                Voir mes messages →
+              </Link>
+            )}
             <button onClick={() => setFeedback(null)} className="text-brand-600">
               <X className="h-4 w-4" />
             </button>
@@ -258,36 +412,85 @@ function OffresContent() {
         </div>
       )}
 
-      {/* Create Request Drawer */}
+      {/* Formulaire de publication (Offre ou Besoin) */}
       {showCreate && (
         <form
           onSubmit={handlePublish}
-          className="rounded-2xl bg-white p-5 border border-brand-200 shadow-card space-y-4"
+          className="rounded-2xl bg-white p-4 sm:p-5 border border-brand-200 shadow-card space-y-4"
         >
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-extrabold text-slate-900">
-              Publier un nouveau besoin ou offre d&apos;emploi
-            </h2>
-            {!user && (
-              <Link
-                href="/connexion"
-                className="text-xs font-bold text-brand-600 hover:underline"
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                  createKind === "OFFRE"
+                    ? "bg-amber-100 text-amber-900"
+                    : "bg-emerald-100 text-brand-800"
+                }`}
               >
-                Se connecter pour publier →
-              </Link>
-            )}
+                {createKind === "OFFRE" ? "Nouvelle Offre" : "Nouveau Besoin"}
+              </span>
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                {createKind === "OFFRE"
+                  ? "Publier une offre (emploi ou service)"
+                  : "Publier un besoin de service"}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setCreateKind("OFFRE")}
+                  className={`rounded-lg px-3 py-1 transition ${
+                    createKind === "OFFRE" ? "bg-amber-400 text-slate-950" : "text-slate-600"
+                  }`}
+                >
+                  Offre
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCreateKind("BESOIN")}
+                  className={`rounded-lg px-3 py-1 transition ${
+                    createKind === "BESOIN" ? "bg-brand-600 text-white" : "text-slate-600"
+                  }`}
+                >
+                  Besoin
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+                aria-label="Fermer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
+
+          {!user && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-900 flex items-center justify-between gap-2">
+              <span>Vous devez être connecté pour publier.</span>
+              <Link href="/connexion" className="font-extrabold text-brand-700 hover:underline">
+                Se connecter →
+              </Link>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Titre du besoin *
+                {createKind === "OFFRE" ? "Titre de l'offre *" : "Titre du besoin *"}
               </label>
               <input
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex: Réparation fuite d'eau cuisine, Création site web..."
+                placeholder={
+                  createKind === "OFFRE"
+                    ? "Ex: Offre d'emploi Commercial, Services plomberie 24/7..."
+                    : "Ex: Réparation fuite d'eau cuisine, Création site web..."
+                }
                 className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
               />
             </div>
@@ -327,11 +530,11 @@ function OffresContent() {
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Budget min (FCFA)
+                  {createKind === "OFFRE" ? "Tarif / Salaire min (FCFA)" : "Budget min (FCFA)"}
                 </label>
                 <input
                   type="number"
-                  min={1000}
+                  min={0}
                   value={budgetMin}
                   onChange={(e) => setBudgetMin(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
@@ -339,11 +542,11 @@ function OffresContent() {
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Budget max (FCFA)
+                  {createKind === "OFFRE" ? "Tarif / Salaire max (FCFA)" : "Budget max (FCFA)"}
                 </label>
                 <input
                   type="number"
-                  min={1000}
+                  min={0}
                   value={budgetMax}
                   onChange={(e) => setBudgetMax(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
@@ -352,7 +555,7 @@ function OffresContent() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Urgence</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Disponibilité / Urgence</label>
               <select
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value)}
@@ -366,13 +569,14 @@ function OffresContent() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Type de mission</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Type</label>
               <select
                 value={contractType}
                 onChange={(e) => setContractType(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
               >
                 <option>Mission ponctuelle</option>
+                <option>Prestation de service</option>
                 <option>Freelance</option>
                 <option>Temps partiel</option>
                 <option>CDI / CDD</option>
@@ -389,7 +593,11 @@ function OffresContent() {
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Décrivez précisément le travail attendu, les horaires souhaités et le matériel..."
+              placeholder={
+                createKind === "OFFRE"
+                  ? "Décrivez précisément votre offre, vos conditions, disponibilités ou compétences..."
+                  : "Décrivez précisément le travail attendu, les horaires souhaités et le lieu..."
+              }
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
             />
           </div>
@@ -405,344 +613,638 @@ function OffresContent() {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-6 py-2.5 shadow-sm"
+              className={`rounded-xl font-extrabold text-sm px-6 py-2.5 shadow-sm transition ${
+                createKind === "OFFRE"
+                  ? "bg-amber-400 hover:bg-amber-300 text-slate-950"
+                  : "bg-brand-600 hover:bg-brand-700 text-white"
+              }`}
             >
-              {submitting ? "Publication..." : "Publier maintenant"}
+              {submitting
+                ? "Publication..."
+                : createKind === "OFFRE"
+                ? "Publier l'offre"
+                : "Publier le besoin"}
             </button>
           </div>
         </form>
       )}
 
-      {/* Filter Bar */}
-      <div className="rounded-2xl bg-white p-3.5 border border-slate-200/80 shadow-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <select
-          value={locationId}
-          onChange={(e) => setLocationId(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold"
-        >
-          {SENEGAL_LOCATIONS.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-        <select
-          value={radiusKm}
-          onChange={(e) => setRadiusKm(Number(e.target.value))}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold"
-        >
-          {RADIUS_OPTIONS.map((r) => (
-            <option key={r.value} value={r.value}>
-              {r.label}
-            </option>
-          ))}
-        </select>
-        <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold"
-        >
-          {JOB_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Filtrer par mot-clé..."
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
-        />
-      </div>
+      {/* VUE DÉTAILLÉE D'UNE OFFRE OU D'UN BESOIN (avec bouton Retour bien visible) */}
+      {selectedRequest ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setDetailId(null)}
+              className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-slate-800 shadow-xs transition"
+            >
+              <ArrowLeft className="h-4 w-4 text-brand-600" />
+              <span>
+                Retour à la liste des{" "}
+                {normalizeKind(selectedRequest.kind) === "OFFRE" ? "offres" : "besoins"}
+              </span>
+            </button>
 
-      {/* Split Master-Detail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left List */}
-        <div className="lg:col-span-5 space-y-3">
-          {loading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="h-32 rounded-2xl bg-white animate-pulse" />
-              ))}
-            </div>
-          ) : requests.length === 0 ? (
-            <div className="rounded-2xl bg-white p-8 text-center border border-slate-200">
-              <p className="text-sm font-bold text-slate-700">Aucune offre trouvée dans ce rayon.</p>
-            </div>
-          ) : (
-            requests.map((req) => {
-              const active = req.id === selectedId;
-              return (
-                <div
-                  key={req.id}
-                  onClick={() => setSelectedId(req.id)}
-                  className={`rounded-2xl p-4 border cursor-pointer transition ${
-                    active
-                      ? "bg-brand-50/60 border-brand-500 ring-1 ring-brand-500/30 shadow-sm"
-                      : "bg-white border-slate-200/80 hover:border-brand-300 shadow-card"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                      {req.category}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        req.status === "OPEN"
-                          ? "bg-emerald-50 text-brand-700"
-                          : "bg-amber-50 text-amber-700"
-                      }`}
-                    >
-                      {req.status === "OPEN" ? req.urgency : "En cours"}
-                    </span>
-                  </div>
-                  <h3 className="mt-2 text-sm font-extrabold text-slate-900">{req.title}</h3>
-                  <p className="mt-1 text-xs text-slate-600 line-clamp-2">{req.description}</p>
-                  <div className="mt-3 flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-brand-700">
-                      {formatFCFA(req.budgetMin)} – {formatFCFA(req.budgetMax)}
-                    </span>
-                    <span className="text-slate-500 flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5" />
-                      {req.city}, {req.neighborhood} ({formatDistanceKm(req.distanceKm)})
-                    </span>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                normalizeKind(selectedRequest.kind) === "OFFRE"
+                  ? "bg-amber-100 text-amber-900 border border-amber-200"
+                  : "bg-emerald-100 text-brand-800 border border-brand-200"
+              }`}
+            >
+              {normalizeKind(selectedRequest.kind) === "OFFRE" ? "OFFRE" : "BESOIN"}
+            </span>
+          </div>
 
-        {/* Right Detail + Devis */}
-        <div className="lg:col-span-7">
-          {selectedRequest ? (
-            <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-5">
-              <div className="flex items-start justify-between gap-3">
+          <div className="rounded-2xl bg-white p-5 sm:p-6 border border-slate-200/80 shadow-card space-y-5">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-brand-50 border border-brand-200 px-3 py-0.5 text-xs font-bold text-brand-700">
+                  {selectedRequest.category}
+                </span>
+                <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700">
+                  {selectedRequest.contractType}
+                </span>
+                <span className="rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-bold text-brand-700">
+                  {selectedRequest.status === "OPEN" ? selectedRequest.urgency : "En cours"}
+                </span>
+              </div>
+              <h2 className="mt-2.5 text-xl sm:text-2xl font-extrabold text-slate-900">
+                {selectedRequest.title}
+              </h2>
+            </div>
+
+            {/* Auteur + Budget */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+              <Link
+                href={`/utilisateurs/${selectedRequest.author.id}`}
+                className="flex items-center gap-3 group"
+              >
+                <img
+                  src={selectedRequest.author.avatarUrl || ""}
+                  alt={selectedRequest.author.fullName}
+                  className="h-11 w-11 rounded-full object-cover ring-2 ring-white shadow-xs"
+                />
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-brand-50 border border-brand-200 px-3 py-0.5 text-xs font-bold text-brand-700">
-                      {selectedRequest.category}
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700">
-                      {selectedRequest.contractType}
-                    </span>
-                  </div>
-                  <h2 className="mt-2 text-xl font-extrabold text-slate-900">
-                    {selectedRequest.title}
-                  </h2>
-                </div>
-              </div>
-
-              {/* Author & Meta */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
-                <div className="flex items-center gap-3">
-                  <img
-                    src={selectedRequest.author.avatarUrl || ""}
-                    alt={selectedRequest.author.fullName}
-                    className="h-10 w-10 rounded-full object-cover"
-                  />
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 flex items-center gap-1">
-                      {selectedRequest.author.recruiterProfile?.companyName ||
-                        selectedRequest.author.fullName}
-                      {selectedRequest.author.isVerified && (
-                        <CheckCircle2 className="h-4 w-4 text-brand-600" />
-                      )}
-                    </p>
-                    <p className="text-xs text-slate-500 flex items-center gap-1">
-                      <MapPin className="h-3 w-3" />
-                      {selectedRequest.city}, {selectedRequest.neighborhood}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <p className="text-xs text-slate-500 flex items-center justify-end gap-1">
-                    <Wallet className="h-3.5 w-3.5 text-brand-600" /> Budget estimé
+                  <p className="text-sm font-extrabold text-slate-900 group-hover:text-brand-700 flex items-center gap-1">
+                    {selectedRequest.author.recruiterProfile?.companyName ||
+                      selectedRequest.author.fullName}
+                    {selectedRequest.author.isVerified && (
+                      <CheckCircle2 className="h-4 w-4 text-brand-600" />
+                    )}
                   </p>
-                  <p className="text-base font-extrabold text-brand-700">
-                    {formatFCFA(selectedRequest.budgetMin)} – {formatFCFA(selectedRequest.budgetMax)}
+                  <p className="text-xs text-slate-500 flex items-center gap-1">
+                    <MapPin className="h-3 w-3 text-brand-600" />
+                    {selectedRequest.city}, {selectedRequest.neighborhood} (
+                    {formatDistanceKm(selectedRequest.distanceKm)})
                   </p>
                 </div>
-              </div>
+              </Link>
 
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                  Détails de la mission
-                </h3>
-                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                  {selectedRequest.description}
+              <div className="text-left sm:text-right">
+                <p className="text-xs text-slate-500 flex items-center sm:justify-end gap-1">
+                  <Wallet className="h-3.5 w-3.5 text-brand-600" />
+                  {normalizeKind(selectedRequest.kind) === "OFFRE"
+                    ? "Tarif / Salaire"
+                    : "Budget estimé"}
+                </p>
+                <p className="text-base font-extrabold text-brand-700">
+                  {formatFCFA(selectedRequest.budgetMin)} – {formatFCFA(selectedRequest.budgetMax)}
                 </p>
               </div>
+            </div>
 
-              {/* Proposals List */}
-              <div className="border-t border-slate-100 pt-4">
-                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2 mb-3">
-                  <Users className="h-4 w-4 text-brand-600" />
-                  Devis reçus ({selectedRequest.proposals.length})
-                </h3>
+            {/* Description complète */}
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+                Description complète
+              </h3>
+              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                {selectedRequest.description}
+              </p>
+            </div>
 
-                {selectedRequest.proposals.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">
-                    Aucun devis pour le moment. Soyez le premier prestataire à proposer vos services !
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {selectedRequest.proposals.map((p) => (
-                      <div
-                        key={p.id}
-                        className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-2"
+            {/* Bloc Contacter directement (100 caractères maximum) */}
+            {user?.id !== selectedRequest.authorId && (
+              <div className="rounded-2xl bg-emerald-50/70 border border-brand-200 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-extrabold text-brand-900 flex items-center gap-2">
+                    <MessageSquare className="h-4 w-4 text-brand-600" />
+                    <span>Contacter {selectedRequest.author.fullName}</span>
+                  </h3>
+                  <span
+                    className={`text-xs font-extrabold ${
+                      detailContactMsg.length >= MAX_CONTACT_CHARS
+                        ? "text-rose-600"
+                        : "text-brand-700"
+                    }`}
+                  >
+                    {detailContactMsg.length} / {MAX_CONTACT_CHARS}
+                  </span>
+                </div>
+
+                {user ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      sendShortMessage(selectedRequest, detailContactMsg, "detail");
+                    }}
+                    className="space-y-2.5"
+                  >
+                    <textarea
+                      required
+                      rows={2}
+                      maxLength={MAX_CONTACT_CHARS}
+                      value={detailContactMsg}
+                      onChange={(e) =>
+                        setDetailContactMsg(e.target.value.slice(0, MAX_CONTACT_CHARS))
+                      }
+                      placeholder="Écrivez un message court (100 caractères maximum)..."
+                      className="w-full rounded-xl border border-brand-200 bg-white px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-500">
+                        Maximum {MAX_CONTACT_CHARS} caractères par message de contact.
+                      </span>
+                      <button
+                        type="submit"
+                        disabled={sendingDetailContact || !detailContactMsg.trim()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <img
-                              src={p.talent.avatarUrl || ""}
-                              alt={p.talent.fullName}
-                              className="h-9 w-9 rounded-full object-cover"
-                            />
-                            <div>
-                              <Link
-                                href={`/utilisateurs/${p.talent.id}`}
-                                className="text-sm font-bold text-slate-900 hover:text-brand-700"
-                              >
-                                {p.talent.fullName}
-                              </Link>
-                              <p className="text-[11px] text-slate-500">
-                                {p.talent.talentProfile?.title || "Prestataire"} • {p.talent.city}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-sm font-extrabold text-brand-700">
-                              {formatFCFA(p.proposedPrice)}
-                            </p>
-                            <p className="text-[11px] text-slate-500 flex items-center justify-end gap-1">
-                              <Clock className="h-3 w-3" /> {p.deliveryDelay}
-                            </p>
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-slate-700">{p.message}</p>
-
-                        <div className="flex items-center justify-between pt-1">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                              p.status === "ACCEPTED"
-                                ? "bg-emerald-100 text-brand-800"
-                                : p.status === "REJECTED"
-                                ? "bg-rose-100 text-rose-700"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {p.status === "ACCEPTED"
-                              ? "Accepté"
-                              : p.status === "REJECTED"
-                              ? "Refusé"
-                              : "En attente"}
-                          </span>
-
-                          {user?.id === selectedRequest.authorId && p.status === "PENDING" && (
-                            <div className="flex gap-2">
-                              <button
-                                onClick={() => handleProposalAction(p.id, "ACCEPT")}
-                                className="inline-flex items-center gap-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-3 py-1.5"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
-                              </button>
-                              <button
-                                onClick={() => handleProposalAction(p.id, "REJECT")}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:bg-rose-50 text-slate-600 text-xs font-bold px-3 py-1.5"
-                              >
-                                <XCircle className="h-3.5 w-3.5" /> Refuser
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                        <Send className="h-3.5 w-3.5" />
+                        <span>
+                          {sendingDetailContact ? "Envoi..." : "Contacter"}
+                        </span>
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
+                    <span>Connectez-vous pour envoyer un message à l&apos;auteur.</span>
+                    <Link
+                      href="/connexion"
+                      className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold px-4 py-2"
+                    >
+                      Se connecter
+                    </Link>
                   </div>
                 )}
               </div>
+            )}
 
-              {/* Send a Proposal Form (for non-authors, and not RECRUITER-only accounts) */}
-              {user?.id !== selectedRequest.authorId && (
-                user?.role === "RECRUITER" ? (
-                  <div className="border-t border-slate-100 pt-4">
-                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-semibold text-amber-900">
-                      Votre compte est configuré en <strong>Recruteur uniquement</strong> : vous ne
-                      pouvez pas envoyer de devis en tant que travailleur.
+            {/* Devis reçus */}
+            <div className="border-t border-slate-100 pt-4">
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2 mb-3">
+                <Users className="h-4 w-4 text-brand-600" />
+                Devis reçus ({selectedRequest.proposals.length})
+              </h3>
+
+              {selectedRequest.proposals.length === 0 ? (
+                <p className="text-xs text-slate-500 italic">
+                  Aucun devis pour le moment.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {selectedRequest.proposals.map((p) => (
+                    <div
+                      key={p.id}
+                      className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <img
+                            src={p.talent.avatarUrl || ""}
+                            alt={p.talent.fullName}
+                            className="h-9 w-9 rounded-full object-cover"
+                          />
+                          <div>
+                            <Link
+                              href={`/utilisateurs/${p.talent.id}`}
+                              className="text-sm font-bold text-slate-900 hover:text-brand-700"
+                            >
+                              {p.talent.fullName}
+                            </Link>
+                            <p className="text-[11px] text-slate-500">
+                              {p.talent.talentProfile?.title || "Prestataire"} • {p.talent.city}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-extrabold text-brand-700">
+                            {formatFCFA(p.proposedPrice)}
+                          </p>
+                          <p className="text-[11px] text-slate-500 flex items-center justify-end gap-1">
+                            <Clock className="h-3 w-3" /> {p.deliveryDelay}
+                          </p>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-slate-700">{p.message}</p>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            p.status === "ACCEPTED"
+                              ? "bg-emerald-100 text-brand-800"
+                              : p.status === "REJECTED"
+                              ? "bg-rose-100 text-rose-700"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {p.status === "ACCEPTED"
+                            ? "Accepté"
+                            : p.status === "REJECTED"
+                            ? "Refusé"
+                            : "En attente"}
+                        </span>
+
+                        {user?.id === selectedRequest.authorId && p.status === "PENDING" && (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleProposalAction(p.id, "ACCEPT")}
+                              className="inline-flex items-center gap-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-3 py-1.5"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
+                            </button>
+                            <button
+                              onClick={() => handleProposalAction(p.id, "REJECT")}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:bg-rose-50 text-slate-600 text-xs font-bold px-3 py-1.5"
+                            >
+                              <XCircle className="h-3.5 w-3.5" /> Refuser
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                <form
-                  onSubmit={handleSendProposal}
-                  className="border-t border-slate-100 pt-4 space-y-3"
-                >
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Envoyer mon devis / proposer mes services
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Votre tarif proposé (FCFA)
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        min={1000}
-                        value={propPrice}
-                        onChange={(e) => setPropPrice(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Disponibilité / Délai
-                      </label>
-                      <input
-                        required
-                        value={propDelay}
-                        onChange={(e) => setPropDelay(e.target.value)}
-                        placeholder="Ex: Aujourd'hui à 15h, 3 jours..."
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                      />
-                    </div>
-                  </div>
-                  <textarea
-                    required
-                    rows={3}
-                    value={propMessage}
-                    onChange={(e) => setPropMessage(e.target.value)}
-                    placeholder="Expliquez votre expérience, ce qui est inclus dans le prix et comment vous pouvez intervenir rapidement..."
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    disabled={sendingProp}
-                    className="inline-flex items-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5 shadow-sm"
-                  >
-                    <Send className="h-4 w-4" />
-                    <span>{sendingProp ? "Envoi..." : "Envoyer mon devis"}</span>
-                  </button>
-                </form>
-                )
+                  ))}
+                </div>
               )}
             </div>
+
+            {/* Formulaire d'envoi de devis optionnel */}
+            {user && user.id !== selectedRequest.authorId && user.role !== "RECRUITER" && (
+              <form
+                onSubmit={handleSendProposal}
+                className="border-t border-slate-100 pt-4 space-y-3"
+              >
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Envoyer un devis FCFA (facultatif)
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Tarif proposé (FCFA)
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1000}
+                      value={propPrice}
+                      onChange={(e) => setPropPrice(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Disponibilité / Délai
+                    </label>
+                    <input
+                      required
+                      value={propDelay}
+                      onChange={(e) => setPropDelay(e.target.value)}
+                      placeholder="Ex: Aujourd'hui à 15h, 3 jours..."
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+                <textarea
+                  required
+                  rows={2}
+                  value={propMessage}
+                  onChange={(e) => setPropMessage(e.target.value)}
+                  placeholder="Précisez ce qui est inclus dans votre devis..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingProp}
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm px-5 py-2.5 shadow-sm"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>{sendingProp ? "Envoi..." : "Envoyer mon devis"}</span>
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Onglets séparés : OFFRES vs BESOINS */}
+          <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-white p-2 border border-slate-200/80 shadow-card">
+            <button
+              type="button"
+              onClick={() => setActiveTab("OFFRE")}
+              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs sm:text-sm font-extrabold transition ${
+                activeTab === "OFFRE"
+                  ? "bg-amber-400 text-slate-950 shadow-sm"
+                  : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <Megaphone className="h-4 w-4 shrink-0" />
+              <span>Offres</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                  activeTab === "OFFRE"
+                    ? "bg-slate-950/15 text-slate-950"
+                    : "bg-slate-200 text-slate-700"
+                }`}
+              >
+                {offresList.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("BESOIN")}
+              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs sm:text-sm font-extrabold transition ${
+                activeTab === "BESOIN"
+                  ? "bg-brand-600 text-white shadow-sm"
+                  : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <ClipboardList className="h-4 w-4 shrink-0" />
+              <span>Besoins</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                  activeTab === "BESOIN"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200 text-slate-700"
+                }`}
+              >
+                {besoinsList.length}
+              </span>
+            </button>
+          </div>
+
+          {/* Barre de filtres */}
+          <div className="rounded-2xl bg-white p-3.5 border border-slate-200/80 shadow-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <select
+              value={locationId}
+              onChange={(e) => setLocationId(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold"
+            >
+              {SENEGAL_LOCATIONS.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={radiusKm}
+              onChange={(e) => setRadiusKm(Number(e.target.value))}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold"
+            >
+              {RADIUS_OPTIONS.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold"
+            >
+              {JOB_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Filtrer par mot-clé..."
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
+            />
+          </div>
+
+          {/* Liste des Offres ou des Besoins */}
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="h-44 rounded-2xl bg-white animate-pulse" />
+              ))}
+            </div>
+          ) : currentList.length === 0 ? (
+            <div className="rounded-2xl bg-white p-8 sm:p-10 text-center border border-slate-200 shadow-card space-y-3">
+              <p className="text-sm font-extrabold text-slate-800">
+                {activeTab === "OFFRE"
+                  ? "Aucune offre publiée pour le moment dans ce rayon."
+                  : "Aucun besoin publié pour le moment dans ce rayon."}
+              </p>
+              <button
+                type="button"
+                onClick={() => openPublishForm(activeTab)}
+                className={`inline-flex items-center gap-2 rounded-xl font-extrabold text-xs sm:text-sm px-5 py-2.5 shadow-sm transition ${
+                  activeTab === "OFFRE"
+                    ? "bg-amber-400 hover:bg-amber-300 text-slate-950"
+                    : "bg-brand-600 hover:bg-brand-700 text-white"
+                }`}
+              >
+                <PlusCircle className="h-4 w-4" />
+                <span>
+                  {activeTab === "OFFRE" ? "Publier la première offre" : "Publier le premier besoin"}
+                </span>
+              </button>
+            </div>
           ) : (
-            <div className="rounded-2xl bg-white p-10 text-center text-sm text-slate-500 border border-slate-200">
-              Sélectionnez une offre à gauche pour consulter les détails et envoyer un devis.
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {currentList.map((req) => {
+                const isOffre = normalizeKind(req.kind) === "OFFRE";
+                return (
+                  <div
+                    key={req.id}
+                    onClick={() => openDetail(req)}
+                    className="group rounded-2xl bg-white p-4 sm:p-5 border border-slate-200/80 hover:border-brand-400 shadow-card hover:shadow-md cursor-pointer transition flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                              isOffre
+                                ? "bg-amber-100 text-amber-900"
+                                : "bg-emerald-100 text-brand-800"
+                            }`}
+                          >
+                            {isOffre ? "OFFRE" : "BESOIN"}
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                            {req.category}
+                          </span>
+                        </div>
+                        <span className="rounded-full bg-emerald-50 text-brand-700 px-2.5 py-0.5 text-[11px] font-bold shrink-0">
+                          {req.status === "OPEN" ? req.urgency : "En cours"}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-2.5 text-base font-extrabold text-slate-900 group-hover:text-brand-700 transition">
+                        {req.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                        {req.description}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-extrabold text-brand-700">
+                          {formatFCFA(req.budgetMin)} – {formatFCFA(req.budgetMax)}
+                        </span>
+                        <span className="text-slate-500 flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                          {req.city}, {req.neighborhood} ({formatDistanceKm(req.distanceKm)})
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Footer de carte : Auteur + bouton Contacter (100 car. max) + Lire plus */}
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={req.author.avatarUrl || ""}
+                          alt={req.author.fullName}
+                          className="h-7 w-7 rounded-full object-cover shrink-0"
+                        />
+                        <span className="text-xs font-bold text-slate-700 truncate">
+                          {req.author.fullName}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => openContactModal(e, req)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs px-3 py-2 shadow-xs transition"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          <span>Contacter</span>
+                        </button>
+                        <span className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 group-hover:bg-brand-50 group-hover:border-brand-200 text-slate-700 group-hover:text-brand-800 font-bold text-xs px-2.5 py-2 transition">
+                          <span className="hidden sm:inline">Lire</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
+        </>
+      )}
+
+      {/* Modal Rapide Contacter (Message de 100 caractères maximum) */}
+      {contactTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setContactTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-5 border border-slate-200 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-brand-600">
+                  Contacter l&apos;auteur
+                </p>
+                <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
+                  {contactTarget.author.fullName}
+                </h3>
+                <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
+                  Objet : {contactTarget.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setContactTarget(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+                aria-label="Fermer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {contactError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+                {contactError}
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendShortMessage(contactTarget, contactMessage, "modal");
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold text-slate-700">
+                    Votre message (100 caractères max) *
+                  </label>
+                  <span
+                    className={`text-xs font-extrabold ${
+                      contactMessage.length >= MAX_CONTACT_CHARS
+                        ? "text-rose-600"
+                        : "text-brand-700"
+                    }`}
+                  >
+                    {contactMessage.length} / {MAX_CONTACT_CHARS}
+                  </span>
+                </div>
+                <textarea
+                  required
+                  autoFocus
+                  rows={3}
+                  maxLength={MAX_CONTACT_CHARS}
+                  value={contactMessage}
+                  onChange={(e) =>
+                    setContactMessage(e.target.value.slice(0, MAX_CONTACT_CHARS))
+                  }
+                  placeholder="Ex: Bonjour, je suis disponible dès aujourd'hui. Pouvons-nous en discuter ?"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setContactTarget(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={sendingContact || !contactMessage.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-extrabold text-xs px-4 py-2.5 shadow-sm"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>{sendingContact ? "Envoi..." : "Envoyer le message"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
 export default function OffresPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-slate-500">Chargement des offres...</div>}>
+    <Suspense fallback={<div className="p-8 text-sm text-slate-500">Chargement des offres et besoins...</div>}>
       <OffresContent />
     </Suspense>
   );

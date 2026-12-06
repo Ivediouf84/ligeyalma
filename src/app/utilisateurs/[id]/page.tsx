@@ -176,12 +176,21 @@ export default function UserProfileDetailPage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
-      <Link
-        href={tp ? "/carte-talents" : "/carte-recruteurs"}
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-brand-700"
-      >
-        <ArrowLeft className="h-4 w-4" /> Retour à la carte
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href={tp ? "/carte-talents" : "/carte-recruteurs"}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-brand-700"
+        >
+          <ArrowLeft className="h-4 w-4" /> Retour à la carte
+        </Link>
+        <Link
+          href="/offres"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 px-3 py-1.5 text-xs font-extrabold transition"
+        >
+          <Briefcase className="h-3.5 w-3.5 text-amber-600" />
+          <span>Offres &amp; Besoins</span>
+        </Link>
+      </div>
 
       {/* Grand Bouton Disponible (si c'est son propre profil) OU Grand Indicateur de statut */}
       {user?.id === profile.id ? (

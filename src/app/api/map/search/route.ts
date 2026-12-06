@@ -52,6 +52,7 @@ export async function GET(req: Request) {
     if (mode === "talents") {
       const users = await prisma.user.findMany({
         where: {
+          role: { in: ["TALENT", "BOTH"] },
           talentProfile: { isNot: null },
           isSuspended: false,
           ...bbox,
@@ -180,6 +181,7 @@ export async function GET(req: Request) {
     } else {
       const users = await prisma.user.findMany({
         where: {
+          role: { in: ["RECRUITER", "BOTH"] },
           recruiterProfile: { isNot: null },
           isSuspended: false,
           ...bbox,

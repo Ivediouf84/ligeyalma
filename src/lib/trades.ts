@@ -275,4 +275,6 @@ export function getTradesByDomain(domainName: string): string[] {
   return found ? found.trades : [];
 }
 
+export const ALL_TRADES: string[] = TRADE_DOMAINS.flatMap((d) => d.trades);
+
 export const TOTAL_TRADES_COUNT = TRADE_DOMAINS.reduce((acc, d) => acc + d.trades.length, 0);

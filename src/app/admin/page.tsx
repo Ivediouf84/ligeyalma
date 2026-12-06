@@ -22,6 +22,8 @@ import {
   Receipt,
   Search,
   Power,
+  KeyRound,
+  MessageCircle,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { formatFCFA } from "@/lib/senegal";
@@ -88,6 +90,7 @@ interface AdminUserRow {
 
 interface AdminRequestRow {
   id: string;
+  kind?: string;
   title: string;
   category: string;
   region: string;
@@ -113,6 +116,17 @@ interface AdminPaymentRow {
   user: { id: string; fullName: string; phone: string | null; region: string };
 }
 
+interface AdminResetCodeRow {
+  id: string;
+  phone: string;
+  code: string;
+  attempts: number;
+  expiresAt: string;
+  usedAt: string | null;
+  createdAt: string;
+  user: { id: string; fullName: string; phone: string | null; region: string };
+}
+
 interface AdminData {
   overview: AdminOverview;
   usersByRegion: { region: string; count: number }[];
@@ -123,13 +137,14 @@ interface AdminData {
   users: AdminUserRow[];
   requests: AdminRequestRow[];
   payments: AdminPaymentRow[];
+  passwordResetCodes?: AdminResetCodeRow[];
 }
 
 export default function AdminPage() {
   const { user, loading: authLoading } = useAuth();
   const [data, setData] = useState<AdminData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"stats" | "levers" | "users" | "requests" | "payments">("stats");
+  const [tab, setTab] = useState<"stats" | "levers" | "users" | "requests" | "payments" | "resetCodes">("stats");
   const [settingsForm, setSettingsForm] = useState<AdminSettings | null>(null);
   const [userSearch, setUserSearch] = useState("");
   const [saving, setSaving] = useState(false);
@@ -249,8 +264,20 @@ export default function AdminPage() {
     );
   }
 
-  const { overview, usersByRegion, talentsByDomain, revenueByProvider, users, requests, payments } =
-    data;
+  const {
+    overview,
+    usersByRegion,
+    talentsByDomain,
+    revenueByProvider,
+    users,
+    requests,
+    payments,
+    passwordResetCodes = [],
+  } = data;
+
+  const activeResetCodesCount = passwordResetCodes.filter(
+    (c) => !c.usedAt && new Date(c.expiresAt).getTime() > Date.now()
+  ).length;
 
   const filteredUsers = users.filter((u) => {
     if (!userSearch.trim()) return true;
@@ -316,6 +343,11 @@ export default function AdminPage() {
           { id: "users", label: `Utilisateurs (${users.length})`, icon: Users },
           { id: "requests", label: `Offres & Besoins (${requests.length})`, icon: Briefcase },
           { id: "payments", label: `Paiements FCFA (${payments.length})`, icon: Receipt },
+          {
+            id: "resetCodes",
+            label: `Codes MDP (${activeResetCodesCount > 0 ? `${activeResetCodesCount} actifs` : passwordResetCodes.length})`,
+            icon: KeyRound,
+          },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -961,7 +993,18 @@ export default function AdminPage() {
                 {requests.map((r) => (
                   <tr key={r.id}>
                     <td className="py-3 pr-3">
-                      <p className="font-extrabold text-slate-900">{r.title}</p>
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                            r.kind === "OFFRE"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-emerald-100 text-brand-800"
+                          }`}
+                        >
+                          {r.kind === "OFFRE" ? "OFFRE" : "BESOIN"}
+                        </span>
+                        <p className="font-extrabold text-slate-900">{r.title}</p>
+                      </div>
                       <p className="text-[11px] text-slate-500">
                         {r.category} • {r._count.proposals} devis
                       </p>
@@ -1061,6 +1104,102 @@ export default function AdminPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* TAB 6: CODES MOT DE PASSE OUBLIÉ (ENVOI GRATUIT WHATSAPP 1-CLIC) */}
+      {tab === "resetCodes" && (
+        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <KeyRound className="h-4.5 w-4.5 text-brand-600" />
+                <span>Codes « Mot de passe oublié » (100 % gratuit via WhatsApp)</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Lorsqu&apos;un utilisateur oublie son mot de passe, envoyez-lui son code à 6 chiffres en
+                1 clic sur WhatsApp.
+              </p>
+            </div>
+            <span className="rounded-full bg-emerald-50 border border-brand-200 px-3 py-1 text-xs font-extrabold text-brand-700">
+              {activeResetCodesCount} code{activeResetCodesCount > 1 ? "s" : ""} actif
+              {activeResetCodesCount > 1 ? "s" : ""}
+            </span>
+          </div>
+
+          {passwordResetCodes.length === 0 ? (
+            <p className="text-xs text-slate-500 italic py-4">
+              Aucune demande de réinitialisation de mot de passe pour le moment.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px]">
+                    <th className="py-2.5 pr-3">Utilisateur</th>
+                    <th className="py-2.5 pr-3">Téléphone</th>
+                    <th className="py-2.5 pr-3">Code 6 chiffres</th>
+                    <th className="py-2.5 pr-3">Statut</th>
+                    <th className="py-2.5">Envoi gratuit</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {passwordResetCodes.map((c) => {
+                    const isUsed = Boolean(c.usedAt);
+                    const isExpired = !isUsed && new Date(c.expiresAt).getTime() <= Date.now();
+                    const isActive = !isUsed && !isExpired;
+                    const waDigits = (c.phone || c.user.phone || "").replace(/\D/g, "");
+                    const waText = `Bonjour ${c.user.fullName}, voici votre code Ligéyalma pour entrer dans l'application et modifier votre mot de passe : ${c.code} (valable 15 minutes).`;
+                    const waUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(waText)}`;
+                    return (
+                      <tr key={c.id}>
+                        <td className="py-3 pr-3 font-bold text-slate-900">
+                          {c.user.fullName}
+                          <span className="block text-[10px] font-normal text-slate-400">
+                            {c.user.region}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-3 font-semibold text-slate-700">{c.phone}</td>
+                        <td className="py-3 pr-3">
+                          <span className="inline-block rounded-lg bg-slate-900 text-emerald-300 font-mono font-extrabold tracking-widest px-3 py-1 text-sm">
+                            {c.code}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-3">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              isActive
+                                ? "bg-emerald-100 text-brand-800"
+                                : isUsed
+                                ? "bg-slate-100 text-slate-600"
+                                : "bg-rose-100 text-rose-700"
+                            }`}
+                          >
+                            {isActive ? "Actif" : isUsed ? "Utilisé" : "Expiré"}
+                          </span>
+                        </td>
+                        <td className="py-3">
+                          {isActive && waDigits ? (
+                            <a
+                              href={waUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white font-extrabold text-[11px] px-3 py-1.5 shadow-xs transition"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              <span>Envoyer sur WhatsApp</span>
+                            </a>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>

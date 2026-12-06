@@ -68,8 +68,17 @@ export async function GET() {
       );
     }
 
-    const [settings, users, requests, payments, totalMessages, totalProposals, totalReviews, totalFavorites] =
-      await Promise.all([
+    const [
+      settings,
+      users,
+      requests,
+      payments,
+      passwordResetCodes,
+      totalMessages,
+      totalProposals,
+      totalReviews,
+      totalFavorites,
+    ] = await Promise.all([
         getAppSettings(),
         prisma.user.findMany({
           orderBy: { createdAt: "desc" },
@@ -113,6 +122,13 @@ export async function GET() {
         prisma.payment.findMany({
           orderBy: { createdAt: "desc" },
           take: 300,
+          include: {
+            user: { select: { id: true, fullName: true, phone: true, region: true } },
+          },
+        }),
+        prisma.passwordResetCode.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 50,
           include: {
             user: { select: { id: true, fullName: true, phone: true, region: true } },
           },
@@ -187,6 +203,7 @@ export async function GET() {
         users,
         requests,
         payments,
+        passwordResetCodes,
       },
       { headers: { "Cache-Control": "private, no-store" } }
     );

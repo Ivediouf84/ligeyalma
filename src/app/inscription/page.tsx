@@ -1,23 +1,27 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { UserPlus } from "lucide-react";
+import { UserPlus, Eye, EyeOff, Check, Sparkles } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { SENEGAL_HIERARCHY } from "@/lib/senegal-geo";
+import { ALL_TRADES } from "@/lib/trades";
+import { classifyRoleFromJob } from "@/lib/role-classifier";
 import { useAuth } from "@/components/AuthContext";
 
 export default function InscriptionPage() {
-  const router = useRouter();
   const { refreshUser } = useAuth();
 
   const [role, setRole] = useState<"BOTH" | "TALENT" | "RECRUITER">("BOTH");
+  const [roleManuallyChosen, setRoleManuallyChosen] = useState(false);
+
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [region, setRegion] = useState(SENEGAL_HIERARCHY[0].name);
   const [department, setDepartment] = useState("");
@@ -27,6 +31,17 @@ export default function InscriptionPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Formule automatique de classification Recruteur vs Talent selon le métier saisi
+  const classification = useMemo(
+    () => classifyRoleFromJob(jobTitle, companyName),
+    [jobTitle, companyName]
+  );
+
+  const handleSelectRole = (nextRole: "BOTH" | "TALENT" | "RECRUITER") => {
+    setRole(nextRole);
+    setRoleManuallyChosen(true);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,7 +84,7 @@ export default function InscriptionPage() {
         return;
       }
       await refreshUser();
-      window.location.assign("/carte-talents");
+      window.location.assign(role === "RECRUITER" ? "/carte-recruteurs" : "/carte-talents");
     } catch {
       setError("Erreur réseau lors de la création du compte. Veuillez réessayer.");
     } finally {
@@ -77,13 +92,40 @@ export default function InscriptionPage() {
     }
   };
 
+  const roleOptions: {
+    id: "BOTH" | "TALENT" | "RECRUITER";
+    label: string;
+    badge?: string;
+    sub: string;
+  }[] = [
+    {
+      id: "BOTH",
+      label: "Talent & Recruteur (Les deux)",
+      badge: "Recommandé",
+      sub: "Proposer mes services ET chercher des prestataires",
+    },
+    {
+      id: "TALENT",
+      label: "Talent",
+      sub: "Apparaître sur la Carte des Talents et vendre mes services",
+    },
+    {
+      id: "RECRUITER",
+      label: "Recruteur",
+      sub: "Apparaître sur la Carte des Recruteurs et trouver des pros",
+    },
+  ];
+
   return (
-    <div className="max-w-2xl mx-auto mt-3 rounded-2xl bg-white p-6 sm:p-8 border border-slate-200/80 shadow-card space-y-5">
+    <div className="max-w-2xl mx-auto mt-3 rounded-2xl bg-white p-5 sm:p-8 border border-slate-200/80 shadow-card space-y-5">
       <div className="flex flex-col items-center text-center">
         <BrandLogo />
         <h1 className="mt-4 text-xl font-extrabold text-slate-900">
           Créer mon compte Ligéyalma
         </h1>
+        <p className="mt-1 text-xs text-slate-500">
+          Inscription gratuite • 14 régions du Sénégal • 171 métiers
+        </p>
       </div>
 
       {error && (
@@ -93,48 +135,71 @@ export default function InscriptionPage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Role Choice + Double-Role Warning */}
+        {/* Choix du statut par cases à cocher */}
         <div className="space-y-2.5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {[
-              {
-                id: "BOTH",
-                label: "Talent & Recruteur",
-                sub: "Recommandé • Faire les deux",
-              },
-              {
-                id: "TALENT",
-                label: "Talent uniquement",
-                sub: "Vendre ses services seulement",
-              },
-              {
-                id: "RECRUITER",
-                label: "Recruteur uniquement",
-                sub: "Chercher un service seulement",
-              },
-            ].map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setRole(opt.id as "BOTH" | "TALENT" | "RECRUITER")}
-                className={`rounded-xl border px-3 py-2.5 text-left transition ${
-                  role === opt.id
-                    ? opt.id === "BOTH"
-                      ? "bg-brand-600 text-white border-brand-600 shadow-sm"
-                      : "bg-slate-900 text-white border-slate-900"
-                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                <p className="text-xs font-extrabold">{opt.label}</p>
-                <p
-                  className={`text-[10px] mt-0.5 ${
-                    role === opt.id ? "text-white/85" : "text-slate-500"
+          <label className="block text-xs font-extrabold text-slate-800">
+            Choisissez votre statut en cochant votre choix *
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {roleOptions.map((opt) => {
+              const checked = role === opt.id;
+              return (
+                <label
+                  key={opt.id}
+                  onClick={() => handleSelectRole(opt.id)}
+                  className={`relative flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer transition select-none ${
+                    checked
+                      ? opt.id === "BOTH"
+                        ? "bg-emerald-50/90 border-brand-600 ring-2 ring-brand-500/25 shadow-xs"
+                        : "bg-slate-900 text-white border-slate-900 shadow-xs"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                   }`}
                 >
-                  {opt.sub}
-                </p>
-              </button>
-            ))}
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => handleSelectRole(opt.id)}
+                    className="sr-only"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 h-5 w-5 rounded-md border-2 flex items-center justify-center shrink-0 transition ${
+                      checked
+                        ? opt.id === "BOTH"
+                          ? "bg-brand-600 border-brand-600 text-white"
+                          : "bg-emerald-500 border-emerald-500 text-white"
+                        : "bg-white border-slate-300"
+                    }`}
+                  >
+                    {checked && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`text-xs font-extrabold leading-tight ${
+                          checked && opt.id !== "BOTH" ? "text-white" : "text-slate-900"
+                        }`}
+                      >
+                        {opt.label}
+                      </span>
+                      {opt.badge && (
+                        <span className="rounded-full bg-brand-600 text-white px-2 py-0.5 text-[10px] font-extrabold">
+                          {opt.badge}
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className={`text-[11px] mt-1 leading-snug ${
+                        checked && opt.id !== "BOTH" ? "text-slate-200" : "text-slate-500"
+                      }`}
+                    >
+                      {opt.sub}
+                    </p>
+                  </div>
+                </label>
+              );
+            })}
           </div>
 
           <div
@@ -146,27 +211,29 @@ export default function InscriptionPage() {
           >
             {role === "BOTH" ? (
               <p>
-                <strong>Recommandé :</strong> vous pourrez chercher un prestataire quand vous avez
-                un besoin <strong>ET</strong> vendre vos compétences/services pour gagner de
-                l&apos;argent.
+                <strong>Recommandé :</strong> vous apparaissez comme <strong>Talent</strong> et
+                comme <strong>Recruteur</strong>, et vous pouvez librement publier des offres, des
+                besoins ou proposer vos services.
               </p>
             ) : role === "TALENT" ? (
               <p>
-                <strong>Attention :</strong> en choisissant <strong>Talent uniquement</strong>, vous
-                ne pourrez pas publier d&apos;offres ni de besoins.{" "}
-                <strong>Mieux vaut choisir « Talent &amp; Recruteur »</strong> pour faire les deux.
+                <strong>Statut Talent sélectionné :</strong> votre profil sera affiché sur la{" "}
+                <strong>Carte des Talents</strong> (et vous pourrez toujours publier une offre ou un
+                besoin). <strong>Astuce :</strong> cochez « Les deux » pour apparaître aussi côté
+                Recruteurs.
               </p>
             ) : (
               <p>
-                <strong>Attention :</strong> en choisissant <strong>Recruteur uniquement</strong>,
-                vous ne pourrez pas vendre vos services ni postuler.{" "}
-                <strong>Mieux vaut choisir « Talent &amp; Recruteur »</strong> pour faire les deux.
+                <strong>Statut Recruteur sélectionné :</strong> votre profil sera affiché sur la{" "}
+                <strong>Carte des Recruteurs</strong> (et vous pourrez publier des offres et des
+                besoins). <strong>Astuce :</strong> cochez « Les deux » pour vendre aussi vos
+                services.
               </p>
             )}
           </div>
         </div>
 
-        {/* Exact fields — free text for Département, Commune, Métier */}
+        {/* Champs d'inscription */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">Prénom *</label>
@@ -206,32 +273,58 @@ export default function InscriptionPage() {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">Mot de passe *</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              maxLength={72}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Min. 8 caractères"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={8}
+                maxLength={72}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Min. 8 caractères"
+                className="w-full rounded-xl border border-slate-200 pl-3.5 pr-10 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Masquer le mot de passe" : "Voir le mot de passe"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Confirmer le mot de passe *
             </label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              maxLength={72}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Répétez le mot de passe"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                type={showConfirmPassword ? "text" : "password"}
+                required
+                minLength={8}
+                maxLength={72}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Répétez le mot de passe"
+                className="w-full rounded-xl border border-slate-200 pl-3.5 pr-10 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((v) => !v)}
+                aria-label={
+                  showConfirmPassword ? "Masquer la confirmation" : "Voir la confirmation"
+                }
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
           </div>
 
           <div>
@@ -278,11 +371,21 @@ export default function InscriptionPage() {
             <input
               type="text"
               required
+              list="ligeyalma-trades-list"
               value={jobTitle}
               onChange={(e) => setJobTitle(e.target.value)}
-              placeholder="Ex: Plombier, Coiffeuse, Développeur..."
+              placeholder="Ex: Plombier, Coiffeuse, Recruteur, Gérant..."
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
             />
+            <datalist id="ligeyalma-trades-list">
+              {ALL_TRADES.map((t) => (
+                <option key={t} value={t} />
+              ))}
+              <option value="Gérant d'entreprise" />
+              <option value="Directeur / Chef d'entreprise" />
+              <option value="Responsable RH" />
+              <option value="Particulier / Client" />
+            </datalist>
           </div>
 
           <div className="sm:col-span-2">
@@ -298,12 +401,38 @@ export default function InscriptionPage() {
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
             />
           </div>
+
+          {/* Détection automatique Recruteur vs Talent à partir du métier */}
+          {jobTitle.trim().length >= 3 && (
+            <div className="sm:col-span-2 rounded-xl border border-sky-200 bg-sky-50/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-start gap-2 min-w-0">
+                <Sparkles className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
+                <p className="text-sky-950 leading-snug">
+                  <strong>Détection selon le métier :</strong> {classification.reason}
+                </p>
+              </div>
+              {classification.suggestedRole !== role && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectRole(classification.suggestedRole)}
+                  className="rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] px-3 py-1.5 shrink-0 transition"
+                >
+                  Appliquer « {classification.label} »
+                </button>
+              )}
+              {!roleManuallyChosen && role === "BOTH" && classification.suggestedRole !== "BOTH" && (
+                <span className="text-[11px] font-semibold text-sky-700">
+                  (« Les deux » reste coché par défaut)
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm py-3 shadow-glow"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm py-3 shadow-glow transition"
         >
           <UserPlus className="h-4 w-4" />
           <span>{loading ? "Création du compte..." : "Créer mon compte Ligéyalma"}</span>

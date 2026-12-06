@@ -17,6 +17,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const q = (searchParams.get("q") || "").trim().slice(0, 100).toLowerCase();
     const category = (searchParams.get("category") || "").slice(0, 120);
+    const kind = (searchParams.get("kind") || "").toUpperCase();
     const lat = parseFiniteFloat(searchParams.get("lat"), 14.6928, -90, 90);
     const lng = parseFiniteFloat(searchParams.get("lng"), -17.4467, -180, 180);
     const radiusKm = parseFiniteFloat(searchParams.get("radiusKm"), 500, 0.1, 1000);
@@ -82,6 +83,9 @@ export async function GET(req: Request) {
       })
       .filter((r) => mine || r.distanceKm <= radiusKm);
 
+    if (kind === "OFFRE" || kind === "BESOIN") {
+      items = items.filter((r) => (r.kind || "BESOIN") === kind);
+    }
     if (category && category !== "Tous les domaines" && category !== "Tous les métiers") {
       items = items.filter((r) => r.category === category);
     }
@@ -111,9 +115,10 @@ export async function GET(req: Request) {
 }
 
 const createRequestSchema = z.object({
+  kind: z.enum(["BESOIN", "OFFRE"]).default("BESOIN"),
   title: z.string().trim().min(5, "Titre requis (min. 5 caractères)").max(160),
   category: z.string().trim().min(2).max(120),
-  description: z.string().trim().min(15, "Décrivez le besoin (min. 15 caractères)").max(3000),
+  description: z.string().trim().min(15, "Décrivez le détail (min. 15 caractères)").max(3000),
   city: z.string().trim().min(2).max(80),
   neighborhood: z.string().trim().min(2).max(120),
   lat: z.number().min(-90).max(90),
@@ -147,16 +152,6 @@ export async function POST(req: Request) {
       );
     }
 
-    if (user.role === "TALENT") {
-      return NextResponse.json(
-        {
-          error:
-            "Votre compte est configuré en « Talent uniquement ». Vous ne pouvez pas publier d'offres ou de besoins en tant que recruteur.",
-        },
-        { status: 403 }
-      );
-    }
-
     const body = await req.json();
     const parsed = createRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -180,6 +175,7 @@ export async function POST(req: Request) {
       const created = await tx.serviceRequest.create({
         data: {
           authorId: user.id,
+          kind: d.kind,
           title: d.title,
           category: d.category,
           description: d.description,

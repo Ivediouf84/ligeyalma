@@ -39,9 +39,10 @@ model User {
   receivedMessages Message[]         @relation("ReceivedMessages")
   reviewsGiven     Review[]          @relation("ReviewsGiven")
   reviewsReceived  Review[]          @relation("ReviewsReceived")
-  favorites        Favorite[]        @relation("UserFavorites")
-  favoritedBy      Favorite[]        @relation("TargetFavorites")
-  payments         Payment[]         @relation("UserPayments")
+  favorites          Favorite[]          @relation("UserFavorites")
+  favoritedBy        Favorite[]          @relation("TargetFavorites")
+  payments           Payment[]           @relation("UserPayments")
+  passwordResetCodes PasswordResetCode[] @relation("UserResetCodes")
 }
 
 model TalentProfile {
@@ -88,6 +89,7 @@ model ServiceRequest {
   id           String   @id @default(cuid())
   authorId     String
   author       User     @relation("ClientRequests", fields: [authorId], references: [id], onDelete: Cascade)
+  kind         String   @default("BESOIN") // BESOIN | OFFRE
   title        String
   category     String
   trade        String   @default("")
@@ -186,4 +188,19 @@ model AppSettings {
   priceParticulierFcfa Int      @default(1000)
   priceEntrepriseFcfa  Int      @default(5000)
   updatedAt            DateTime @updatedAt
+}
+
+model PasswordResetCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation("UserResetCodes", fields: [userId], references: [id], onDelete: Cascade)
+  phone     String
+  code      String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([phone, createdAt])
 }

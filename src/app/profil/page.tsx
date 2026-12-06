@@ -508,14 +508,23 @@ export default function ProfilPage() {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => avatarInputRef.current?.click()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold px-3.5 py-2 transition shrink-0 whitespace-nowrap"
-            >
-              <Camera className="h-3.5 w-3.5" />
-              <span>Changer ma photo</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 shrink-0">
+              <Link
+                href="/offres"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-extrabold px-3.5 py-2 transition whitespace-nowrap"
+              >
+                <Briefcase className="h-3.5 w-3.5 text-amber-600" />
+                <span>Offres &amp; Besoins</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold px-3.5 py-2 transition whitespace-nowrap"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                <span>Changer ma photo</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
