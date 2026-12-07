@@ -10,3 +10,4 @@ prisma/dev.db-journal
 !.env.example
 *.log
 promo-visuels/
+playstore-pack/

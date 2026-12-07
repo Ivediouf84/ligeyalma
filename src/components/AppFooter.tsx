@@ -117,6 +117,11 @@ export function AppFooter() {
               </Link>
             </li>
             <li>
+              <Link href="/suppression-compte" className="hover:text-emerald-400 transition">
+                Suppression de compte &amp; données
+              </Link>
+            </li>
+            <li>
               <Link href="/legal#cookies" className="hover:text-emerald-400 transition">
                 Politique d&apos;Utilisation des Cookies
               </Link>

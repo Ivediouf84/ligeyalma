@@ -33,8 +33,10 @@ export function InstallAppGate() {
       navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     }
 
-    // Detect standalone (already running as installed app)
+    // Detect standalone OR Android Play Store TWA (never show web install banner inside installed app!)
+    const isTwa = typeof document !== "undefined" && document.referrer.startsWith("android-app://");
     const isStandalone =
+      isTwa ||
       window.matchMedia("(display-mode: standalone)").matches ||
       Boolean((window.navigator as unknown as { standalone?: boolean }).standalone);
     const alreadyInstalled = localStorage.getItem(INSTALLED_KEY) === "1";

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, clearSessionCookie } from "@/lib/auth";
 import {
   checkMaintenanceBlock,
   extractLast9Digits,
@@ -291,5 +291,48 @@ export async function PATCH(req: Request) {
   } catch (error) {
     console.error("PATCH /api/profile error:", error);
     return NextResponse.json({ error: "Erreur mise à jour profil" }, { status: 500 });
+  }
+}
+
+const deleteAccountSchema = z.object({
+  confirmText: z.string().trim(),
+});
+
+export async function DELETE(req: Request) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Connectez-vous pour supprimer votre compte." }, { status: 401 });
+    }
+
+    if (user.isAdmin) {
+      return NextResponse.json(
+        { error: "Le compte Administrateur ne peut pas être supprimé depuis l'interface." },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const parsed = deleteAccountSchema.safeParse(body);
+    if (!parsed.success || parsed.data.confirmText.toUpperCase() !== "SUPPRIMER") {
+      return NextResponse.json(
+        { error: "Veuillez taper exactement SUPPRIMER pour confirmer la suppression définitive." },
+        { status: 400 }
+      );
+    }
+
+    await prisma.user.delete({ where: { id: user.id } });
+    await clearSessionCookie();
+
+    return NextResponse.json({
+      ok: true,
+      message: "Votre compte et l'ensemble de vos données personnelles ont été supprimés définitivement.",
+    });
+  } catch (error) {
+    console.error("DELETE /api/profile error:", error);
+    return NextResponse.json(
+      { error: "Erreur lors de la suppression du compte." },
+      { status: 500 }
+    );
   }
 }
