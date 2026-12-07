@@ -58,6 +58,14 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "public, max-age=300" },
         ],
       },
+      {
+        source: "/download/ligeyalma.apk",
+        headers: [
+          { key: "Content-Type", value: "application/vnd.android.package-archive" },
+          { key: "Content-Disposition", value: 'attachment; filename="Ligeyalma.apk"' },
+          { key: "Cache-Control", value: "public, max-age=3600" },
+        ],
+      },
     ];
   },
 };
