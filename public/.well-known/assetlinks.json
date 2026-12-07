@@ -3,8 +3,10 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "sn.ligeyalma.app",
-      "sha256_cert_fingerprints": []
+      "package_name": "app.netlify.ligeyalma.twa",
+      "sha256_cert_fingerprints": [
+        "82:A1:EB:63:7A:0A:4F:F6:12:FF:BE:50:83:E5:0B:75:69:DD:9B:89:D1:F5:62:FB:A7:71:F9:AD:05:A5:8D:D6"
+      ]
     }
   }
 ]
