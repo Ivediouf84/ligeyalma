@@ -662,12 +662,14 @@ function OffresContent() {
             />
 
             {imageUrl ? (
-              <div className="relative rounded-xl overflow-hidden border border-brand-200 bg-slate-50 max-w-sm">
-                <img
-                  src={imageUrl}
-                  alt="Aperçu de votre image"
-                  className="w-full h-44 object-cover"
-                />
+              <div className="relative rounded-xl overflow-hidden border border-brand-200 bg-slate-50 max-w-md">
+                <div className="w-full flex items-center justify-center bg-slate-100/70 p-2">
+                  <img
+                    src={imageUrl}
+                    alt="Aperçu de votre image"
+                    className="w-full h-auto max-h-72 object-contain rounded-lg"
+                  />
+                </div>
                 <div className="p-2 bg-white/95 border-t border-slate-100 flex items-center justify-between gap-2">
                   <button
                     type="button"
@@ -870,15 +872,15 @@ function OffresContent() {
               </div>
             </div>
 
-            {/* Image jointe à l'offre ou au besoin */}
+            {/* Image jointe à l'offre ou au besoin (affichage intégral non rogné) */}
             {selectedRequest.imageUrl && (
-              <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+              <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50/90 p-2 flex items-center justify-center">
                 <img
                   src={selectedRequest.imageUrl}
                   alt={selectedRequest.title}
                   loading="lazy"
                   decoding="async"
-                  className="w-full max-h-[420px] object-cover"
+                  className="w-full h-auto max-h-[70vh] object-contain rounded-xl"
                 />
               </div>
             )}
@@ -1195,13 +1197,13 @@ function OffresContent() {
                   >
                     <div>
                       {req.imageUrl && (
-                        <div className="mb-3 rounded-xl overflow-hidden border border-slate-100 bg-slate-50 h-40">
+                        <div className="mb-3 rounded-xl overflow-hidden border border-slate-100 bg-slate-50/90 p-1.5 flex items-center justify-center">
                           <img
                             src={req.imageUrl}
                             alt={req.title}
                             loading="lazy"
                             decoding="async"
-                            className="w-full h-full object-cover"
+                            className="w-full h-auto max-h-64 object-contain rounded-lg"
                           />
                         </div>
                       )}
