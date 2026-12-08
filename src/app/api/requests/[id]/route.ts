@@ -3,7 +3,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppSettings, isPaidPlan } from "@/lib/quotas";
-import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
+import {
+  checkMaintenanceBlock,
+  checkRateLimit,
+  getClientIp,
+  isValidUploadedImage,
+} from "@/lib/security";
 
 export async function GET(
   _req: Request,
@@ -201,6 +206,21 @@ const patchRequestSchema = z.union([
   z.object({
     status: z.enum(["OPEN", "IN_PROGRESS", "COMPLETED", "CLOSED"]),
   }),
+  z.object({
+    kind: z.enum(["BESOIN", "OFFRE"]).optional(),
+    title: z.string().trim().min(5, "Titre requis (min. 5 caractères)").max(160),
+    category: z.string().trim().min(2).max(120),
+    description: z.string().trim().min(15, "Décrivez le détail (min. 15 caractères)").max(3000),
+    imageUrl: z.string().nullable().optional(),
+    city: z.string().trim().min(2).max(80),
+    neighborhood: z.string().trim().min(2).max(120),
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    budgetMin: z.number().int().min(0).max(100_000_000),
+    budgetMax: z.number().int().min(0).max(100_000_000),
+    urgency: z.string().trim().max(60),
+    contractType: z.string().trim().max(60),
+  }),
 ]);
 
 export async function PATCH(
@@ -220,7 +240,7 @@ export async function PATCH(
 
     const { id } = await context.params;
     const existingReq = await prisma.serviceRequest.findUnique({ where: { id } });
-    if (!existingReq || existingReq.authorId !== user.id) {
+    if (!existingReq || (existingReq.authorId !== user.id && !user.isAdmin)) {
       return NextResponse.json({ error: "Action non autorisée" }, { status: 403 });
     }
 
@@ -265,6 +285,35 @@ export async function PATCH(
         });
       }
       return NextResponse.json({ proposal: updated });
+    }
+
+    if ("title" in parsed.data) {
+      const d = parsed.data;
+      if (d.imageUrl && !isValidUploadedImage(d.imageUrl)) {
+        return NextResponse.json(
+          { error: "Image invalide ou trop lourde (formats JPG/PNG/WebP, moins de 1,5 Mo)." },
+          { status: 400 }
+        );
+      }
+      const updatedReq = await prisma.serviceRequest.update({
+        where: { id },
+        data: {
+          ...(d.kind ? { kind: d.kind } : {}),
+          title: d.title,
+          category: d.category,
+          description: d.description,
+          ...(d.imageUrl !== undefined ? { imageUrl: d.imageUrl || null } : {}),
+          city: d.city,
+          neighborhood: d.neighborhood,
+          lat: d.lat,
+          lng: d.lng,
+          budgetMin: d.budgetMin,
+          budgetMax: Math.max(d.budgetMin, d.budgetMax),
+          urgency: d.urgency,
+          contractType: d.contractType,
+        },
+      });
+      return NextResponse.json({ request: updatedReq });
     }
 
     const updatedReq = await prisma.serviceRequest.update({

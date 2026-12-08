@@ -705,7 +705,13 @@ export default function ProfilPage() {
                       </strong>
                     </div>
                   </Link>
-                  <div className="flex justify-end pt-1 border-t border-slate-200/60">
+                  <div className="flex justify-end gap-2 pt-1 border-t border-slate-200/60">
+                    <Link
+                      href={`/offres?edit=${req.id}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-[11px] font-bold px-2.5 py-1 transition"
+                    >
+                      <span>Modifier</span>
+                    </Link>
                     <button
                       type="button"
                       disabled={deletingRequestId === req.id}

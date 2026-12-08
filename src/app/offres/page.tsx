@@ -21,6 +21,7 @@ import {
   ChevronRight,
   ImagePlus,
   Trash2,
+  Pencil,
 } from "lucide-react";
 import {
   JOB_CATEGORIES,
@@ -91,6 +92,8 @@ function OffresContent() {
   const initialPublier = searchParams.get("publier");
   const initialTabParam = (searchParams.get("tab") || "").toUpperCase();
   const initialSelected = searchParams.get("selected");
+  const initialEditId = searchParams.get("edit");
+  const editAutoOpenedRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState<"OFFRE" | "BESOIN">(
     initialTabParam === "OFFRE" || initialPublier === "offre" ? "OFFRE" : "BESOIN"
@@ -123,6 +126,7 @@ function OffresContent() {
   const [imageError, setImageError] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Full Detail View state (null = show List, string = show Detail with Back button)
   const [detailId, setDetailId] = useState<string | null>(initialSelected);
@@ -165,12 +169,51 @@ function OffresContent() {
   const selectedRequest = detailId ? requests.find((r) => r.id === detailId) || null : null;
 
   const openPublishForm = (kind: "OFFRE" | "BESOIN") => {
+    setEditingId(null);
     setCreateKind(kind);
+    setTitle("");
+    setDescription("");
+    setImageUrl(null);
+    setImageError(null);
     setShowCreate(true);
     setDetailId(null);
     setFeedback(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  const openEditForm = useCallback((item: RequestItem, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    const matchedLoc = SENEGAL_LOCATIONS.find(
+      (l) => l.city === item.city && l.neighborhood === item.neighborhood
+    );
+    setEditingId(item.id);
+    setCreateKind(normalizeKind(item.kind));
+    setTitle(item.title);
+    setNewCategory(item.category);
+    setDescription(item.description);
+    setImageUrl(item.imageUrl || null);
+    setImageError(null);
+    setNewLocId(matchedLoc?.id || SENEGAL_LOCATIONS[0]?.id || "");
+    setBudgetMin(String(item.budgetMin));
+    setBudgetMax(String(item.budgetMax));
+    setUrgency(item.urgency);
+    setContractType(item.contractType);
+    setShowCreate(true);
+    setDetailId(null);
+    setFeedback(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    if (!initialEditId || editAutoOpenedRef.current || !user || requests.length === 0) return;
+    const found = requests.find(
+      (r) => r.id === initialEditId && (r.authorId === user.id || user.isAdmin)
+    );
+    if (found) {
+      editAutoOpenedRef.current = true;
+      openEditForm(found);
+    }
+  }, [initialEditId, user, requests, openEditForm]);
 
   const openDetail = (item: RequestItem) => {
     setActiveTab(normalizeKind(item.kind));
@@ -247,8 +290,9 @@ function OffresContent() {
     }
     setSubmitting(true);
     const loc = SENEGAL_LOCATIONS.find((l) => l.id === newLocId) || SENEGAL_LOCATIONS[0];
-    const res = await fetch("/api/requests", {
-      method: "POST",
+    const isEditing = Boolean(editingId);
+    const res = await fetch(isEditing ? `/api/requests/${editingId}` : "/api/requests", {
+      method: isEditing ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         kind: createKind,
@@ -269,17 +313,25 @@ function OffresContent() {
     const data = await res.json();
     setSubmitting(false);
     if (!res.ok) {
-      setFeedback(data.error || "Erreur lors de la publication");
+      setFeedback(
+        data.error ||
+          (isEditing ? "Erreur lors de la modification" : "Erreur lors de la publication")
+      );
       return;
     }
     setTitle("");
     setDescription("");
     setImageUrl(null);
     setImageError(null);
+    setEditingId(null);
     setShowCreate(false);
     setActiveTab(createKind);
     setFeedback(
-      createKind === "OFFRE"
+      isEditing
+        ? createKind === "OFFRE"
+          ? "Votre offre a été modifiée avec succès !"
+          : "Votre besoin a été modifié avec succès !"
+        : createKind === "OFFRE"
         ? "Votre offre a été publiée et géolocalisée sur Ligéyalma !"
         : "Votre besoin a été publié et géolocalisé sur Ligéyalma !"
     );
@@ -411,10 +463,20 @@ function OffresContent() {
                     : "bg-emerald-100 text-brand-800"
                 }`}
               >
-                {createKind === "OFFRE" ? "Nouvelle Offre" : "Nouveau Besoin"}
+                {editingId
+                  ? createKind === "OFFRE"
+                    ? "Modifier l'Offre"
+                    : "Modifier le Besoin"
+                  : createKind === "OFFRE"
+                  ? "Nouvelle Offre"
+                  : "Nouveau Besoin"}
               </span>
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
-                {createKind === "OFFRE"
+                {editingId
+                  ? createKind === "OFFRE"
+                    ? "Modifier mon offre"
+                    : "Modifier mon besoin"
+                  : createKind === "OFFRE"
                   ? "Publier une offre (emploi ou service)"
                   : "Publier un besoin de service"}
               </h2>
@@ -667,7 +729,10 @@ function OffresContent() {
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowCreate(false)}
+              onClick={() => {
+                setShowCreate(false);
+                setEditingId(null);
+              }}
               className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600"
             >
               Annuler
@@ -682,7 +747,11 @@ function OffresContent() {
               }`}
             >
               {submitting
-                ? "Publication..."
+                ? editingId
+                  ? "Enregistrement..."
+                  : "Publication..."
+                : editingId
+                ? "Enregistrer les modifications"
                 : createKind === "OFFRE"
                 ? "Publier l'offre"
                 : "Publier le besoin"}
@@ -707,19 +776,29 @@ function OffresContent() {
               </span>
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {user && (user.id === selectedRequest.authorId || user.isAdmin) && (
-                <button
-                  type="button"
-                  disabled={deletingId === selectedRequest.id}
-                  onClick={(e) => handleDeleteRequest(e, selectedRequest)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs px-3 py-2 transition"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>
-                    {deletingId === selectedRequest.id ? "Suppression..." : "Supprimer"}
-                  </span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => openEditForm(selectedRequest, e)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 font-extrabold text-xs px-3 py-2 transition"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Modifier</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingId === selectedRequest.id}
+                    onClick={(e) => handleDeleteRequest(e, selectedRequest)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs px-3 py-2 transition"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>
+                      {deletingId === selectedRequest.id ? "Suppression..." : "Supprimer"}
+                    </span>
+                  </button>
+                </>
               )}
               <span
                 className={`rounded-full px-3 py-1 text-xs font-extrabold ${
@@ -1179,16 +1258,29 @@ function OffresContent() {
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         {user && (user.id === req.authorId || user.isAdmin) && (
-                          <button
-                            type="button"
-                            disabled={deletingId === req.id}
-                            onClick={(e) => handleDeleteRequest(e, req)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs px-2.5 py-2 transition"
-                            title="Supprimer ma publication"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            <span>{deletingId === req.id ? "..." : "Supprimer"}</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => openEditForm(req, e)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 font-extrabold text-xs px-2.5 py-2 transition"
+                              title="Modifier ma publication"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Modifier</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingId === req.id}
+                              onClick={(e) => handleDeleteRequest(e, req)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs px-2.5 py-2 transition"
+                              title="Supprimer ma publication"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">
+                                {deletingId === req.id ? "..." : "Supprimer"}
+                              </span>
+                            </button>
+                          </>
                         )}
                         {user?.id !== req.authorId && (
                           <Link
