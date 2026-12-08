@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f3f7f4] overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#dcf5e5] via-[#e8f9ee] to-[#d4f2df] overflow-x-hidden">
       {/* Top Navbar — compact & 100% responsive on 320px+ mobile screens */}
       <header className="sticky top-0 z-40 h-14 sm:h-16 bg-white border-b border-slate-200/80 shadow-xs">
         <div className="h-full px-2.5 sm:px-4 lg:px-5 flex items-center justify-between gap-1.5 sm:gap-3">
