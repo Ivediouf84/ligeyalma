@@ -89,8 +89,22 @@ export default function ProfilPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [deletingRequestId, setDeletingRequestId] = useState<string | null>(null);
+  const [browserOnline, setBrowserOnline] = useState(true);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [imgError, setImgError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setBrowserOnline(navigator.onLine);
+    const goOnline = () => setBrowserOnline(true);
+    const goOffline = () => setBrowserOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -477,6 +491,12 @@ export default function ProfilPage() {
                 src={avatarUrl || user.avatarUrl || ""}
                 alt={user.fullName}
                 className="h-20 w-20 sm:h-24 sm:w-24 rounded-full object-cover bg-white ring-4 ring-white shadow-md"
+              />
+              <span
+                title={browserOnline ? "En ligne maintenant" : "Connexion fermée (hors ligne)"}
+                className={`absolute bottom-1 left-1 h-4 w-4 rounded-full ring-2 ring-white ${
+                  browserOnline ? "bg-emerald-500" : "bg-amber-500"
+                }`}
               />
               <button
                 type="button"

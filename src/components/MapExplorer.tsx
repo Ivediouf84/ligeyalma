@@ -58,7 +58,14 @@ export function MapExplorer({ mode }: MapExplorerProps) {
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
 
   const [items, setItems] = useState<MapItem[]>([]);
-  const [stats, setStats] = useState({ total: 0, onlineCount: 0, avgRating: 4.8, responseRate: 98 });
+  const [stats, setStats] = useState({
+    total: 0,
+    onlineCount: 0,
+    gpsActiveCount: 0,
+    connectedCount: 0,
+    avgRating: 4.8,
+    responseRate: 98,
+  });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [locating, setLocating] = useState(false);
@@ -122,7 +129,16 @@ export function MapExplorer({ mode }: MapExplorerProps) {
       const data = await res.json();
       const list: MapItem[] = data.items || [];
       setItems(list);
-      setStats(data.stats || { total: list.length, onlineCount: list.length, avgRating: 4.8, responseRate: 98 });
+      setStats(
+        data.stats || {
+          total: list.length,
+          onlineCount: list.filter((i) => i.isOnline).length,
+          gpsActiveCount: list.filter((i) => i.isOnline).length,
+          connectedCount: list.filter((i) => i.isConnected).length,
+          avgRating: 4.8,
+          responseRate: 98,
+        }
+      );
       setSelectedId((prev) => (prev && list.some((i) => i.id === prev) ? prev : list[0]?.id || null));
     } catch (e) {
       if ((e as { name?: string })?.name !== "AbortError") {
@@ -219,16 +235,37 @@ export function MapExplorer({ mode }: MapExplorerProps) {
             </div>
           </div>
 
-          <div className="rounded-xl bg-white text-slate-900 px-2.5 py-1.5 sm:px-3.5 sm:py-2 shadow-sm flex items-center gap-2 shrink-0">
-            <span className="h-2 w-2 rounded-full bg-brand-500 animate-pulse shrink-0" />
-            <div className="leading-none">
-              <p className="text-sm sm:text-base font-extrabold text-slate-900">
-                {stats.onlineCount}{" "}
-                <span className="text-[10px] sm:text-xs font-bold text-brand-700">en ligne</span>
-              </p>
-              <p className="hidden sm:block text-[10px] font-semibold text-slate-500 mt-0.5">
-                dans ce rayon
-              </p>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div
+              className="rounded-xl bg-white text-slate-900 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-sm flex items-center gap-1.5"
+              title="Nombre exact de personnes ayant activé leur GPS sur la carte"
+            >
+              <MapPin className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+              <div className="leading-none">
+                <p className="text-xs sm:text-sm font-extrabold text-slate-900 whitespace-nowrap">
+                  {stats.gpsActiveCount ?? stats.onlineCount}{" "}
+                  <span className="text-[10px] sm:text-xs font-bold text-brand-700">GPS</span>
+                </p>
+                <p className="hidden sm:block text-[10px] font-semibold text-slate-500 mt-0.5">
+                  GPS activés
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="rounded-xl bg-white text-slate-900 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-sm flex items-center gap-1.5"
+              title="Nombre exact de personnes actuellement connectées"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <div className="leading-none">
+                <p className="text-xs sm:text-sm font-extrabold text-slate-900 whitespace-nowrap">
+                  {stats.connectedCount ?? 0}{" "}
+                  <span className="text-[10px] sm:text-xs font-bold text-emerald-700">en ligne</span>
+                </p>
+                <p className="hidden sm:block text-[10px] font-semibold text-slate-500 mt-0.5">
+                  connectés
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -435,8 +472,8 @@ export function MapExplorer({ mode }: MapExplorerProps) {
                 </select>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-brand-700">
-                  <span className="h-2 w-2 rounded-full bg-brand-500 animate-pulse" />
-                  {stats.onlineCount} en ligne
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  {stats.connectedCount ?? 0} en ligne • {stats.gpsActiveCount ?? stats.onlineCount} GPS
                 </span>
               )}
             </div>
@@ -485,9 +522,12 @@ export function MapExplorer({ mode }: MapExplorerProps) {
                             alt={item.fullName}
                             className="h-12 w-12 rounded-full object-cover"
                           />
-                          {item.isOnline && (
-                            <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 ring-2 ring-white" />
-                          )}
+                          <span
+                            title={item.isConnected ? "En ligne maintenant" : "Hors ligne"}
+                            className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${
+                              item.isConnected ? "bg-emerald-500" : "bg-amber-500"
+                            }`}
+                          />
                         </div>
 
                         <div className="min-w-0 flex-1">
@@ -498,9 +538,19 @@ export function MapExplorer({ mode }: MapExplorerProps) {
                                 <CheckCircle2 className="h-3.5 w-3.5 text-brand-600 shrink-0" />
                               )}
                             </h3>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-brand-700 shrink-0">
-                              <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
-                              En ligne
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${
+                                item.isConnected
+                                  ? "bg-emerald-50 text-brand-700"
+                                  : "bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  item.isConnected ? "bg-emerald-500" : "bg-amber-500"
+                                }`}
+                              />
+                              {item.isConnected ? "En ligne" : "Hors ligne"}
                             </span>
                           </div>
 
@@ -588,11 +638,19 @@ export function MapExplorer({ mode }: MapExplorerProps) {
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <img
-                      src={item.avatarUrl || ""}
-                      alt={item.fullName}
-                      className="h-12 w-12 rounded-full object-cover"
-                    />
+                    <div className="relative shrink-0">
+                      <img
+                        src={item.avatarUrl || ""}
+                        alt={item.fullName}
+                        className="h-12 w-12 rounded-full object-cover"
+                      />
+                      <span
+                        title={item.isConnected ? "En ligne maintenant" : "Hors ligne"}
+                        className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${
+                          item.isConnected ? "bg-emerald-500" : "bg-amber-500"
+                        }`}
+                      />
+                    </div>
                     <div>
                       <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-1">
                         {item.fullName}

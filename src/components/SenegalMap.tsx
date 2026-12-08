@@ -32,6 +32,7 @@ export interface MapItem {
   lat: number;
   lng: number;
   isOnline: boolean;
+  isConnected?: boolean;
   isVerified: boolean;
   plan: string;
   // Talent fields

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { isUserConnected } from "@/lib/presence";
 import { formatFCFA, JOB_CATEGORIES } from "@/lib/senegal";
 import { TOTAL_TRADES_COUNT } from "@/lib/trades";
 
@@ -58,6 +59,7 @@ export default async function DashboardHomePage() {
               city: true,
               neighborhood: true,
               isOnline: true,
+              lastSeenAt: true,
               isVerified: true,
               talentProfile: {
                 select: { title: true, hourlyRate: true, ratingAvg: true },
@@ -320,7 +322,12 @@ export default async function DashboardHomePage() {
                         decoding="async"
                         className="h-11 w-11 rounded-full object-cover"
                       />
-                      <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 ring-2 ring-white" />
+                      <span
+                        title={isUserConnected(t.lastSeenAt) ? "En ligne maintenant" : "Hors ligne"}
+                        className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${
+                          isUserConnected(t.lastSeenAt) ? "bg-emerald-500" : "bg-amber-500"
+                        }`}
+                      />
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-extrabold text-slate-900 truncate flex items-center gap-1">

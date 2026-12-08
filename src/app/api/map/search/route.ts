@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { haversineDistanceKm } from "@/lib/geo";
 import { roundPublicCoord } from "@/lib/security";
+import { isUserConnected } from "@/lib/presence";
 
 function parseFiniteFloat(raw: string | null, fallback: number, min: number, max: number): number {
   const n = parseFloat(raw || "");
@@ -76,6 +77,7 @@ export async function GET(req: Request) {
           lat: true,
           lng: true,
           isOnline: true,
+          lastSeenAt: true,
           isVerified: true,
           plan: true,
           talentProfile: {
@@ -116,6 +118,7 @@ export async function GET(req: Request) {
             lat: currentUser ? u.lat : roundPublicCoord(u.lat),
             lng: currentUser ? u.lng : roundPublicCoord(u.lng),
             isOnline: u.isOnline,
+            isConnected: isUserConnected(u.lastSeenAt),
             isVerified: u.isVerified,
             plan: u.plan,
             title: tp.title,
@@ -167,7 +170,8 @@ export async function GET(req: Request) {
         items.sort((a, b) => a.distanceKm - b.distanceKm);
       }
 
-      const onlineCount = items.filter((i) => i.isOnline).length;
+      const gpsActiveCount = items.filter((i) => i.isOnline).length;
+      const connectedCount = items.filter((i) => i.isConnected).length;
       const avgRating =
         items.length > 0
           ? Math.round((items.reduce((s, i) => s + i.ratingAvg, 0) / items.length) * 10) / 10
@@ -180,7 +184,14 @@ export async function GET(req: Request) {
       return NextResponse.json(
         {
           items,
-          stats: { total: items.length, onlineCount, avgRating, responseRate: 98 },
+          stats: {
+            total: items.length,
+            onlineCount: gpsActiveCount,
+            gpsActiveCount,
+            connectedCount,
+            avgRating,
+            responseRate: 98,
+          },
         },
         { headers: { "Cache-Control": cacheHeader, Vary: "Cookie" } }
       );
@@ -205,6 +216,7 @@ export async function GET(req: Request) {
           lat: true,
           lng: true,
           isOnline: true,
+          lastSeenAt: true,
           isVerified: true,
           plan: true,
           recruiterProfile: true,
@@ -230,6 +242,7 @@ export async function GET(req: Request) {
             lat: currentUser ? u.lat : roundPublicCoord(u.lat),
             lng: currentUser ? u.lng : roundPublicCoord(u.lng),
             isOnline: u.isOnline,
+            isConnected: isUserConnected(u.lastSeenAt),
             isVerified: u.isVerified,
             plan: u.plan,
             companyName: rp.companyName,
@@ -280,7 +293,8 @@ export async function GET(req: Request) {
         items.sort((a, b) => a.distanceKm - b.distanceKm);
       }
 
-      const onlineCount = items.filter((i) => i.isOnline).length;
+      const gpsActiveCount = items.filter((i) => i.isOnline).length;
+      const connectedCount = items.filter((i) => i.isConnected).length;
       const avgRating =
         items.length > 0
           ? Math.round((items.reduce((s, i) => s + i.ratingAvg, 0) / items.length) * 10) / 10
@@ -293,7 +307,14 @@ export async function GET(req: Request) {
       return NextResponse.json(
         {
           items,
-          stats: { total: items.length, onlineCount, avgRating, responseRate: 98 },
+          stats: {
+            total: items.length,
+            onlineCount: gpsActiveCount,
+            gpsActiveCount,
+            connectedCount,
+            avgRating,
+            responseRate: 98,
+          },
         },
         { headers: { "Cache-Control": cacheHeader, Vary: "Cookie" } }
       );

@@ -89,6 +89,10 @@ export async function POST(req: Request) {
       );
     }
 
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastSeenAt: new Date() },
+    });
     await createSessionCookie(user.id);
     const { passwordHash: _, ...safeUser } = user;
     return NextResponse.json({

@@ -15,6 +15,7 @@ import {
   getClientIp,
   isValidUploadedImage,
 } from "@/lib/security";
+import { isUserConnected } from "@/lib/presence";
 
 function parseFiniteFloat(raw: string | null, fallback: number, min: number, max: number): number {
   const n = parseFloat(raw || "");
@@ -55,6 +56,8 @@ export async function GET(req: Request) {
             avatarUrl: true,
             city: true,
             neighborhood: true,
+            isOnline: true,
+            lastSeenAt: true,
             isVerified: true,
             recruiterProfile: { select: { companyName: true, companyType: true } },
           },
@@ -87,8 +90,13 @@ export async function GET(req: Request) {
           ? r.proposals
           : r.proposals.filter((p) => p.talentId === currentUser.id);
 
+        const { lastSeenAt, ...safeAuthor } = r.author;
         return {
           ...r,
+          author: {
+            ...safeAuthor,
+            isConnected: isUserConnected(lastSeenAt),
+          },
           proposals: visibleProposals,
           distanceKm: haversineDistanceKm(lat, lng, r.lat, r.lng),
         };

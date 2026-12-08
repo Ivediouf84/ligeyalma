@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppSettings, isPaidPlan } from "@/lib/quotas";
 import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
+import { isUserConnected } from "@/lib/presence";
 
 export async function GET(req: Request) {
   try {
@@ -67,6 +68,7 @@ export async function GET(req: Request) {
               city: true,
               neighborhood: true,
               isOnline: true,
+              lastSeenAt: true,
               talentProfile: { select: { title: true } },
               recruiterProfile: { select: { companyName: true } },
             },
@@ -87,6 +89,7 @@ export async function GET(req: Request) {
             city: other.city,
             neighborhood: other.neighborhood,
             isOnline: other.isOnline,
+            isConnected: isUserConnected(other.lastSeenAt),
             subtitle:
               other.talentProfile?.title ||
               other.recruiterProfile?.companyName ||
@@ -128,6 +131,7 @@ export async function GET(req: Request) {
             city: true,
             neighborhood: true,
             isOnline: true,
+            lastSeenAt: true,
             isVerified: true,
             talentProfile: { select: { title: true, hourlyRate: true } },
             recruiterProfile: { select: { companyName: true, sector: true } },
@@ -155,6 +159,7 @@ export async function GET(req: Request) {
       activePeer = peerUser
         ? {
             ...peerUser,
+            isConnected: isUserConnected(peerUser.lastSeenAt),
             // Hide phone number if either party has blocked the conversation
             phone: myBlock || peerBlock ? null : peerUser.phone,
           }

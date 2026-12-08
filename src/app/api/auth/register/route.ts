@@ -140,6 +140,7 @@ export async function POST(req: Request) {
         lat: d.lat,
         lng: d.lng,
         isOnline: false, // Must activate GPS via Disponible toggle
+        lastSeenAt: new Date(),
         isVerified: false, // Security Fix (M-05): Verified badge granted by Admin / validated payment
         ...(d.role === "TALENT" || d.role === "BOTH"
           ? {

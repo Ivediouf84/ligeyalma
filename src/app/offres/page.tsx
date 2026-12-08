@@ -74,6 +74,8 @@ interface RequestItem {
     id: string;
     fullName: string;
     avatarUrl: string | null;
+    isOnline?: boolean;
+    isConnected?: boolean;
     isVerified: boolean;
     recruiterProfile?: { companyName: string; companyType: string } | null;
   };
@@ -838,11 +840,21 @@ function OffresContent() {
                 href={`/utilisateurs/${selectedRequest.author.id}`}
                 className="flex items-center gap-3 group"
               >
-                <img
-                  src={selectedRequest.author.avatarUrl || ""}
-                  alt={selectedRequest.author.fullName}
-                  className="h-11 w-11 rounded-full object-cover ring-2 ring-white shadow-xs"
-                />
+                <div className="relative shrink-0">
+                  <img
+                    src={selectedRequest.author.avatarUrl || ""}
+                    alt={selectedRequest.author.fullName}
+                    className="h-11 w-11 rounded-full object-cover ring-2 ring-white shadow-xs"
+                  />
+                  <span
+                    title={
+                      selectedRequest.author.isConnected ? "En ligne maintenant" : "Hors ligne"
+                    }
+                    className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${
+                      selectedRequest.author.isConnected ? "bg-emerald-500" : "bg-amber-500"
+                    }`}
+                  />
+                </div>
                 <div>
                   <p className="text-sm font-extrabold text-slate-900 group-hover:text-brand-700 flex items-center gap-1">
                     {selectedRequest.author.recruiterProfile?.companyName ||
@@ -1248,11 +1260,19 @@ function OffresContent() {
                     {/* Footer de carte : Auteur + bouton Contacter (100 car. max) + Lire plus */}
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <img
-                          src={req.author.avatarUrl || ""}
-                          alt={req.author.fullName}
-                          className="h-7 w-7 rounded-full object-cover shrink-0"
-                        />
+                        <div className="relative shrink-0">
+                          <img
+                            src={req.author.avatarUrl || ""}
+                            alt={req.author.fullName}
+                            className="h-7 w-7 rounded-full object-cover"
+                          />
+                          <span
+                            title={req.author.isConnected ? "En ligne maintenant" : "Hors ligne"}
+                            className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
+                              req.author.isConnected ? "bg-emerald-500" : "bg-amber-500"
+                            }`}
+                          />
+                        </div>
                         <span className="text-xs font-bold text-slate-700 truncate">
                           {req.author.fullName}
                         </span>

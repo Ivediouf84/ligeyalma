@@ -124,6 +124,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
+  // Lightweight live presence heartbeat (green dot when connected, orange dot immediately when offline/closed)
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const sendOnlinePing = () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetch("/api/auth/ping", { method: "POST", keepalive: true }).catch(() => {});
+    };
+
+    const sendOfflinePing = () => {
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+          navigator.sendBeacon("/api/auth/ping?offline=1");
+        } else {
+          fetch("/api/auth/ping?offline=1", { method: "POST", keepalive: true }).catch(() => {});
+        }
+      } catch {
+        // ignore beacon errors
+      }
+    };
+
+    sendOnlinePing();
+    const interval = window.setInterval(sendOnlinePing, 55_000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        sendOnlinePing();
+      } else {
+        sendOfflinePing();
+      }
+    };
+    const onOnline = () => sendOnlinePing();
+    const onOffline = () => sendOfflinePing();
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("pagehide", sendOfflinePing);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("pagehide", sendOfflinePing);
+    };
+  }, [user?.id]);
+
   const loginDemo = useCallback(
     async (email = "ibou.diouf@ligeyalma.sn") => {
       if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") {

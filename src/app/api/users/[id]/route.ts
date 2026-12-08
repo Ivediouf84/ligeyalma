@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
+import { isUserConnected } from "@/lib/presence";
 
 export async function GET(
   _req: Request,
@@ -35,6 +36,7 @@ export async function GET(
         city: true,
         neighborhood: true,
         isOnline: true,
+        lastSeenAt: true,
         isVerified: true,
         createdAt: true,
         talentProfile: true,
@@ -76,8 +78,10 @@ export async function GET(
     }
 
     const hasPhone = Boolean(user.phone && user.phone.trim().length >= 8);
+    const { lastSeenAt, ...restUser } = user;
     const safeUser = {
-      ...user,
+      ...restUser,
+      isConnected: isUserConnected(lastSeenAt),
       phone: currentUser ? user.phone : null,
       hasPhone,
     };

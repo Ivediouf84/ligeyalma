@@ -32,6 +32,7 @@ interface ProfileData {
   city: string;
   neighborhood: string;
   isOnline: boolean;
+  isConnected?: boolean;
   isVerified: boolean;
   plan: string;
   talentProfile?: {
@@ -249,9 +250,18 @@ export default function UserProfileDetailPage() {
                   alt={profile.fullName}
                   className="h-20 w-20 sm:h-24 sm:w-24 rounded-full object-cover bg-white ring-4 ring-white shadow-md"
                 />
-                {profile.isOnline && (
-                  <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full bg-brand-500 ring-2 ring-white" />
-                )}
+                <span
+                  title={
+                    profile.isConnected || user?.id === profile.id
+                      ? "En ligne maintenant"
+                      : "Connexion fermée (hors ligne)"
+                  }
+                  className={`absolute bottom-1 right-1 h-4 w-4 rounded-full ring-2 ring-white ${
+                    profile.isConnected || user?.id === profile.id
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                  }`}
+                />
               </div>
 
               <div className="min-w-0 sm:pb-1">
