@@ -77,6 +77,7 @@ export const LIGEYALMA_PLANS: PricingPlan[] = [
     description:
       "Soyez visible sur la carte géolocalisée dans tout le Sénégal et répondez sans limite aux besoins près de chez vous.",
     features: [
+      "10 publications (offres & besoins) par mois",
       "Visibilité prioritaire sur la Carte des Talents (14 régions)",
       "Badge « Travailleur Vérifié Ligéyalma »",
       "Envoi illimité de devis et candidatures",
@@ -93,7 +94,7 @@ export const LIGEYALMA_PLANS: PricingPlan[] = [
     description:
       "Trouvez rapidement un plombier, électricien, ménage, mécanicien, prof ou tout autre métier dans votre rayon.",
     features: [
-      "Publication illimitée de besoins dans votre quartier",
+      "10 publications (offres & besoins) par mois",
       "Accès direct aux numéros & messagerie de tous les métiers",
       "Filtres précis : Région, Arrondissement, Commune, Quartier & Rayon km",
       "Comparaison illimitée de devis en FCFA",

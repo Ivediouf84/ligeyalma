@@ -13,8 +13,8 @@ const FREE_PLAN = {
   badge: "0 FCFA",
   description: "Découvrez Ligéyalma sans engagement. Au-delà des limites, passez à un Pass illimité.",
   features: [
+    "3 publications (offres & besoins) par mois",
     "10 messages envoyés",
-    "10 publications de besoins",
     "10 devis / candidatures",
     "10 favoris enregistrés",
     "Accès à la carte des 14 régions",
@@ -105,7 +105,9 @@ export default function AbonnementPage() {
 
                 <div className="mt-4 flex items-baseline gap-1">
                   <span className="text-3xl font-extrabold text-slate-950">{plan.badge}</span>
-                  <span className="text-xs font-semibold text-slate-500">/ illimité</span>
+                  <span className="text-xs font-semibold text-slate-500">
+                    {plan.code === "ENTREPRISE_5000" ? "/ illimité" : "/ mois"}
+                  </span>
                 </div>
 
                 <ul className="mt-5 space-y-2.5">

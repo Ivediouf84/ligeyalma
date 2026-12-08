@@ -314,7 +314,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <strong>{quota.usage.messages}/{quota.limits.messages}</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span>Publications</span>
+                    <span>Publications / mois</span>
                     <strong>{quota.usage.publications}/{quota.limits.publications}</strong>
                   </div>
                   <div className="flex justify-between">
@@ -339,7 +339,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <p className="mt-1 text-[11px] text-emerald-100/75 leading-relaxed">
                   {user?.isAdmin
                     ? "Mode Administrateur Ligéyalma Sénégal — Contrôle total activé."
-                    : "Plan Gratuit : 10 messages & 10 publications inclus. Au-delà : 1 000 F / 5 000 F."}
+                    : "Gratuit : 3 pubs/mois • Plan 1 000 F : 10 pubs/mois • Entreprise 5 000 F : illimité."}
                 </p>
               </div>
             )}

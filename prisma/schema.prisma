@@ -96,6 +96,7 @@ model ServiceRequest {
   category     String
   trade        String   @default("")
   description  String
+  imageUrl     String?
   region       String   @default("Dakar")
   city         String
   neighborhood String
@@ -183,7 +184,7 @@ model AppSettings {
   requireGpsForOnline  Boolean  @default(true)
   globalAnnouncement   String   @default("")
   freeMaxMessages      Int      @default(10)
-  freeMaxPublications  Int      @default(10)
+  freeMaxPublications  Int      @default(3)
   freeMaxProposals     Int      @default(10)
   freeMaxFavorites     Int      @default(10)
   priceTalentFcfa      Int      @default(1000)

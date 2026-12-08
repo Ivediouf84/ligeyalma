@@ -277,3 +277,44 @@ export async function PATCH(
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+    }
+
+    const maintenanceMsg = await checkMaintenanceBlock(user);
+    if (maintenanceMsg) {
+      return NextResponse.json({ error: maintenanceMsg }, { status: 503 });
+    }
+
+    const { id } = await context.params;
+    const existingReq = await prisma.serviceRequest.findUnique({
+      where: { id },
+      select: { id: true, authorId: true },
+    });
+    if (!existingReq) {
+      return NextResponse.json({ error: "Publication introuvable" }, { status: 404 });
+    }
+    if (existingReq.authorId !== user.id && !user.isAdmin) {
+      return NextResponse.json(
+        { error: "Vous ne pouvez supprimer que vos propres offres ou besoins." },
+        { status: 403 }
+      );
+    }
+
+    await prisma.serviceRequest.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("DELETE /api/requests/[id] error:", error);
+    return NextResponse.json(
+      { error: "Erreur lors de la suppression de la publication" },
+      { status: 500 }
+    );
+  }
+}

@@ -88,6 +88,7 @@ export default function ProfilPage() {
 
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [deletingRequestId, setDeletingRequestId] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [imgError, setImgError] = useState<string | null>(null);
 
@@ -285,6 +286,28 @@ export default function ProfilPage() {
       setImgError("Erreur réseau lors de la suppression de la photo.");
     } finally {
       setUploadingPhoto(false);
+    }
+  };
+
+  const handleDeleteMyRequest = async (reqItem: ProfileRequestItem) => {
+    if (!confirm(`Supprimer définitivement « ${reqItem.title} » ?`)) return;
+    setDeletingRequestId(reqItem.id);
+    setImgError(null);
+    setSavedMsg(null);
+    try {
+      const res = await fetch(`/api/requests/${reqItem.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setImgError(data.error || "Impossible de supprimer cette publication.");
+        return;
+      }
+      setMyRequests((prev) => prev.filter((r) => r.id !== reqItem.id));
+      setSavedMsg("Publication supprimée avec succès.");
+      await refreshUser();
+    } catch {
+      setImgError("Erreur réseau lors de la suppression.");
+    } finally {
+      setDeletingRequestId(null);
     }
   };
 
@@ -633,39 +656,38 @@ export default function ProfilPage() {
       {/* Compact Lists in Profile */}
       <div
         className={`grid grid-cols-1 ${
-          isRecruiterCapable && isTalentCapable ? "lg:grid-cols-2" : ""
+          isTalentCapable ? "lg:grid-cols-2" : ""
         } gap-4`}
       >
-        {isRecruiterCapable && (
-          <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Briefcase className="h-4 w-4 text-brand-600" />
-                <span>Mes offres &amp; besoins ({myRequests.length})</span>
-              </h2>
-              <Link
-                href="/offres?publier=1"
-                className="inline-flex items-center gap-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold px-2.5 py-1.5"
-              >
-                <PlusCircle className="h-3.5 w-3.5" />
-                <span>Publier</span>
-              </Link>
-            </div>
+        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <Briefcase className="h-4 w-4 text-brand-600" />
+              <span>Mes offres &amp; besoins ({myRequests.length})</span>
+            </h2>
+            <Link
+              href="/offres?publier=1"
+              className="inline-flex items-center gap-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold px-2.5 py-1.5"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              <span>Publier</span>
+            </Link>
+          </div>
 
-            {loadingActivity ? (
-              <div className="h-24 rounded-xl bg-slate-100 animate-pulse" />
-            ) : myRequests.length === 0 ? (
-              <p className="text-xs text-slate-500 py-3">
-                Vous n&apos;avez pas encore publié de besoin ou d&apos;offre.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {myRequests.map((req) => (
-                  <Link
-                    key={req.id}
-                    href={`/offres?selected=${req.id}`}
-                    className="block rounded-xl border border-slate-100 bg-slate-50/80 hover:border-brand-300 p-3 transition"
-                  >
+          {loadingActivity ? (
+            <div className="h-24 rounded-xl bg-slate-100 animate-pulse" />
+          ) : myRequests.length === 0 ? (
+            <p className="text-xs text-slate-500 py-3">
+              Vous n&apos;avez pas encore publié de besoin ou d&apos;offre.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {myRequests.map((req) => (
+                <div
+                  key={req.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50/80 hover:border-brand-300 p-3 transition space-y-2"
+                >
+                  <Link href={`/offres?selected=${req.id}`} className="block">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-extrabold text-slate-900 line-clamp-1">
                         {req.title}
@@ -683,11 +705,22 @@ export default function ProfilPage() {
                       </strong>
                     </div>
                   </Link>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                  <div className="flex justify-end pt-1 border-t border-slate-200/60">
+                    <button
+                      type="button"
+                      disabled={deletingRequestId === req.id}
+                      onClick={() => handleDeleteMyRequest(req)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold px-2.5 py-1 transition"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>{deletingRequestId === req.id ? "Suppression..." : "Supprimer"}</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {isTalentCapable && (
           <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-3">

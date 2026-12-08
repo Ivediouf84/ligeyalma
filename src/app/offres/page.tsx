@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -19,6 +19,8 @@ import {
   Megaphone,
   ClipboardList,
   ChevronRight,
+  ImagePlus,
+  Trash2,
 } from "lucide-react";
 import {
   JOB_CATEGORIES,
@@ -27,9 +29,10 @@ import {
   formatFCFA,
 } from "@/lib/senegal";
 import { formatDistanceKm } from "@/lib/geo";
+import { compressImageToDataUrl } from "@/lib/image-compress";
 import { useAuth } from "@/components/AuthContext";
 
-const MAX_CONTACT_CHARS = 100;
+const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024; // 1,5 Mo strict maximum
 
 interface ProposalItem {
   id: string;
@@ -56,6 +59,7 @@ interface RequestItem {
   title: string;
   category: string;
   description: string;
+  imageUrl?: string | null;
   city: string;
   neighborhood: string;
   budgetMin: number;
@@ -81,7 +85,8 @@ function normalizeKind(kind?: string): "OFFRE" | "BESOIN" {
 
 function OffresContent() {
   const searchParams = useSearchParams();
-  const { user, refreshUser } = useAuth();
+  const { user, quota, refreshUser } = useAuth();
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   const initialPublier = searchParams.get("publier");
   const initialTabParam = (searchParams.get("tab") || "").toUpperCase();
@@ -114,19 +119,13 @@ function OffresContent() {
   const [contractType, setContractType] = useState("Mission ponctuelle");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Full Detail View state (null = show List, string = show Detail with Back button)
   const [detailId, setDetailId] = useState<string | null>(initialSelected);
-
-  // Quick Contact modal/composer state (strictly 100 chars max)
-  const [contactTarget, setContactTarget] = useState<RequestItem | null>(null);
-  const [contactMessage, setContactMessage] = useState("");
-  const [sendingContact, setSendingContact] = useState(false);
-  const [contactError, setContactError] = useState<string | null>(null);
-
-  // Detail inline contact state (strictly 100 chars max)
-  const [detailContactMsg, setDetailContactMsg] = useState("");
-  const [sendingDetailContact, setSendingDetailContact] = useState(false);
 
   // Proposal form state
   const [propPrice, setPropPrice] = useState("35000");
@@ -176,85 +175,66 @@ function OffresContent() {
   const openDetail = (item: RequestItem) => {
     setActiveTab(normalizeKind(item.kind));
     setDetailId(item.id);
-    setDetailContactMsg("");
     setShowCreate(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const openContactModal = (e: React.MouseEvent, item: RequestItem) => {
-    e.stopPropagation();
-    setContactError(null);
-    if (!user) {
-      setFeedback("Connectez-vous ou créez un compte pour contacter l'auteur.");
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setImageError(null);
+
+    if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type)) {
+      setImageError("Format non supporté. Choisissez une image JPG, PNG ou WebP.");
       return;
     }
-    if (user.id === item.authorId) {
-      setFeedback("C'est votre propre publication.");
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError(
+        `Image trop lourde (${(file.size / (1024 * 1024)).toFixed(2)} Mo). Maximum autorisé : 1,5 Mo.`
+      );
       return;
     }
-    setContactTarget(item);
-    setContactMessage("");
+
+    setUploadingImage(true);
+    try {
+      const compressed = await compressImageToDataUrl(file, 960, 720, 0.78);
+      setImageUrl(compressed);
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : "Erreur lors du traitement de l'image.");
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
-  const sendShortMessage = async (
-    targetItem: RequestItem,
-    rawText: string,
-    mode: "modal" | "detail"
+  const handleDeleteRequest = async (
+    e: React.MouseEvent,
+    item: RequestItem
   ) => {
-    const trimmed = rawText.trim();
-    if (!trimmed) return;
-    if (trimmed.length > MAX_CONTACT_CHARS) {
-      const msg = `Le message ne doit pas dépasser ${MAX_CONTACT_CHARS} caractères.`;
-      if (mode === "modal") setContactError(msg);
-      else setFeedback(msg);
+    e.stopPropagation();
+    const label = normalizeKind(item.kind) === "OFFRE" ? "cette offre" : "ce besoin";
+    if (!confirm(`Voulez-vous vraiment supprimer définitivement ${label} (« ${item.title} ») ?`)) {
       return;
     }
-    if (!user) {
-      setFeedback("Connectez-vous pour envoyer un message.");
-      return;
-    }
-    if (mode === "modal") {
-      setSendingContact(true);
-      setContactError(null);
-    } else {
-      setSendingDetailContact(true);
-      setFeedback(null);
-    }
-
+    setDeletingId(item.id);
+    setFeedback(null);
     try {
-      const res = await fetch("/api/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          receiverId: targetItem.authorId,
-          content: trimmed,
-          source: "LISTING_CONTACT",
-        }),
-      });
+      const res = await fetch(`/api/requests/${item.id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errText = data.error || "Impossible d'envoyer le message.";
-        if (mode === "modal") setContactError(errText);
-        else setFeedback(errText);
+        setFeedback(data.error || "Impossible de supprimer cette publication.");
         return;
       }
-      if (mode === "modal") {
-        setContactTarget(null);
-        setContactMessage("");
-      } else {
-        setDetailContactMsg("");
+      if (detailId === item.id) {
+        setDetailId(null);
       }
-      setFeedback(
-        `Message envoyé à ${targetItem.author.fullName} ! Vous pouvez suivre la discussion dans Messages.`
-      );
-      refreshUser();
+      setFeedback("Publication supprimée avec succès.");
+      await loadRequests();
+      await refreshUser();
     } catch {
-      const netErr = "Erreur réseau lors de l'envoi du message.";
-      if (mode === "modal") setContactError(netErr);
-      else setFeedback(netErr);
+      setFeedback("Erreur réseau lors de la suppression.");
     } finally {
-      if (mode === "modal") setSendingContact(false);
-      else setSendingDetailContact(false);
+      setDeletingId(null);
     }
   };
 
@@ -275,6 +255,7 @@ function OffresContent() {
         title,
         category: newCategory,
         description,
+        imageUrl,
         city: loc.city,
         neighborhood: loc.neighborhood,
         lat: loc.lat,
@@ -293,6 +274,8 @@ function OffresContent() {
     }
     setTitle("");
     setDescription("");
+    setImageUrl(null);
+    setImageError(null);
     setShowCreate(false);
     setActiveTab(createKind);
     setFeedback(
@@ -301,6 +284,7 @@ function OffresContent() {
         : "Votre besoin a été publié et géolocalisé sur Ligéyalma !"
     );
     await loadRequests();
+    await refreshUser();
   };
 
   const handleSendProposal = async (e: React.FormEvent) => {
@@ -602,6 +586,84 @@ function OffresContent() {
             />
           </div>
 
+          {/* Boxe d'ajout d'une seule image (< 1,5 Mo) */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-slate-700">
+              Ajouter une image <span className="font-normal text-slate-400">(facultatif • 1 image max, moins de 1,5 Mo)</span>
+            </label>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleImageSelect}
+              className="hidden"
+            />
+
+            {imageUrl ? (
+              <div className="relative rounded-xl overflow-hidden border border-brand-200 bg-slate-50 max-w-sm">
+                <img
+                  src={imageUrl}
+                  alt="Aperçu de votre image"
+                  className="w-full h-44 object-cover"
+                />
+                <div className="p-2 bg-white/95 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                    className="text-xs font-bold text-brand-700 hover:underline"
+                  >
+                    Changer l&apos;image
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImageUrl(null);
+                      setImageError(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-1"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Retirer</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={uploadingImage}
+                onClick={() => imageInputRef.current?.click()}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 hover:bg-emerald-50/40 px-4 py-3 text-xs font-bold text-slate-700 transition"
+              >
+                <ImagePlus className="h-4 w-4 text-brand-600 shrink-0" />
+                <span>
+                  {uploadingImage
+                    ? "Traitement de l'image..."
+                    : "Insérer 1 image (JPG, PNG ou WebP • < 1,5 Mo)"}
+                </span>
+              </button>
+            )}
+
+            {imageError && (
+              <p className="text-xs font-bold text-rose-600">{imageError}</p>
+            )}
+          </div>
+
+          {/* Rappel du quota mensuel de publications */}
+          {user && !user.isAdmin && quota && quota.limits.publications > 0 && (
+            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Publications ce mois-ci :{" "}
+                <strong className="text-slate-900">
+                  {quota.usage.publications} / {quota.limits.publications}
+                </strong>{" "}
+                ({user.plan === "FREE" ? "Plan Gratuit : 3/mois" : "Plan 1 000 FCFA : 10/mois"})
+              </span>
+              <Link href="/abonnement" className="font-extrabold text-brand-700 hover:underline">
+                Voir les plans →
+              </Link>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -645,15 +707,30 @@ function OffresContent() {
               </span>
             </button>
 
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-extrabold ${
-                normalizeKind(selectedRequest.kind) === "OFFRE"
-                  ? "bg-amber-100 text-amber-900 border border-amber-200"
-                  : "bg-emerald-100 text-brand-800 border border-brand-200"
-              }`}
-            >
-              {normalizeKind(selectedRequest.kind) === "OFFRE" ? "OFFRE" : "BESOIN"}
-            </span>
+            <div className="flex items-center gap-2">
+              {user && (user.id === selectedRequest.authorId || user.isAdmin) && (
+                <button
+                  type="button"
+                  disabled={deletingId === selectedRequest.id}
+                  onClick={(e) => handleDeleteRequest(e, selectedRequest)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs px-3 py-2 transition"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>
+                    {deletingId === selectedRequest.id ? "Suppression..." : "Supprimer"}
+                  </span>
+                </button>
+              )}
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                  normalizeKind(selectedRequest.kind) === "OFFRE"
+                    ? "bg-amber-100 text-amber-900 border border-amber-200"
+                    : "bg-emerald-100 text-brand-800 border border-brand-200"
+                }`}
+              >
+                {normalizeKind(selectedRequest.kind) === "OFFRE" ? "OFFRE" : "BESOIN"}
+              </span>
+            </div>
           </div>
 
           <div className="rounded-2xl bg-white p-5 sm:p-6 border border-slate-200/80 shadow-card space-y-5">
@@ -713,6 +790,19 @@ function OffresContent() {
                 </p>
               </div>
             </div>
+
+            {/* Image jointe à l'offre ou au besoin */}
+            {selectedRequest.imageUrl && (
+              <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                <img
+                  src={selectedRequest.imageUrl}
+                  alt={selectedRequest.title}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full max-h-[420px] object-cover"
+                />
+              </div>
+            )}
 
             {/* Description complète */}
             <div>
@@ -1025,6 +1115,17 @@ function OffresContent() {
                     className="group rounded-2xl bg-white p-4 sm:p-5 border border-slate-200/80 hover:border-brand-400 shadow-card hover:shadow-md cursor-pointer transition flex flex-col justify-between gap-3"
                   >
                     <div>
+                      {req.imageUrl && (
+                        <div className="mb-3 rounded-xl overflow-hidden border border-slate-100 bg-slate-50 h-40">
+                          <img
+                            src={req.imageUrl}
+                            alt={req.title}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
@@ -1077,6 +1178,18 @@ function OffresContent() {
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {user && (user.id === req.authorId || user.isAdmin) && (
+                          <button
+                            type="button"
+                            disabled={deletingId === req.id}
+                            onClick={(e) => handleDeleteRequest(e, req)}
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs px-2.5 py-2 transition"
+                            title="Supprimer ma publication"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>{deletingId === req.id ? "..." : "Supprimer"}</span>
+                          </button>
+                        )}
                         {user?.id !== req.authorId && (
                           <Link
                             href={`/messages?peerId=${req.authorId}`}

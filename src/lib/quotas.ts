@@ -2,10 +2,12 @@ import { prisma } from "./prisma";
 
 export const DEFAULT_FREE_QUOTAS = {
   messages: 10,
-  publications: 10,
+  publications: 3, // 3 publications / mois pour le Plan Gratuit
   proposals: 10,
   favorites: 10,
 } as const;
+
+export const PLAN_1000_MONTHLY_PUBLICATIONS = 10; // 10 publications / mois pour les Plans 1 000 FCFA
 
 // Backwards-compatible alias
 export const FREE_QUOTAS = DEFAULT_FREE_QUOTAS;
@@ -20,6 +22,31 @@ export async function getAppSettings() {
 
 export function isPaidPlan(plan: string | null | undefined): boolean {
   return Boolean(plan && plan !== "FREE");
+}
+
+export function is1000Plan(plan: string | null | undefined): boolean {
+  return plan === "TALENT_1000" || plan === "PARTICULIER_1000";
+}
+
+export function getStartOfCurrentMonth(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
+}
+
+/**
+ * Retourne la limite mensuelle de publications (Offres + Besoins) :
+ * - Admin ou ENTREPRISE_5000 : null (illimité)
+ * - TALENT_1000 ou PARTICULIER_1000 : 10 / mois
+ * - FREE : settings.freeMaxPublications (3 / mois par défaut)
+ */
+export function getMonthlyPublicationLimit(
+  plan: string | null | undefined,
+  freeMaxPublications: number,
+  isAdmin?: boolean
+): number | null {
+  if (isAdmin || plan === "ENTREPRISE_5000") return null;
+  if (is1000Plan(plan)) return PLAN_1000_MONTHLY_PUBLICATIONS;
+  return freeMaxPublications;
 }
 
 export interface QuotaStatus {
@@ -48,18 +75,23 @@ export async function getUserQuotaStatus(
   userId: string,
   plan: string
 ): Promise<QuotaStatus> {
-  const [settings, messages, publications, proposals, favorites] = await Promise.all([
+  const startOfMonth = getStartOfCurrentMonth();
+  const [settings, messages, publicationsThisMonth, proposals, favorites] = await Promise.all([
     getAppSettings(),
     prisma.message.count({ where: { senderId: userId } }),
-    prisma.serviceRequest.count({ where: { authorId: userId } }),
+    prisma.serviceRequest.count({
+      where: { authorId: userId, createdAt: { gte: startOfMonth } },
+    }),
     prisma.proposal.count({ where: { talentId: userId } }),
     prisma.favorite.count({ where: { userId } }),
   ]);
 
   const paid = isPaidPlan(plan);
+  const pubLimit = getMonthlyPublicationLimit(plan, settings.freeMaxPublications);
+
   const limits = {
     messages: settings.freeMaxMessages,
-    publications: settings.freeMaxPublications,
+    publications: pubLimit ?? 0,
     proposals: settings.freeMaxProposals,
     favorites: settings.freeMaxFavorites,
   };
@@ -67,10 +99,11 @@ export async function getUserQuotaStatus(
   return {
     isPaid: paid,
     limits,
-    usage: { messages, publications, proposals, favorites },
+    usage: { messages, publications: publicationsThisMonth, proposals, favorites },
     remaining: {
       messages: paid ? null : Math.max(0, limits.messages - messages),
-      publications: paid ? null : Math.max(0, limits.publications - publications),
+      publications:
+        pubLimit === null ? null : Math.max(0, pubLimit - publicationsThisMonth),
       proposals: paid ? null : Math.max(0, limits.proposals - proposals),
       favorites: paid ? null : Math.max(0, limits.favorites - favorites),
     },

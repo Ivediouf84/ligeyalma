@@ -3,8 +3,18 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { haversineDistanceKm } from "@/lib/geo";
-import { getAppSettings, isPaidPlan } from "@/lib/quotas";
-import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
+import {
+  getAppSettings,
+  getMonthlyPublicationLimit,
+  getStartOfCurrentMonth,
+  is1000Plan,
+} from "@/lib/quotas";
+import {
+  checkMaintenanceBlock,
+  checkRateLimit,
+  getClientIp,
+  isValidUploadedImage,
+} from "@/lib/security";
 
 function parseFiniteFloat(raw: string | null, fallback: number, min: number, max: number): number {
   const n = parseFloat(raw || "");
@@ -121,6 +131,7 @@ const createRequestSchema = z.object({
   title: z.string().trim().min(5, "Titre requis (min. 5 caractères)").max(160),
   category: z.string().trim().min(2).max(120),
   description: z.string().trim().min(15, "Décrivez le détail (min. 15 caractères)").max(3000),
+  imageUrl: z.string().nullable().optional(),
   city: z.string().trim().min(2).max(80),
   neighborhood: z.string().trim().min(2).max(120),
   lat: z.number().min(-90).max(90),
@@ -164,14 +175,29 @@ export async function POST(req: Request) {
     }
 
     const d = parsed.data;
-    const settings = await getAppSettings();
+    if (d.imageUrl && !isValidUploadedImage(d.imageUrl)) {
+      return NextResponse.json(
+        { error: "Image invalide ou trop lourde (formats JPEG/PNG/WebP, moins de 1,5 Mo)." },
+        { status: 400 }
+      );
+    }
 
-    // Atomic quota enforcement inside transaction (B-04)
+    const settings = await getAppSettings();
+    const monthlyLimit = getMonthlyPublicationLimit(
+      user.plan,
+      settings.freeMaxPublications,
+      user.isAdmin
+    );
+    const startOfMonth = getStartOfCurrentMonth();
+
+    // Atomic monthly quota enforcement inside transaction (B-04)
     const txResult = await prisma.$transaction(async (tx) => {
-      if (!isPaidPlan(user.plan)) {
-        const pubCount = await tx.serviceRequest.count({ where: { authorId: user.id } });
-        if (pubCount >= settings.freeMaxPublications) {
-          return { quotaExceeded: true as const, pubCount };
+      if (monthlyLimit !== null) {
+        const pubCount = await tx.serviceRequest.count({
+          where: { authorId: user.id, createdAt: { gte: startOfMonth } },
+        });
+        if (pubCount >= monthlyLimit) {
+          return { quotaExceeded: true as const, pubCount, monthlyLimit };
         }
       }
       const created = await tx.serviceRequest.create({
@@ -181,6 +207,7 @@ export async function POST(req: Request) {
           title: d.title,
           category: d.category,
           description: d.description,
+          imageUrl: d.imageUrl || null,
           city: d.city,
           neighborhood: d.neighborhood,
           lat: d.lat,
@@ -195,10 +222,13 @@ export async function POST(req: Request) {
     });
 
     if (txResult.quotaExceeded) {
+      const errorMsg = is1000Plan(user.plan)
+        ? `Limite mensuelle atteinte (${txResult.pubCount}/${txResult.monthlyLimit} publications ce mois sur le Plan 1 000 FCFA). Passez au Pass Entreprise 5 000 FCFA pour publier en illimité.`
+        : `Limite du Plan Gratuit atteinte (${txResult.pubCount}/${txResult.monthlyLimit} publications ce mois). Passez au Pass 1 000 FCFA (10 publications/mois) ou 5 000 FCFA (illimité).`;
       return NextResponse.json(
         {
           code: "QUOTA_EXCEEDED",
-          error: `Limite du Plan Gratuit atteinte (${txResult.pubCount}/${settings.freeMaxPublications} publications). Passez au Pass 1 000 FCFA (Particulier/Travailleur) ou 5 000 FCFA (Entreprise) pour publier en illimité.`,
+          error: errorMsg,
         },
         { status: 402 }
       );
