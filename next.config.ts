@@ -42,6 +42,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  serverExternalPackages: ["web-push"],
   images: {
     unoptimized: true,
   },

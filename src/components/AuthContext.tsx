@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 
 export interface AuthUser {
   id: string;
@@ -68,6 +68,8 @@ export interface QuotaInfo {
   };
 }
 
+export type PushPermState = "default" | "granted" | "denied" | "unsupported";
+
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
@@ -75,6 +77,8 @@ interface AuthContextValue {
   pendingProposals: number;
   favoritesCount: number;
   quota: QuotaInfo | null;
+  notificationPermission: PushPermState;
+  enableNotifications: () => Promise<boolean>;
   refreshUser: () => Promise<void>;
   loginDemo: (email?: string) => Promise<boolean>;
   logout: () => Promise<void>;
@@ -87,10 +91,74 @@ const AuthContext = createContext<AuthContextValue>({
   pendingProposals: 0,
   favoritesCount: 0,
   quota: null,
+  notificationPermission: "unsupported",
+  enableNotifications: async () => false,
   refreshUser: async () => {},
   loginDemo: async () => false,
   logout: async () => {},
 });
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+async function syncAppBadge(count: number) {
+  if (typeof navigator === "undefined") return;
+  try {
+    const nav = navigator as Navigator & {
+      setAppBadge?: (contents?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    if (count > 0 && typeof nav.setAppBadge === "function") {
+      await nav.setAppBadge(count);
+    } else if (count === 0 && typeof nav.clearAppBadge === "function") {
+      await nav.clearAppBadge();
+    }
+  } catch {
+    // Ignore on browsers/OS without Badging API
+  }
+}
+
+async function registerWebPushSubscription() {
+  if (typeof window === "undefined") return;
+  const vapidPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
+  if (!vapidPublic) return;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublic),
+      });
+    }
+    const json = sub.toJSON();
+    if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+      await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          endpoint: json.endpoint,
+          keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+        }),
+      });
+    }
+  } catch {
+    // Ignore push subscription failures silently (e.g. unsupported browser)
+  }
+}
+
+const BASE_DOC_TITLE = "Ligéyalma — Connecter • Trouver • Réussir | Tous les métiers au Sénégal";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -99,12 +167,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [pendingProposals, setPendingProposals] = useState(0);
   const [favoritesCount, setFavoritesCount] = useState(0);
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
+  const [notificationPermission, setNotificationPermission] =
+    useState<PushPermState>("unsupported");
+
+  const lastNotifiedMsgIdRef = useRef<string | null>(null);
+  const initialUnreadPollDoneRef = useRef(false);
 
   const refreshUser = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (!res.ok) {
-        // Keep existing logged-in session intact on transient 5xx/network hiccups
         return;
       }
       const data = await res.json();
@@ -124,6 +196,128 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
+  // Detect browser Notification permission
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if ("Notification" in window) {
+      setNotificationPermission(Notification.permission as PushPermState);
+    } else {
+      setNotificationPermission("unsupported");
+    }
+  }, []);
+
+  // Keep App Icon Badge + Browser Tab Title in sync with unreadMessages
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    syncAppBadge(user ? unreadMessages : 0);
+    if (user && unreadMessages > 0) {
+      document.title = `(${unreadMessages}) Nouveau message — Ligéyalma`;
+    } else {
+      document.title = BASE_DOC_TITLE;
+    }
+  }, [user, unreadMessages]);
+
+  // Auto-register Web Push subscription whenever user is logged in and permission is already granted
+  useEffect(() => {
+    if (user?.id && notificationPermission === "granted") {
+      registerWebPushSubscription();
+    }
+  }, [user?.id, notificationPermission]);
+
+  const enableNotifications = useCallback(async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return false;
+    try {
+      const perm = await Notification.requestPermission();
+      setNotificationPermission(perm as PushPermState);
+      if (perm === "granted") {
+        await registerWebPushSubscription();
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // Live unread messages polling every 15s (updates Bell, Messages badge, App Icon badge & triggers notification)
+  useEffect(() => {
+    if (!user?.id) {
+      initialUnreadPollDoneRef.current = false;
+      lastNotifiedMsgIdRef.current = null;
+      return;
+    }
+
+    const pollUnread = async () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      try {
+        const res = await fetch("/api/notifications/unread", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          unreadMessages?: number;
+          latestUnread?: {
+            id: string;
+            senderId: string;
+            senderName: string;
+            preview: string;
+          } | null;
+        };
+        const count = Number(data.unreadMessages) || 0;
+        setUnreadMessages(count);
+
+        const latest = data.latestUnread;
+        if (latest && latest.id) {
+          const isBrandNew =
+            initialUnreadPollDoneRef.current &&
+            lastNotifiedMsgIdRef.current !== latest.id;
+          lastNotifiedMsgIdRef.current = latest.id;
+
+          // If a brand-new message arrived and user granted notification permission, show a crisp alert via SW
+          if (
+            isBrandNew &&
+            typeof window !== "undefined" &&
+            "Notification" in window &&
+            Notification.permission === "granted" &&
+            !window.location.pathname.startsWith("/messages")
+          ) {
+            try {
+              const reg = await navigator.serviceWorker?.getRegistration();
+              if (reg) {
+                await reg.showNotification(`Nouveau message de ${latest.senderName}`, {
+                  body: latest.preview,
+                  icon: "/icons/icon-192.png?v=3",
+                  badge: "/icons/icon-192.png?v=3",
+                  tag: `ligeyalma-msg-${latest.senderId}`,
+                  data: { url: `/messages?peerId=${encodeURIComponent(latest.senderId)}` },
+                });
+              }
+            } catch {
+              // ignore if SW notification unavailable
+            }
+          }
+        }
+        initialUnreadPollDoneRef.current = true;
+      } catch {
+        // ignore transient network errors
+      }
+    };
+
+    pollUnread();
+    const timer = window.setInterval(pollUnread, 15_000);
+    const onWake = () => {
+      if (document.visibilityState === "visible") {
+        pollUnread();
+      }
+    };
+    document.addEventListener("visibilitychange", onWake);
+    window.addEventListener("focus", pollUnread);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onWake);
+      window.removeEventListener("focus", pollUnread);
+    };
+  }, [user?.id]);
+
   // Live presence heartbeat: stays GREEN whenever phone/browser connection is active,
   // NEVER wiped by screen lock or switching apps (only goes offline on explicit logout or inactivity)
   useEffect(() => {
@@ -142,12 +336,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         sendOnlinePing();
       }
     };
-    const onOnline = () => {
-      sendOnlinePing();
-    };
-    const onFocus = () => {
-      sendOnlinePing();
-    };
+    const onOnline = () => sendOnlinePing();
+    const onFocus = () => sendOnlinePing();
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("online", onOnline);
@@ -181,7 +371,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      const sub = await reg?.pushManager?.getSubscription();
+      if (sub) {
+        await fetch("/api/push/subscribe", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        }).catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
     await fetch("/api/auth/logout", { method: "POST" });
+    syncAppBadge(0);
     setUser(null);
     setUnreadMessages(0);
     setPendingProposals(0);
@@ -198,6 +402,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         pendingProposals,
         favoritesCount,
         quota,
+        notificationPermission,
+        enableNotifications,
         refreshUser,
         loginDemo,
         logout,

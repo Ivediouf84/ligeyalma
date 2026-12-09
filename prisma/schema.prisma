@@ -46,6 +46,7 @@ model User {
   passwordResetCodes PasswordResetCode[] @relation("UserResetCodes")
   blocksGiven        UserBlock[]         @relation("BlocksGiven")
   blocksReceived     UserBlock[]         @relation("BlocksReceived")
+  pushSubscriptions  PushSubscription[]  @relation("UserPushSubscriptions")
 }
 
 model TalentProfile {
@@ -221,4 +222,17 @@ model UserBlock {
 
   @@unique([blockerId, blockedId])
   @@index([blockedId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("UserPushSubscriptions", fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }

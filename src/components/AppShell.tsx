@@ -33,8 +33,20 @@ import { useAuth } from "./AuthContext";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loading: authLoading, unreadMessages, pendingProposals, favoritesCount, quota, loginDemo, logout } = useAuth();
+  const {
+    user,
+    loading: authLoading,
+    unreadMessages,
+    pendingProposals,
+    favoritesCount,
+    quota,
+    notificationPermission,
+    enableNotifications,
+    loginDemo,
+    logout,
+  } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifBannerDismissed, setNotifBannerDismissed] = useState(false);
   const [globalQuery, setGlobalQuery] = useState("");
   const [demoLoading, setDemoLoading] = useState(false);
   const [appSettings, setAppSettings] = useState<{
@@ -167,13 +179,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/messages"
                 prefetch={false}
-                className="relative p-1.5 sm:p-2 rounded-full text-slate-600 hover:bg-slate-100 transition"
-                title="Messages et notifications"
+                className={`relative p-1.5 sm:p-2 rounded-full transition ${
+                  unreadMessages > 0
+                    ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+                title={
+                  unreadMessages > 0
+                    ? `${unreadMessages} nouveau${unreadMessages > 1 ? "x" : ""} message${unreadMessages > 1 ? "s" : ""} non lu${unreadMessages > 1 ? "s" : ""}`
+                    : "Messages et notifications"
+                }
               >
-                <Bell className="h-5 w-5" />
+                <Bell className={`h-5 w-5 ${unreadMessages > 0 ? "animate-bounce" : ""}`} />
                 {unreadMessages > 0 && (
-                  <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                    {unreadMessages}
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white shadow-sm">
+                    {unreadMessages > 99 ? "99+" : unreadMessages}
                   </span>
                 )}
               </Link>
@@ -370,6 +390,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main Content */}
         <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5 overflow-x-hidden">
+          {user && notificationPermission === "default" && !notifBannerDismissed && (
+            <div className="mb-3 rounded-xl bg-white/95 border border-brand-200 px-3.5 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Bell className="h-4 w-4 text-brand-600 shrink-0" />
+                <span className="font-semibold text-slate-700">
+                  Activez les notifications pour être alerté dès qu&apos;un message arrive (même
+                  application fermée).
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await enableNotifications();
+                    setNotifBannerDismissed(true);
+                  }}
+                  className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-extrabold px-3 py-1.5 transition"
+                >
+                  Activer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNotifBannerDismissed(true)}
+                  className="p-1 text-slate-400 hover:text-slate-600"
+                  aria-label="Fermer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {appSettings?.globalAnnouncement && (
             <div className="mb-4 rounded-xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-xs font-bold text-amber-950 flex items-center gap-2">
               <Megaphone className="h-4 w-4 text-amber-600 shrink-0" />

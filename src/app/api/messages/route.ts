@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getAppSettings, isPaidPlan } from "@/lib/quotas";
 import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
 import { isUserConnected } from "@/lib/presence";
+import { sendMessagePushNotification } from "@/lib/web-push";
 
 export async function GET(req: Request) {
   try {
@@ -102,7 +103,8 @@ export async function GET(req: Request) {
       })
       .filter((c): c is NonNullable<typeof c> => c !== null);
 
-    const targetPeerId = peerId || conversations[0]?.peer.id || null;
+    // Only open/mark-read a conversation when a specific peerId is explicitly requested
+    const targetPeerId = peerId || null;
 
     let activePeer = null;
     let blockStatus: {
@@ -317,6 +319,14 @@ export async function POST(req: Request) {
         { status: 402 }
       );
     }
+
+    // Trigger real background Web Push notification (and app icon badge update) for receiver
+    void sendMessagePushNotification({
+      receiverId: receiver.id,
+      senderId: user.id,
+      senderName: user.fullName,
+      messagePreview: parsed.data.content,
+    });
 
     return NextResponse.json({ message: txResult.msg }, { status: 201 });
   } catch (error) {
