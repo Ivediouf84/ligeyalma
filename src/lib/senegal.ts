@@ -35,7 +35,7 @@ export const RADIUS_OPTIONS = [
   { value: 50, label: "Rayon : 50 km" },
   { value: 100, label: "Rayon : 100 km" },
   { value: 250, label: "Rayon : 250 km" },
-  { value: 700, label: "Rayon : 14 régions (Sénégal)" },
+  { value: 700, label: "Rayon : 700 km (Tout le Sénégal)" },
 ];
 
 export const JOB_CATEGORIES = ALL_DOMAIN_NAMES;

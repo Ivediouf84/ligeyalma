@@ -124,52 +124,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
-  // Lightweight live presence heartbeat (green dot when connected, orange dot immediately when offline/closed)
+  // Live presence heartbeat: stays GREEN whenever phone/browser connection is active,
+  // NEVER wiped by screen lock or switching apps (only goes offline on explicit logout or inactivity)
   useEffect(() => {
     if (!user?.id) return;
 
     const sendOnlinePing = () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       fetch("/api/auth/ping", { method: "POST", keepalive: true }).catch(() => {});
     };
 
-    const sendOfflinePing = () => {
-      try {
-        if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
-          navigator.sendBeacon("/api/auth/ping?offline=1");
-        } else {
-          fetch("/api/auth/ping?offline=1", { method: "POST", keepalive: true }).catch(() => {});
-        }
-      } catch {
-        // ignore beacon errors
-      }
-    };
-
     sendOnlinePing();
-    const interval = window.setInterval(sendOnlinePing, 55_000);
+    const interval = window.setInterval(sendOnlinePing, 120_000);
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         sendOnlinePing();
-      } else {
-        sendOfflinePing();
       }
     };
-    const onOnline = () => sendOnlinePing();
-    const onOffline = () => sendOfflinePing();
+    const onOnline = () => {
+      sendOnlinePing();
+    };
+    const onFocus = () => {
+      sendOnlinePing();
+    };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    window.addEventListener("pagehide", sendOfflinePing);
+    window.addEventListener("focus", onFocus);
 
     return () => {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-      window.removeEventListener("pagehide", sendOfflinePing);
+      window.removeEventListener("focus", onFocus);
     };
   }, [user?.id]);
 

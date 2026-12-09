@@ -158,5 +158,16 @@ export async function getCurrentUser() {
     return null;
   }
 
+  // Keep user's green online dot fresh automatically on any authenticated page/API activity (max 1 write/min)
+  const lastSeenMs = user.lastSeenAt ? new Date(user.lastSeenAt).getTime() : 0;
+  if (!lastSeenMs || Date.now() - lastSeenMs > 60_000) {
+    prisma.user
+      .updateMany({
+        where: { id: user.id },
+        data: { lastSeenAt: new Date() },
+      })
+      .catch(() => {});
+  }
+
   return user;
 }

@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import {
   MapPin,
   Crosshair,
+  LocateFixed,
   Briefcase,
   Building2,
   Star,
@@ -22,7 +23,6 @@ import {
   Clock,
   SlidersHorizontal,
 } from "lucide-react";
-import { SENEGAL_HIERARCHY } from "@/lib/senegal-geo";
 import { TRADE_DOMAINS, TOTAL_TRADES_COUNT } from "@/lib/trades";
 import { RADIUS_OPTIONS, formatFCFA } from "@/lib/senegal";
 import { formatDistanceKm, formatRadiusLabel } from "@/lib/geo";
@@ -47,13 +47,13 @@ export function MapExplorer({ mode }: MapExplorerProps) {
   const initialQ = searchParams.get("q") || "";
   const { user, refreshUser } = useAuth();
 
-  // Default to ALL 14 regions of Senegal so EVERY registered user (Dakar, Fatick, Thiès, Touba...) is visible immediately!
-  const [selectedRegion, setSelectedRegion] = useState("14 régions");
+  // Starts automatically from the user's current GPS position (200 m -> 700 km covering all Senegal)
+  const [gpsStatus, setGpsStatus] = useState<"locating" | "active" | "fallback">("locating");
   const [selectedTrade, setSelectedTrade] = useState("Tous les métiers");
-  const [radiusIndex, setRadiusIndex] = useState(RADIUS_OPTIONS.length - 1); // Tout le Sénégal (700 km)
+  const [radiusIndex, setRadiusIndex] = useState(RADIUS_OPTIONS.length - 1); // 700 km (Tout le Sénégal)
 
-  const [centerLat, setCenterLat] = useState(14.4974);
-  const [centerLng, setCenterLng] = useState(-14.4524);
+  const [centerLat, setCenterLat] = useState(14.6928);
+  const [centerLng, setCenterLng] = useState(-17.4467);
   const [sort, setSort] = useState("distance");
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
 
@@ -70,35 +70,47 @@ export function MapExplorer({ mode }: MapExplorerProps) {
   const [loading, setLoading] = useState(true);
   const [locating, setLocating] = useState(false);
 
-  const radiusKm = RADIUS_OPTIONS[radiusIndex]?.value ?? 10;
-
-  const handleRegionChange = (regionName: string) => {
-    setSelectedRegion(regionName);
-    if (regionName === "14 régions") {
-      setCenterLat(14.4974);
-      setCenterLng(-14.4524);
-      setRadiusIndex(RADIUS_OPTIONS.length - 1);
-      return;
-    }
-    const r = SENEGAL_HIERARCHY.find((x) => x.name === regionName);
-    if (r) {
-      setCenterLat(r.lat);
-      setCenterLng(r.lng);
-      if (radiusKm >= 500) {
-        setRadiusIndex(7); // 20 km when zooming into a specific region
-      }
-    }
-  };
+  const radiusKm = RADIUS_OPTIONS[radiusIndex]?.value ?? 700;
 
   const handleRadiusSelect = (val: number) => {
     const idx = RADIUS_OPTIONS.findIndex((r) => r.value === val);
     if (idx !== -1) {
       setRadiusIndex(idx);
-      if (val >= 700) {
-        setSelectedRegion("14 régions");
-      }
     }
   };
+
+  // Auto-detect user's current GPS location on page open (fallback to user profile coords if denied)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!navigator.geolocation) {
+      if (user?.lat && user?.lng) {
+        setCenterLat(user.lat);
+        setCenterLng(user.lng);
+      }
+      setGpsStatus("fallback");
+      return;
+    }
+
+    setLocating(true);
+    setGpsStatus("locating");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCenterLat(Math.round(pos.coords.latitude * 10000) / 10000);
+        setCenterLng(Math.round(pos.coords.longitude * 10000) / 10000);
+        setGpsStatus("active");
+        setLocating(false);
+      },
+      () => {
+        if (user?.lat && user?.lng) {
+          setCenterLat(user.lat);
+          setCenterLng(user.lng);
+        }
+        setGpsStatus("fallback");
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 7000, maximumAge: 60_000 }
+    );
+  }, [user?.lat, user?.lng]);
 
   const fetchResults = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -169,18 +181,23 @@ export function MapExplorer({ mode }: MapExplorerProps) {
       return;
     }
     setLocating(true);
+    setGpsStatus("locating");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCenterLat(Math.round(pos.coords.latitude * 10000) / 10000);
         setCenterLng(Math.round(pos.coords.longitude * 10000) / 10000);
+        setGpsStatus("active");
         setLocating(false);
       },
       () => {
         setLocating(false);
-        setCenterLat(14.6752);
-        setCenterLng(-17.4412);
+        setGpsStatus("fallback");
+        if (user?.lat && user?.lng) {
+          setCenterLat(user.lat);
+          setCenterLng(user.lng);
+        }
       },
-      { timeout: 6000 }
+      { enableHighAccuracy: true, timeout: 7000 }
     );
   };
 
@@ -271,41 +288,59 @@ export function MapExplorer({ mode }: MapExplorerProps) {
         </div>
       </div>
 
-      {/* Compact Responsive Filter Bar: Région + Rayon + Métier + Toggle */}
-      <div className="rounded-2xl bg-white p-2.5 sm:p-3.5 shadow-card border border-slate-200/80 space-y-2 sm:space-y-2.5">
-        <div className="grid grid-cols-2 md:grid-cols-12 gap-2 sm:gap-2.5 items-end">
-          {/* 1. Région */}
-          <div className="col-span-1 md:col-span-3">
-            <label className="hidden sm:block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-              Région
+      {/* Filtre GPS : 1. Ma position actuelle (GPS activé) -> 2. Rayon (200 m à 700 km) -> 3. Métier (Rechercher autour de moi) -> 4. Bouton en bas */}
+      <div className="rounded-2xl bg-white p-3 sm:p-4 shadow-card border border-slate-200/80 space-y-2.5 sm:space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-end">
+          {/* 1. Ma position actuelle (GPS activé) */}
+          <div>
+            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+              Localisation
             </label>
-            <div className="relative flex items-center">
-              <MapPin className="absolute left-2.5 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
-              <select
-                aria-label="Région"
-                value={selectedRegion}
-                onChange={(e) => handleRegionChange(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-2 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
-              >
-                <option value="14 régions">14 régions (Sénégal)</option>
-                {SENEGAL_HIERARCHY.map((r) => (
-                  <option key={r.name} value={r.name}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <button
+              type="button"
+              onClick={handleLocateMe}
+              disabled={locating}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs sm:text-sm font-extrabold transition ${
+                gpsStatus === "active"
+                  ? "border-brand-400 bg-emerald-50 text-brand-900 hover:bg-emerald-100"
+                  : "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
+              }`}
+            >
+              <span className="flex items-center gap-2 min-w-0 truncate">
+                <LocateFixed
+                  className={`h-4 w-4 shrink-0 ${
+                    locating
+                      ? "animate-spin text-brand-600"
+                      : gpsStatus === "active"
+                      ? "text-brand-600"
+                      : "text-amber-600"
+                  }`}
+                />
+                <span className="truncate">
+                  {locating
+                    ? "Localisation GPS en cours..."
+                    : gpsStatus === "active"
+                    ? "Ma position actuelle (GPS activé)"
+                    : "Ma position actuelle (Activer GPS)"}
+                </span>
+              </span>
+              <span
+                className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                  gpsStatus === "active" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
+                }`}
+              />
+            </button>
           </div>
 
-          {/* 3. Rayon (placed beside Région on mobile for 2-column compactness) */}
-          <div className="col-span-1 md:col-span-3 md:order-3">
-            <label className="hidden sm:block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-              Rayon
+          {/* 2. Choix du rayon (200 m à 700 km — Tout le Sénégal) */}
+          <div>
+            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+              Rayon (200 m à 700 km)
             </label>
             <div className="relative flex items-center">
               <Crosshair className="absolute left-2.5 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
               <select
-                aria-label="Rayon"
+                aria-label="Rayon de 200 m à 700 km"
                 value={radiusKm}
                 onChange={(e) => handleRadiusSelect(Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-2 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
@@ -319,48 +354,48 @@ export function MapExplorer({ mode }: MapExplorerProps) {
             </div>
           </div>
 
-          {/* 2. Métier + Search button inline on mobile */}
-          <div className="col-span-2 md:col-span-6 md:order-2 flex items-end gap-2">
-            <div className="flex-1 min-w-0">
-              <label className="hidden sm:block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-                Métier
-              </label>
-              <div className="relative flex items-center">
-                <Briefcase className="absolute left-2.5 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
-                <select
-                  aria-label="Métier"
-                  value={selectedTrade}
-                  onChange={(e) => setSelectedTrade(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-2 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
-                >
-                  <option value="Tous les métiers">Tous les métiers ({TOTAL_TRADES_COUNT})</option>
-                  {TRADE_DOMAINS.map((dom) => (
-                    <optgroup key={dom.id} label={`── ${dom.name} ──`}>
-                      <option value={`DOMAIN::${dom.name}`}>
-                        Tous — {dom.name}
+          {/* 3. Choix du métier sur les 171 — Rechercher autour de moi */}
+          <div>
+            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+              Rechercher autour de moi ({TOTAL_TRADES_COUNT} métiers)
+            </label>
+            <div className="relative flex items-center">
+              <Briefcase className="absolute left-2.5 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
+              <select
+                aria-label="Rechercher autour de moi"
+                value={selectedTrade}
+                onChange={(e) => setSelectedTrade(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-2 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
+              >
+                <option value="Tous les métiers">
+                  Rechercher autour de moi — Tous les métiers ({TOTAL_TRADES_COUNT})
+                </option>
+                {TRADE_DOMAINS.map((dom) => (
+                  <optgroup key={dom.id} label={`── ${dom.name} ──`}>
+                    <option value={`DOMAIN::${dom.name}`}>
+                      Tous — {dom.name}
+                    </option>
+                    {dom.trades.map((t) => (
+                      <option key={`${dom.id}-${t}`} value={t}>
+                        {t}
                       </option>
-                      {dom.trades.map((t) => (
-                        <option key={`${dom.id}-${t}`} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </div>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
             </div>
-
-            <button
-              type="button"
-              onClick={() => fetchResults()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm px-3.5 sm:px-4 py-2 shadow-sm transition shrink-0"
-              title="Rechercher"
-            >
-              <Search className="h-4 w-4" />
-              <span className="hidden sm:inline">Rechercher</span>
-            </button>
           </div>
         </div>
+
+        {/* 4. Bouton principal en bas */}
+        <button
+          type="button"
+          onClick={() => fetchResults()}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs sm:text-sm py-2.5 sm:py-3 px-4 shadow-sm transition"
+        >
+          <Search className="h-4 w-4 shrink-0" />
+          <span>Rechercher autour de moi</span>
+        </button>
 
         {/* Compact Slider + Map/List/Offres & Besoins Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
@@ -377,11 +412,7 @@ export function MapExplorer({ mode }: MapExplorerProps) {
               step={1}
               value={radiusIndex}
               onChange={(e) => {
-                const idx = Number(e.target.value);
-                setRadiusIndex(idx);
-                if (RADIUS_OPTIONS[idx]?.value >= 700) {
-                  setSelectedRegion("14 régions");
-                }
+                setRadiusIndex(Number(e.target.value));
               }}
               className="w-full max-w-[140px] sm:max-w-xs accent-brand-600 cursor-pointer"
             />
@@ -496,10 +527,10 @@ export function MapExplorer({ mode }: MapExplorerProps) {
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleRegionChange("14 régions")}
+                    onClick={() => setRadiusIndex(RADIUS_OPTIONS.length - 1)}
                     className="mt-3 rounded-xl bg-brand-600 text-white text-xs font-bold px-4 py-2 hover:bg-brand-700"
                   >
-                    Élargir aux 14 régions
+                    Élargir à 700 km (Tout le Sénégal)
                   </button>
                 </div>
               ) : (

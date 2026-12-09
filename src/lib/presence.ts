@@ -1,9 +1,10 @@
 /**
- * Durée maximale sans heartbeat avant qu'un utilisateur soit considéré hors-ligne (point orange).
- * Le client envoie un ping ultra-léger toutes les 55 secondes tant que l'onglet est actif,
- * et un sendBeacon offline immédiat à la fermeture de l'onglet ou à la déconnexion.
+ * Fenêtre de présence en ligne (point vert sur le profil, offres/besoins et listes).
+ * 30 minutes : permet à un utilisateur sur téléphone de rester affiché « En ligne » (point vert)
+ * tant que sa connexion téléphone est active (même s'il verrouille l'écran ou change d'app),
+ * et passe au point orange uniquement après déconnexion ou inactivité prolongée hors connexion.
  */
-export const ONLINE_WINDOW_MS = 120_000; // 2 minutes
+export const ONLINE_WINDOW_MS = 30 * 60 * 1000; // 30 minutes
 
 export function isUserConnected(lastSeenAt?: Date | string | null): boolean {
   if (!lastSeenAt) return false;
