@@ -109,6 +109,12 @@ function MessagesContent() {
   const [blockError, setBlockError] = useState<string | null>(null);
 
   const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const hasLoadedListRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const refreshUserRef = useRef(refreshUser);
+  refreshUserRef.current = refreshUser;
+
+  const userId = user?.id ?? null;
 
   // Sync URL ?peerId=... when navigating from a profile or offer "Contacter" button
   useEffect(() => {
@@ -116,42 +122,51 @@ function MessagesContent() {
   }, [urlPeerId]);
 
   const loadChat = useCallback(
-    async (silent = false) => {
-      if (!user) return;
-      if (!silent) setLoadingList(true);
+    async (silent = false, shouldRefreshAuth = false) => {
+      if (!userId) return;
+      const reqId = ++requestSeqRef.current;
+      if (!silent && !hasLoadedListRef.current) {
+        setLoadingList(true);
+      }
       try {
         const qs = selectedPeerId ? `?peerId=${encodeURIComponent(selectedPeerId)}` : "";
         const res = await fetch(`/api/messages${qs}`, { cache: "no-store" });
-        if (!res.ok) return;
+        if (!res.ok || reqId !== requestSeqRef.current) return;
         const data = await res.json();
+        if (reqId !== requestSeqRef.current) return;
         setConversations(data.conversations || []);
+        hasLoadedListRef.current = true;
         setActivePeer(selectedPeerId ? data.activePeer || null : null);
         setBlockStatus(
           data.blockStatus || { blockedByMe: false, blockedByPeer: false, reason: null }
         );
         setMessages(selectedPeerId ? data.messages || [] : []);
-        refreshUser();
+        if (shouldRefreshAuth || selectedPeerId) {
+          refreshUserRef.current();
+        }
       } finally {
-        if (!silent) setLoadingList(false);
+        if (reqId === requestSeqRef.current) {
+          setLoadingList(false);
+        }
       }
     },
-    [user, selectedPeerId, refreshUser]
+    [userId, selectedPeerId]
   );
 
   useEffect(() => {
-    loadChat(false);
+    loadChat(false, false);
   }, [loadChat]);
 
   // Live refresh every 8 seconds while on Messages so incoming replies show up automatically
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        loadChat(true);
+        loadChat(true, false);
       }
     }, 8_000);
     return () => window.clearInterval(timer);
-  }, [user, loadChat]);
+  }, [userId, loadChat]);
 
   // Auto-scroll to newest message when opening or receiving messages
   useEffect(() => {
@@ -192,7 +207,7 @@ function MessagesContent() {
     }
     if (res.ok) {
       setText("");
-      await loadChat(true);
+      await loadChat(true, true);
     }
   };
 
