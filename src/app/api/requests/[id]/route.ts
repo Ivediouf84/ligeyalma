@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
@@ -9,6 +9,7 @@ import {
   getClientIp,
   isValidUploadedImage,
 } from "@/lib/security";
+import { sendUserPushNotification } from "@/lib/web-push";
 
 export async function GET(
   _req: Request,
@@ -191,6 +192,18 @@ export async function POST(
       );
     }
 
+    // Real-time Web Push notification to the author (even when app is closed!)
+    const priceLabel = new Intl.NumberFormat("fr-SN").format(parsed.data.proposedPrice);
+    after(async () => {
+      await sendUserPushNotification({
+        receiverId: existingReq.authorId,
+        title: `Nouveau devis de ${user.fullName}`,
+        body: `${priceLabel} FCFA (${parsed.data.deliveryDelay}) pour « ${existingReq.title} »`,
+        url: `/offres?selected=${encodeURIComponent(id)}`,
+        tag: `ligeyalma-proposal-${id}`,
+      });
+    });
+
     return NextResponse.json({ proposal: result.proposal }, { status: 201 });
   } catch (error) {
     console.error("POST /api/requests/[id] proposal error:", error);
@@ -272,18 +285,42 @@ export async function PATCH(
       });
 
       if (parsed.data.action === "ACCEPT") {
-        await prisma.serviceRequest.update({
-          where: { id },
-          data: { status: "IN_PROGRESS" },
-        });
-        await prisma.message.create({
-          data: {
-            senderId: user.id,
-            receiverId: updated.talentId,
-            content: `Votre devis pour "${existingReq.title}" a été accepté ! Contactons-nous pour démarrer.`,
-          },
-        });
+        await Promise.all([
+          prisma.serviceRequest.update({
+            where: { id },
+            data: { status: "IN_PROGRESS" },
+          }),
+          prisma.message.create({
+            data: {
+              senderId: user.id,
+              receiverId: updated.talentId,
+              content: `Votre devis pour "${existingReq.title}" a été accepté ! Contactons-nous pour démarrer.`,
+            },
+          }),
+        ]);
       }
+
+      // Push notification to the talent when their proposal is accepted or rejected
+      const proposalAction = parsed.data.action;
+      after(async () => {
+        await sendUserPushNotification({
+          receiverId: updated.talentId,
+          title:
+            proposalAction === "ACCEPT"
+              ? `Devis accepté par ${user.fullName} !`
+              : `Réponse à votre devis`,
+          body:
+            proposalAction === "ACCEPT"
+              ? `Votre devis pour « ${existingReq.title} » a été accepté. Ouvrez la discussion pour démarrer !`
+              : `Votre devis pour « ${existingReq.title} » n'a pas été retenu.`,
+          url:
+            proposalAction === "ACCEPT"
+              ? `/messages?peerId=${encodeURIComponent(user.id)}`
+              : `/offres?selected=${encodeURIComponent(id)}`,
+          tag: `ligeyalma-proposal-reply-${updated.id}`,
+        });
+      });
+
       return NextResponse.json({ proposal: updated });
     }
 

@@ -16,16 +16,17 @@ function ensureVapidConfigured(): boolean {
   return true;
 }
 
-export async function sendMessagePushNotification(params: {
+export async function sendUserPushNotification(params: {
   receiverId: string;
-  senderId: string;
-  senderName: string;
-  messagePreview: string;
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
 }) {
   try {
     if (!ensureVapidConfigured()) return;
 
-    const [subs, unreadCount] = await Promise.all([
+    const [subs, unreadMessages, pendingProposals] = await Promise.all([
       prisma.pushSubscription.findMany({
         where: { userId: params.receiverId },
         select: { id: true, endpoint: true, p256dh: true, auth: true },
@@ -33,21 +34,22 @@ export async function sendMessagePushNotification(params: {
       prisma.message.count({
         where: { receiverId: params.receiverId, isRead: false },
       }),
+      prisma.proposal.count({
+        where: { request: { authorId: params.receiverId }, status: "PENDING" },
+      }),
     ]);
 
     if (subs.length === 0) return;
 
     const preview =
-      params.messagePreview.length > 110
-        ? `${params.messagePreview.slice(0, 107)}...`
-        : params.messagePreview;
+      params.body.length > 120 ? `${params.body.slice(0, 117)}...` : params.body;
 
     const payload = JSON.stringify({
-      title: `Nouveau message de ${params.senderName}`,
+      title: params.title,
       body: preview,
-      url: `/messages?peerId=${encodeURIComponent(params.senderId)}`,
-      unreadCount,
-      tag: `ligeyalma-msg-${params.senderId}`,
+      url: params.url,
+      unreadCount: unreadMessages + pendingProposals,
+      tag: params.tag,
     });
 
     const expiredIds: string[] = [];
@@ -78,6 +80,21 @@ export async function sendMessagePushNotification(params: {
       });
     }
   } catch (error) {
-    console.error("sendMessagePushNotification error:", error);
+    console.error("sendUserPushNotification error:", error);
   }
+}
+
+export async function sendMessagePushNotification(params: {
+  receiverId: string;
+  senderId: string;
+  senderName: string;
+  messagePreview: string;
+}) {
+  return sendUserPushNotification({
+    receiverId: params.receiverId,
+    title: `Nouveau message de ${params.senderName}`,
+    body: params.messagePreview,
+    url: `/messages?peerId=${encodeURIComponent(params.senderId)}`,
+    tag: `ligeyalma-msg-${params.senderId}`,
+  });
 }

@@ -7,14 +7,20 @@ export async function GET() {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json(
-        { unreadMessages: 0, latestUnread: null },
+        { unreadMessages: 0, pendingProposals: 0, latestUnread: null },
         { headers: { "Cache-Control": "private, no-store" } }
       );
     }
 
-    const [unreadMessages, latest] = await Promise.all([
+    const [unreadMessages, pendingProposals, latest] = await Promise.all([
       prisma.message.count({
         where: { receiverId: user.id, isRead: false },
+      }),
+      prisma.proposal.count({
+        where: {
+          request: { authorId: user.id },
+          status: "PENDING",
+        },
       }),
       prisma.message.findFirst({
         where: { receiverId: user.id, isRead: false },
@@ -32,6 +38,7 @@ export async function GET() {
     return NextResponse.json(
       {
         unreadMessages,
+        pendingProposals,
         latestUnread: latest
           ? {
               id: latest.id,
@@ -46,7 +53,7 @@ export async function GET() {
     );
   } catch {
     return NextResponse.json(
-      { unreadMessages: 0, latestUnread: null },
+      { unreadMessages: 0, pendingProposals: 0, latestUnread: null },
       { status: 500, headers: { "Cache-Control": "private, no-store" } }
     );
   }

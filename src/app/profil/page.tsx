@@ -17,6 +17,11 @@ import {
   ImagePlus,
   Trash2,
   ShieldCheck,
+  KeyRound,
+  Eye,
+  EyeOff,
+  CheckCheck,
+  RotateCcw,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { JOB_CATEGORIES, SENEGAL_LOCATIONS, formatFCFA } from "@/lib/senegal";
@@ -89,9 +94,20 @@ export default function ProfilPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [deletingRequestId, setDeletingRequestId] = useState<string | null>(null);
+  const [togglingStatusId, setTogglingStatusId] = useState<string | null>(null);
   const [browserOnline, setBrowserOnline] = useState(true);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [imgError, setImgError] = useState<string | null>(null);
+
+  // Change password state (Logic #6)
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const [changingPwd, setChangingPwd] = useState(false);
+  const [pwdFeedback, setPwdFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -725,7 +741,51 @@ export default function ProfilPage() {
                       </strong>
                     </div>
                   </Link>
-                  <div className="flex justify-end gap-2 pt-1 border-t border-slate-200/60">
+                  <div className="flex flex-wrap justify-end gap-1.5 pt-1 border-t border-slate-200/60">
+                    <button
+                      type="button"
+                      disabled={togglingStatusId === req.id}
+                      onClick={async () => {
+                        setTogglingStatusId(req.id);
+                        const nextStatus = req.status === "CLOSED" ? "OPEN" : "CLOSED";
+                        try {
+                          const res = await fetch(`/api/requests/${req.id}`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ status: nextStatus }),
+                          });
+                          if (res.ok) {
+                            setMyRequests((prev) =>
+                              prev.map((r) => (r.id === req.id ? { ...r, status: nextStatus } : r))
+                            );
+                            setSavedMsg(
+                              nextStatus === "CLOSED"
+                                ? "Publication marquée comme Terminée / Pourvue."
+                                : "Publication réouverte !"
+                            );
+                          }
+                        } finally {
+                          setTogglingStatusId(null);
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-lg border text-[11px] font-bold px-2.5 py-1 transition ${
+                        req.status === "CLOSED"
+                          ? "bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-brand-800"
+                          : "bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-900"
+                      }`}
+                    >
+                      {req.status === "CLOSED" ? (
+                        <>
+                          <RotateCcw className="h-3 w-3" />
+                          <span>Réouvrir</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCheck className="h-3 w-3" />
+                          <span>Terminé</span>
+                        </>
+                      )}
+                    </button>
                     <Link
                       href={`/offres?edit=${req.id}`}
                       className="inline-flex items-center gap-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-[11px] font-bold px-2.5 py-1 transition"
@@ -1009,6 +1069,159 @@ export default function ProfilPage() {
           >
             <Save className="h-4 w-4" />
             <span>{saving ? "Enregistrement..." : "Enregistrer mon profil"}</span>
+          </button>
+        </div>
+      </form>
+
+      {/* Sécurité & Changement de mot de passe depuis Mon Profil (Logic #6) */}
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setPwdFeedback(null);
+          setChangingPwd(true);
+          try {
+            const res = await fetch("/api/auth/change-password", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                currentPassword,
+                newPassword,
+                confirmPassword,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              setPwdFeedback({
+                type: "err",
+                text: data.error || "Impossible de modifier le mot de passe.",
+              });
+              return;
+            }
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+            setPwdFeedback({
+              type: "ok",
+              text: data.message || "Mot de passe modifié avec succès !",
+            });
+          } catch {
+            setPwdFeedback({ type: "err", text: "Erreur réseau. Veuillez réessayer." });
+          } finally {
+            setChangingPwd(false);
+          }
+        }}
+        className="rounded-3xl bg-white p-5 border border-emerald-900/10 shadow-card space-y-4"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-9 rounded-xl bg-emerald-50 border border-brand-200 text-brand-600 flex items-center justify-center shrink-0">
+            <KeyRound className="h-4.5 w-4.5" />
+          </div>
+          <div>
+            <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+              Sécurité &amp; Mot de passe
+            </h2>
+            <p className="text-xs text-slate-500">
+              Modifiez votre mot de passe à tout moment directement depuis votre profil.
+            </p>
+          </div>
+        </div>
+
+        {pwdFeedback && (
+          <div
+            className={`rounded-xl px-3.5 py-2.5 text-xs font-bold border ${
+              pwdFeedback.type === "ok"
+                ? "bg-emerald-50 border-brand-200 text-brand-900"
+                : "bg-rose-50 border-rose-200 text-rose-700"
+            }`}
+          >
+            {pwdFeedback.text}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Mot de passe actuel *
+            </label>
+            <div className="relative">
+              <input
+                type={showCurrentPwd ? "text" : "password"}
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl border border-slate-200 pl-3.5 pr-9 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPwd((v) => !v)}
+                aria-label={showCurrentPwd ? "Masquer" : "Voir"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                {showCurrentPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Nouveau mot de passe *
+            </label>
+            <div className="relative">
+              <input
+                type={showNewPwd ? "text" : "password"}
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Min. 8 caractères"
+                className="w-full rounded-xl border border-slate-200 pl-3.5 pr-9 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPwd((v) => !v)}
+                aria-label={showNewPwd ? "Masquer" : "Voir"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                {showNewPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Confirmer le nouveau *
+            </label>
+            <div className="relative">
+              <input
+                type={showConfirmPwd ? "text" : "password"}
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Répéter le mot de passe"
+                className="w-full rounded-xl border border-slate-200 pl-3.5 pr-9 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPwd((v) => !v)}
+                aria-label={showConfirmPwd ? "Masquer" : "Voir"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                {showConfirmPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={changingPwd}
+            className="btn-modern inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm px-5 py-2.5 shadow-sm"
+          >
+            <KeyRound className="h-4 w-4" />
+            <span>{changingPwd ? "Mise à jour..." : "Modifier mon mot de passe"}</span>
           </button>
         </div>
       </form>

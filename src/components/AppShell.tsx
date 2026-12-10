@@ -175,29 +175,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>Publier un besoin</span>
             </Link>
 
-            {user && (
-              <Link
-                href="/messages"
-                prefetch={false}
-                className={`btn-modern relative p-2 rounded-full ${
-                  unreadMessages > 0
-                    ? "bg-rose-50 text-rose-600 hover:bg-rose-100 ring-1 ring-rose-200"
-                    : "text-slate-600 hover:bg-emerald-50 hover:text-brand-700"
-                }`}
-                title={
-                  unreadMessages > 0
-                    ? `${unreadMessages} nouveau${unreadMessages > 1 ? "x" : ""} message${unreadMessages > 1 ? "s" : ""} non lu${unreadMessages > 1 ? "s" : ""}`
-                    : "Messages et notifications"
-                }
-              >
-                <Bell className={`h-5 w-5 ${unreadMessages > 0 ? "animate-bounce" : ""}`} />
-                {unreadMessages > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white shadow-sm">
-                    {unreadMessages > 99 ? "99+" : unreadMessages}
-                  </span>
-                )}
-              </Link>
-            )}
+            {user && (() => {
+              const totalAlerts = unreadMessages + pendingProposals;
+              const bellHref = unreadMessages > 0 ? "/messages" : pendingProposals > 0 ? "/offres" : "/messages";
+              return (
+                <Link
+                  href={bellHref}
+                  prefetch={false}
+                  className={`btn-modern relative p-2 rounded-full ${
+                    totalAlerts > 0
+                      ? "bg-rose-50 text-rose-600 hover:bg-rose-100 ring-1 ring-rose-200"
+                      : "text-slate-600 hover:bg-emerald-50 hover:text-brand-700"
+                  }`}
+                  title={
+                    totalAlerts > 0
+                      ? `${unreadMessages} message(s) non lu(s) • ${pendingProposals} devis en attente`
+                      : "Messages, devis et notifications"
+                  }
+                >
+                  <Bell className={`h-5 w-5 ${totalAlerts > 0 ? "animate-bounce" : ""}`} />
+                  {totalAlerts > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white shadow-sm">
+                      {totalAlerts > 99 ? "99+" : totalAlerts}
+                    </span>
+                  )}
+                </Link>
+              );
+            })()}
 
             {user ? (
               <Link

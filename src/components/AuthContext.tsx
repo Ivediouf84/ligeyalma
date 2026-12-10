@@ -206,16 +206,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Keep App Icon Badge + Browser Tab Title in sync with unreadMessages
+  // Keep App Icon Badge + Browser Tab Title in sync with unreadMessages + pendingProposals
   useEffect(() => {
     if (typeof window === "undefined") return;
-    syncAppBadge(user ? unreadMessages : 0);
-    if (user && unreadMessages > 0) {
-      document.title = `(${unreadMessages}) Nouveau message — Ligéyalma`;
+    const totalAlerts = user ? unreadMessages + pendingProposals : 0;
+    syncAppBadge(totalAlerts);
+    if (user && totalAlerts > 0) {
+      document.title = `(${totalAlerts}) Nouvelle alerte — Ligéyalma`;
     } else {
       document.title = BASE_DOC_TITLE;
     }
-  }, [user, unreadMessages]);
+  }, [user, unreadMessages, pendingProposals]);
 
   // Auto-register Web Push subscription whenever user is logged in and permission is already granted
   useEffect(() => {
@@ -254,6 +255,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!res.ok) return;
         const data = (await res.json()) as {
           unreadMessages?: number;
+          pendingProposals?: number;
           latestUnread?: {
             id: string;
             senderId: string;
@@ -263,6 +265,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
         const count = Number(data.unreadMessages) || 0;
         setUnreadMessages(count);
+        if (typeof data.pendingProposals === "number") {
+          setPendingProposals(data.pendingProposals);
+        }
 
         const latest = data.latestUnread;
         if (latest && latest.id) {

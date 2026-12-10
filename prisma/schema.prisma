@@ -47,6 +47,7 @@ model User {
   blocksGiven        UserBlock[]         @relation("BlocksGiven")
   blocksReceived     UserBlock[]         @relation("BlocksReceived")
   pushSubscriptions  PushSubscription[]  @relation("UserPushSubscriptions")
+  listingReports     ListingReport[]     @relation("UserListingReports")
 }
 
 model TalentProfile {
@@ -113,6 +114,7 @@ model ServiceRequest {
   updatedAt    DateTime @updatedAt
 
   proposals Proposal[]
+  reports   ListingReport[]
 }
 
 model Proposal {
@@ -235,4 +237,19 @@ model PushSubscription {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+model ListingReport {
+  id         String         @id @default(cuid())
+  requestId  String
+  request    ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  reporterId String
+  reporter   User           @relation("UserListingReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String
+  details    String         @default("")
+  status     String         @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  createdAt  DateTime       @default(now())
+
+  @@unique([requestId, reporterId])
+  @@index([status, createdAt])
 }

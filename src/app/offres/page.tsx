@@ -22,6 +22,10 @@ import {
   ImagePlus,
   Trash2,
   Pencil,
+  Flag,
+  CheckCheck,
+  RotateCcw,
+  Check,
 } from "lucide-react";
 import {
   JOB_CATEGORIES,
@@ -34,6 +38,14 @@ import { compressImageToDataUrl } from "@/lib/image-compress";
 import { useAuth } from "@/components/AuthContext";
 
 const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024; // 1,5 Mo strict maximum
+
+const REPORT_REASONS = [
+  "Arnaque / Demande d'argent suspecte",
+  "Fausse offre ou contenu trompeur",
+  "Spam / Publicité abusive",
+  "Propos injurieux ou illégaux",
+  "Autre",
+];
 
 interface ProposalItem {
   id: string;
@@ -128,7 +140,15 @@ function OffresContent() {
   const [imageError, setImageError] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [togglingStatusId, setTogglingStatusId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  // Report listing modal state (Logic #4)
+  const [reportTarget, setReportTarget] = useState<RequestItem | null>(null);
+  const [reportReasons, setReportReasons] = useState<string[]>([]);
+  const [reportDetails, setReportDetails] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   // Full Detail View state (null = show List, string = show Detail with Back button)
   const [detailId, setDetailId] = useState<string | null>(initialSelected);
@@ -306,6 +326,80 @@ function OffresContent() {
       setFeedback("Erreur réseau lors de la suppression.");
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleToggleStatus = async (e: React.MouseEvent, item: RequestItem) => {
+    e.stopPropagation();
+    const nextStatus = item.status === "CLOSED" ? "OPEN" : "CLOSED";
+    setTogglingStatusId(item.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/requests/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback(data.error || "Impossible de changer le statut.");
+        return;
+      }
+      setRequests((prev) =>
+        prev.map((r) => (r.id === item.id ? { ...r, status: nextStatus } : r))
+      );
+      setFeedback(
+        nextStatus === "CLOSED"
+          ? "Publication marquée comme Terminée / Pourvue. Elle reste visible en historique sans nouveaux contacts."
+          : "Publication réouverte aux contacts et devis !"
+      );
+    } catch {
+      setFeedback("Erreur réseau lors de la mise à jour du statut.");
+    } finally {
+      setTogglingStatusId(null);
+    }
+  };
+
+  const openReportModal = (e: React.MouseEvent, item: RequestItem) => {
+    e.stopPropagation();
+    setReportTarget(item);
+    setReportReasons([]);
+    setReportDetails("");
+    setReportError(null);
+  };
+
+  const handleConfirmReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportTarget) return;
+    if (reportReasons.length === 0) {
+      setReportError("Veuillez cocher au moins une raison.");
+      return;
+    }
+    setReporting(true);
+    setReportError(null);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: reportTarget.id,
+          reasons: reportReasons,
+          details: reportDetails.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setReportError(data.error || "Erreur lors de l'envoi du signalement.");
+        return;
+      }
+      setReportTarget(null);
+      setFeedback(
+        data.message || "Signalement envoyé à l'administrateur Ligéyalma. Merci !"
+      );
+    } catch {
+      setReportError("Erreur réseau lors du signalement.");
+    } finally {
+      setReporting(false);
     }
   };
 
@@ -811,8 +905,30 @@ function OffresContent() {
                 <>
                   <button
                     type="button"
+                    disabled={togglingStatusId === selectedRequest.id}
+                    onClick={(e) => handleToggleStatus(e, selectedRequest)}
+                    className={`btn-modern inline-flex items-center gap-1.5 rounded-xl border font-extrabold text-xs px-3 py-2 ${
+                      selectedRequest.status === "CLOSED"
+                        ? "bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-brand-800"
+                        : "bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-900"
+                    }`}
+                  >
+                    {selectedRequest.status === "CLOSED" ? (
+                      <>
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Réouvrir</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        <span>Marquer terminé</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     onClick={(e) => openEditForm(selectedRequest, e)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 font-extrabold text-xs px-3 py-2 transition"
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 font-extrabold text-xs px-3 py-2"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     <span>Modifier</span>
@@ -821,7 +937,7 @@ function OffresContent() {
                     type="button"
                     disabled={deletingId === selectedRequest.id}
                     onClick={(e) => handleDeleteRequest(e, selectedRequest)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs px-3 py-2 transition"
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs px-3 py-2"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>
@@ -829,6 +945,17 @@ function OffresContent() {
                     </span>
                   </button>
                 </>
+              )}
+              {user && user.id !== selectedRequest.authorId && (
+                <button
+                  type="button"
+                  onClick={(e) => openReportModal(e, selectedRequest)}
+                  className="btn-modern inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs px-3 py-2"
+                  title="Signaler une publication abusive ou suspecte"
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  <span>Signaler</span>
+                </button>
               )}
               <span
                 className={`rounded-full px-3 py-1 text-xs font-extrabold ${
@@ -851,8 +978,18 @@ function OffresContent() {
                 <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700">
                   {selectedRequest.contractType}
                 </span>
-                <span className="rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-bold text-brand-700">
-                  {selectedRequest.status === "OPEN" ? selectedRequest.urgency : "En cours"}
+                <span
+                  className={`rounded-full px-3 py-0.5 text-xs font-bold ${
+                    selectedRequest.status === "CLOSED" || selectedRequest.status === "COMPLETED"
+                      ? "bg-slate-200 text-slate-700"
+                      : "bg-emerald-50 text-brand-700"
+                  }`}
+                >
+                  {selectedRequest.status === "CLOSED" || selectedRequest.status === "COMPLETED"
+                    ? "✓ Terminé / Pourvu"
+                    : selectedRequest.status === "OPEN"
+                    ? selectedRequest.urgency
+                    : "En cours"}
                 </span>
               </div>
               <h2 className="mt-2.5 text-xl sm:text-2xl font-extrabold text-slate-900">
@@ -933,29 +1070,38 @@ function OffresContent() {
               </p>
             </div>
 
-            {/* Bouton Contacter directement -> ouvre la messagerie du publieur */}
-            {user?.id !== selectedRequest.authorId && (
-              <div className="rounded-2xl bg-emerald-50/70 border border-brand-200 p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-extrabold text-brand-900 flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4 text-brand-600" />
-                    <span>Discuter directement avec {selectedRequest.author.fullName}</span>
-                  </h3>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Ouvrez la messagerie pour discuter en direct avec l&apos;auteur de cette
-                    publication.
-                  </p>
+            {/* Bouton Contacter directement -> ouvre la messagerie du publieur (ou bandeau Terminé) */}
+            {user?.id !== selectedRequest.authorId &&
+              (selectedRequest.status === "CLOSED" || selectedRequest.status === "COMPLETED" ? (
+                <div className="rounded-2xl bg-slate-100 border border-slate-200 p-4 text-xs font-bold text-slate-700 flex items-center gap-2">
+                  <CheckCheck className="h-4 w-4 text-brand-600 shrink-0" />
+                  <span>
+                    Cette publication a été marquée comme <strong>Terminée / Pourvue</strong> par
+                    son auteur. Elle n&apos;accepte plus de nouveaux contacts ni devis.
+                  </span>
                 </div>
-                <Link
-                  href={`/messages?peerId=${selectedRequest.authorId}`}
-                  prefetch={false}
-                  className="inline-flex items-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs sm:text-sm px-5 py-2.5 shadow-sm transition shrink-0"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                  <span>Contacter</span>
-                </Link>
-              </div>
-            )}
+              ) : (
+                <div className="rounded-2xl bg-emerald-50/70 border border-brand-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-brand-900 flex items-center gap-2">
+                      <MessageSquare className="h-4 w-4 text-brand-600" />
+                      <span>Discuter directement avec {selectedRequest.author.fullName}</span>
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Ouvrez la messagerie pour discuter en direct avec l&apos;auteur de cette
+                      publication.
+                    </p>
+                  </div>
+                  <Link
+                    href={`/messages?peerId=${selectedRequest.authorId}`}
+                    prefetch={false}
+                    className="btn-modern inline-flex items-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs sm:text-sm px-5 py-2.5 shadow-sm shrink-0"
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    <span>Contacter</span>
+                  </Link>
+                </div>
+              ))}
 
             {/* Devis reçus */}
             <div className="border-t border-slate-100 pt-4">
@@ -1046,8 +1192,11 @@ function OffresContent() {
               )}
             </div>
 
-            {/* Formulaire d'envoi de devis optionnel */}
-            {user && user.id !== selectedRequest.authorId && user.role !== "RECRUITER" && (
+            {/* Formulaire d'envoi de devis optionnel (uniquement si publication OUVERTE) */}
+            {user &&
+              selectedRequest.status === "OPEN" &&
+              user.id !== selectedRequest.authorId &&
+              user.role !== "RECRUITER" && (
               <form
                 onSubmit={handleSendProposal}
                 className="border-t border-slate-100 pt-4 space-y-3"
@@ -1260,8 +1409,18 @@ function OffresContent() {
                             {req.category}
                           </span>
                         </div>
-                        <span className="rounded-full bg-emerald-50 text-brand-700 px-2.5 py-0.5 text-[11px] font-bold shrink-0">
-                          {req.status === "OPEN" ? req.urgency : "En cours"}
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0 ${
+                            req.status === "CLOSED" || req.status === "COMPLETED"
+                              ? "bg-slate-200 text-slate-700"
+                              : "bg-emerald-50 text-brand-700"
+                          }`}
+                        >
+                          {req.status === "CLOSED" || req.status === "COMPLETED"
+                            ? "✓ Terminé"
+                            : req.status === "OPEN"
+                            ? req.urgency
+                            : "En cours"}
                         </span>
                       </div>
 
@@ -1309,6 +1468,27 @@ function OffresContent() {
                           <>
                             <button
                               type="button"
+                              disabled={togglingStatusId === req.id}
+                              onClick={(e) => handleToggleStatus(e, req)}
+                              className={`inline-flex items-center gap-1 rounded-xl border font-extrabold text-xs px-2.5 py-2 transition ${
+                                req.status === "CLOSED"
+                                  ? "border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-brand-800"
+                                  : "border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900"
+                              }`}
+                              title={
+                                req.status === "CLOSED"
+                                  ? "Réouvrir cette publication"
+                                  : "Marquer comme Terminé / Pourvu"
+                              }
+                            >
+                              {req.status === "CLOSED" ? (
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              ) : (
+                                <CheckCheck className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
                               onClick={(e) => openEditForm(req, e)}
                               className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 font-extrabold text-xs px-2.5 py-2 transition"
                               title="Modifier ma publication"
@@ -1331,15 +1511,27 @@ function OffresContent() {
                           </>
                         )}
                         {user?.id !== req.authorId && (
-                          <Link
-                            href={`/messages?peerId=${req.authorId}`}
-                            prefetch={false}
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs px-3 py-2 shadow-xs transition"
-                          >
-                            <MessageSquare className="h-3.5 w-3.5" />
-                            <span>Contacter</span>
-                          </Link>
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => openReportModal(e, req)}
+                              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-400 hover:text-rose-600 transition"
+                              title="Signaler cette publication"
+                            >
+                              <Flag className="h-3.5 w-3.5" />
+                            </button>
+                            {req.status !== "CLOSED" && req.status !== "COMPLETED" && (
+                              <Link
+                                href={`/messages?peerId=${req.authorId}`}
+                                prefetch={false}
+                                onClick={(e) => e.stopPropagation()}
+                                className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs px-3 py-2 shadow-xs"
+                              >
+                                <MessageSquare className="h-3.5 w-3.5" />
+                                <span>Contacter</span>
+                              </Link>
+                            )}
+                          </>
                         )}
                         <span className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 group-hover:bg-brand-50 group-hover:border-brand-200 text-slate-700 group-hover:text-brand-800 font-bold text-xs px-2.5 py-2 transition">
                           <span className="hidden sm:inline">Lire</span>
@@ -1353,6 +1545,122 @@ function OffresContent() {
             </div>
           )}
         </>
+      )}
+
+      {/* Modal Signaler une publication abusive (Logic #4) */}
+      {reportTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setReportTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-4 animate-fade-in-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <div className="h-10 w-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                  <Flag className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Signaler cette publication
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                    {reportTarget.title}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportTarget(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {reportError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+                {reportError}
+              </div>
+            )}
+
+            <form onSubmit={handleConfirmReport} className="space-y-3.5">
+              <div className="space-y-2">
+                {REPORT_REASONS.map((reason) => {
+                  const checked = reportReasons.includes(reason);
+                  return (
+                    <label
+                      key={reason}
+                      onClick={() =>
+                        setReportReasons((prev) =>
+                          prev.includes(reason)
+                            ? prev.filter((r) => r !== reason)
+                            : [...prev, reason]
+                        )
+                      }
+                      className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 cursor-pointer transition select-none text-xs font-bold ${
+                        checked
+                          ? "bg-rose-50 border-rose-400 text-rose-900"
+                          : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {}}
+                        className="sr-only"
+                      />
+                      <span
+                        className={`h-4.5 w-4.5 rounded-md border-2 flex items-center justify-center shrink-0 ${
+                          checked
+                            ? "bg-rose-600 border-rose-600 text-white"
+                            : "bg-white border-slate-300"
+                        }`}
+                      >
+                        {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                      </span>
+                      <span>{reason}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Détails <span className="font-normal text-slate-400">(facultatif)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={400}
+                  value={reportDetails}
+                  onChange={(e) => setReportDetails(e.target.value)}
+                  placeholder="Expliquez brièvement le problème pour aider l'administrateur..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-rose-400 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReportTarget(null)}
+                  className="btn-modern rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={reporting || reportReasons.length === 0}
+                  className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-extrabold text-xs px-4 py-2.5 shadow-sm"
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  <span>{reporting ? "Envoi..." : "Envoyer le signalement"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

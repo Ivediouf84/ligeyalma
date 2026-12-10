@@ -24,6 +24,7 @@ import {
   Power,
   KeyRound,
   MessageCircle,
+  Flag,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { formatFCFA } from "@/lib/senegal";
@@ -127,6 +128,22 @@ interface AdminResetCodeRow {
   user: { id: string; fullName: string; phone: string | null; region: string };
 }
 
+interface AdminReportRow {
+  id: string;
+  reason: string;
+  details: string;
+  status: string;
+  createdAt: string;
+  reporter: { id: string; fullName: string; phone: string | null };
+  request: {
+    id: string;
+    kind: string;
+    title: string;
+    status: string;
+    author: { id: string; fullName: string; phone: string | null };
+  };
+}
+
 interface AdminData {
   overview: AdminOverview;
   usersByRegion: { region: string; count: number }[];
@@ -138,13 +155,14 @@ interface AdminData {
   requests: AdminRequestRow[];
   payments: AdminPaymentRow[];
   passwordResetCodes?: AdminResetCodeRow[];
+  reports?: AdminReportRow[];
 }
 
 export default function AdminPage() {
   const { user, loading: authLoading } = useAuth();
   const [data, setData] = useState<AdminData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"stats" | "levers" | "users" | "requests" | "payments" | "resetCodes">("stats");
+  const [tab, setTab] = useState<"stats" | "levers" | "users" | "requests" | "payments" | "resetCodes" | "reports">("stats");
   const [settingsForm, setSettingsForm] = useState<AdminSettings | null>(null);
   const [userSearch, setUserSearch] = useState("");
   const [saving, setSaving] = useState(false);
@@ -198,7 +216,7 @@ export default function AdminPage() {
   };
 
   const patchEntity = async (
-    type: "user" | "request" | "payment",
+    type: "user" | "request" | "payment" | "report",
     id: string,
     payload: Record<string, unknown>,
     successMsg: string
@@ -273,11 +291,13 @@ export default function AdminPage() {
     requests,
     payments,
     passwordResetCodes = [],
+    reports = [],
   } = data;
 
   const activeResetCodesCount = passwordResetCodes.filter(
     (c) => !c.usedAt && new Date(c.expiresAt).getTime() > Date.now()
   ).length;
+  const openReportsCount = reports.filter((r) => r.status === "OPEN").length;
 
   const filteredUsers = users.filter((u) => {
     if (!userSearch.trim()) return true;
@@ -347,6 +367,11 @@ export default function AdminPage() {
             id: "resetCodes",
             label: `Codes MDP (${activeResetCodesCount > 0 ? `${activeResetCodesCount} actifs` : passwordResetCodes.length})`,
             icon: KeyRound,
+          },
+          {
+            id: "reports",
+            label: `Signalements (${openReportsCount > 0 ? `${openReportsCount} ouverts` : reports.length})`,
+            icon: Flag,
           },
         ].map((t) => {
           const Icon = t.icon;
@@ -1198,6 +1223,142 @@ export default function AdminPage() {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+        </div>
+      )}
+      {/* TAB 7 : SIGNALEMENTS D'OFFRES & BESOINS ABUSIFS */}
+      {tab === "reports" && (
+        <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <Flag className="h-4.5 w-4.5 text-rose-600" />
+                <span>Signalements d&apos;offres &amp; besoins ({reports.length})</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Modérez les publications signalées par les membres (clôture, suppression ou
+                classement sans suite).
+              </p>
+            </div>
+          </div>
+
+          {reports.length === 0 ? (
+            <p className="text-xs text-slate-500 py-8 text-center">
+              Aucun signalement reçu pour le moment.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {reports.map((rep) => (
+                <div
+                  key={rep.id}
+                  className={`rounded-2xl border p-4 space-y-2.5 ${
+                    rep.status === "OPEN"
+                      ? "bg-rose-50/50 border-rose-200"
+                      : "bg-slate-50 border-slate-200"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                            rep.status === "OPEN"
+                              ? "bg-rose-600 text-white"
+                              : rep.status === "RESOLVED"
+                              ? "bg-emerald-100 text-brand-800"
+                              : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {rep.status === "OPEN"
+                            ? "À traiter"
+                            : rep.status === "RESOLVED"
+                            ? "Résolu"
+                            : "Ignoré"}
+                        </span>
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                          {rep.request.kind} • {rep.request.status}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(rep.createdAt).toLocaleString("fr-SN")}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm font-extrabold text-slate-900">
+                        {rep.request.title}
+                      </p>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Publié par <strong>{rep.request.author.fullName}</strong> (
+                        {rep.request.author.phone || "—"}) • Signalé par{" "}
+                        <strong>{rep.reporter.fullName}</strong> ({rep.reporter.phone || "—"})
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-white border border-slate-200/80 p-3 text-xs space-y-1">
+                    <p className="font-extrabold text-rose-700">Motif(s) : {rep.reason}</p>
+                    {rep.details && <p className="text-slate-700">{rep.details}</p>}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patchEntity(
+                          "request",
+                          rep.request.id,
+                          { status: "CLOSED" },
+                          "Publication clôturée."
+                        )
+                      }
+                      className="rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs px-3 py-1.5"
+                    >
+                      Clôturer l&apos;annonce
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        deleteEntity("request", rep.request.id, rep.request.title)
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-3 py-1.5"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Supprimer l&apos;annonce</span>
+                    </button>
+                    {rep.status === "OPEN" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patchEntity(
+                              "report",
+                              rep.id,
+                              { status: "RESOLVED" },
+                              "Signalement marqué comme résolu."
+                            )
+                          }
+                          className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-3 py-1.5"
+                        >
+                          Marquer résolu
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patchEntity(
+                              "report",
+                              rep.id,
+                              { status: "DISMISSED" },
+                              "Signalement classé sans suite."
+                            )
+                          }
+                          className="rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs px-3 py-1.5"
+                        >
+                          Ignorer
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

@@ -98,25 +98,21 @@ const reviewSchema = z.object({
   comment: z.string().trim().min(5, "Commentaire trop court (min. 5 caractères)").max(1000),
 });
 
-export async function POST() {
-  return NextResponse.json(
-    {
-      error:
-        "Aucune action n'est autorisée sur le profil d'un autre utilisateur à part le contacter.",
-    },
-    { status: 403 }
-  );
-}
-
-/* Legacy review POST disabled per owner policy (other users can only contact a profile) */
-async function _disabledPostReview(
+/**
+ * Verified Review POST:
+ * Only allowed after exchanging at least 1 message in Ligéyalma chat (never from cold profile visits).
+ */
+export async function POST(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const currentUser = await getCurrentUser();
+    const [currentUser, body] = await Promise.all([
+      getCurrentUser(),
+      req.json().catch(() => null),
+    ]);
     if (!currentUser) {
-      return NextResponse.json({ error: "Connectez-vous pour laisser un avis" }, { status: 401 });
+      return NextResponse.json({ error: "Connectez-vous pour laisser un avis." }, { status: 401 });
     }
 
     const maintenanceMsg = await checkMaintenanceBlock(currentUser);
@@ -134,28 +130,65 @@ async function _disabledPostReview(
 
     const { id } = await context.params;
     if (currentUser.id === id) {
-      return NextResponse.json({ error: "Vous ne pouvez pas vous noter vous-même" }, { status: 400 });
+      return NextResponse.json({ error: "Vous ne pouvez pas vous noter vous-même." }, { status: 400 });
     }
 
-    const target = await prisma.user.findFirst({
-      where: { id, isSuspended: false },
-      select: { id: true },
-    });
-    if (!target) {
-      return NextResponse.json({ error: "Profil introuvable" }, { status: 404 });
-    }
-
-    const body = await req.json();
     const parsed = reviewSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Avis invalide." },
+        { status: 400 }
+      );
     }
 
-    // Anti-spam Fix (M-07): max 1 review per (authorId, targetId) — update existing if already reviewed
-    const existingReview = await prisma.review.findFirst({
-      where: { authorId: currentUser.id, targetId: id },
-      select: { id: true },
-    });
+    // Parallel verification: target exists + not blocked + real chat history exists!
+    const [target, existingBlock, exchangedMessage, existingReview] = await Promise.all([
+      prisma.user.findFirst({
+        where: { id, isSuspended: false },
+        select: { id: true },
+      }),
+      prisma.userBlock.findFirst({
+        where: {
+          OR: [
+            { blockerId: currentUser.id, blockedId: id },
+            { blockerId: id, blockedId: currentUser.id },
+          ],
+        },
+        select: { id: true },
+      }),
+      prisma.message.findFirst({
+        where: {
+          OR: [
+            { senderId: currentUser.id, receiverId: id },
+            { senderId: id, receiverId: currentUser.id },
+          ],
+        },
+        select: { id: true },
+      }),
+      prisma.review.findFirst({
+        where: { authorId: currentUser.id, targetId: id },
+        select: { id: true },
+      }),
+    ]);
+
+    if (!target) {
+      return NextResponse.json({ error: "Profil introuvable." }, { status: 404 });
+    }
+    if (existingBlock) {
+      return NextResponse.json(
+        { error: "Impossible de noter un utilisateur dans une discussion bloquée." },
+        { status: 403 }
+      );
+    }
+    if (!exchangedMessage) {
+      return NextResponse.json(
+        {
+          error:
+            "Vous pouvez noter un membre uniquement après avoir échangé avec lui dans la messagerie.",
+        },
+        { status: 403 }
+      );
+    }
 
     const review = existingReview
       ? await prisma.review.update({
@@ -200,9 +233,9 @@ async function _disabledPostReview(
       }),
     ]);
 
-    return NextResponse.json({ review }, { status: existingReview ? 200 : 201 });
+    return NextResponse.json({ review, ratingAvg: avg, ratingCount: count }, { status: existingReview ? 200 : 201 });
   } catch (error) {
     console.error("POST /api/users/[id] review error:", error);
-    return NextResponse.json({ error: "Erreur lors de l'enregistrement de l'avis" }, { status: 500 });
+    return NextResponse.json({ error: "Erreur lors de l'enregistrement de l'avis." }, { status: 500 });
   }
 }

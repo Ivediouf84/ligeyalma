@@ -20,6 +20,7 @@ import {
   Clock,
   Search,
   AlertCircle,
+  Star,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 
@@ -112,6 +113,13 @@ function MessagesContent() {
   const [blockDetails, setBlockDetails] = useState("");
   const [blocking, setBlocking] = useState(false);
   const [blockError, setBlockError] = useState<string | null>(null);
+
+  // Verified chat review modal state (Logic #3)
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -423,6 +431,38 @@ function MessagesContent() {
     }
   };
 
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activePeer) return;
+    setSubmittingReview(true);
+    setReviewError(null);
+    try {
+      const res = await fetch(`/api/users/${encodeURIComponent(activePeer.id)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setReviewError(data.error || "Impossible d'enregistrer votre avis.");
+        return;
+      }
+      setShowReviewModal(false);
+      setReviewComment("");
+      setReviewRating(5);
+      setInfoToast(
+        `Merci ! Votre avis vérifié (${reviewRating}/5 ★) pour ${activePeer.fullName} a été publié.`
+      );
+    } catch {
+      setReviewError("Erreur réseau lors de l'envoi de l'avis.");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
   const filteredConversations = useMemo(() => {
     const q = listFilter.trim().toLowerCase();
     if (!q) return conversations;
@@ -564,6 +604,21 @@ function MessagesContent() {
                     <Phone className="h-3.5 w-3.5 text-brand-600" />
                     <span className="hidden sm:inline">{activePeer.phone}</span>
                   </a>
+                )}
+
+                {!isConversationBlocked && messages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReviewError(null);
+                      setShowReviewModal(true);
+                    }}
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900"
+                    title={`Noter ${activePeer.fullName}`}
+                  >
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                    <span>Noter</span>
+                  </button>
                 )}
 
                 {blockStatus.blockedByMe ? (
@@ -914,6 +969,117 @@ function MessagesContent() {
                 );
               })
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Noter un interlocuteur après échange (Avis vérifié) */}
+      {showReviewModal && activePeer && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowReviewModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-4 animate-fade-in-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <div className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                  <Star className="h-5 w-5 fill-amber-400 text-amber-500" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Noter {activePeer.fullName}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Avis vérifié suite à votre échange sur Ligéyalma
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReviewModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {reviewError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+                {reviewError}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitReview} className="space-y-4">
+              <div className="flex flex-col items-center gap-1.5 py-2 rounded-2xl bg-amber-50/60 border border-amber-200/70">
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setReviewRating(n)}
+                      className="p-1 transition-transform hover:scale-110 active:scale-95"
+                      aria-label={`${n} étoile${n > 1 ? "s" : ""}`}
+                    >
+                      <Star
+                        className={`h-8 w-8 ${
+                          n <= reviewRating
+                            ? "fill-amber-400 text-amber-500"
+                            : "text-slate-300"
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs font-extrabold text-amber-900">
+                  {reviewRating === 5
+                    ? "Excellent (5/5)"
+                    : reviewRating === 4
+                    ? "Très bien (4/5)"
+                    : reviewRating === 3
+                    ? "Correct (3/5)"
+                    : reviewRating === 2
+                    ? "Passable (2/5)"
+                    : "Décevant (1/5)"}
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Votre commentaire *
+                </label>
+                <textarea
+                  required
+                  minLength={5}
+                  maxLength={500}
+                  rows={3}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Ponctualité, qualité du travail, sérieux..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-brand-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowReviewModal(false)}
+                  className="btn-modern rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingReview || reviewComment.trim().length < 5}
+                  className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] disabled:opacity-50 text-white font-extrabold text-xs px-4 py-2.5 shadow-sm"
+                >
+                  <Star className="h-3.5 w-3.5 fill-white" />
+                  <span>{submittingReview ? "Envoi..." : "Publier mon avis"}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
