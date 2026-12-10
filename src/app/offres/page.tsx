@@ -1519,18 +1519,18 @@ function OffresContent() {
                       </div>
                     </div>
 
-                    {/* Footer de carte : Auteur + bouton Contacter (100 car. max) + Lire plus */}
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    {/* Footer de carte : Auteur + 2 lignes de très petits boutons (4 en haut, 3 en bas — 0 débordement mobile) */}
+                    <div className="pt-3 border-t border-slate-100 space-y-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <div className="relative shrink-0">
                           <img
                             src={req.author.avatarUrl || ""}
                             alt={req.author.fullName}
-                            className="h-7 w-7 rounded-full object-cover"
+                            className="h-6 w-6 rounded-full object-cover"
                           />
                           <span
                             title={req.author.isConnected ? "En ligne maintenant" : "Hors ligne"}
-                            className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
+                            className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-white ${
                               req.author.isConnected ? "bg-emerald-500" : "bg-amber-500"
                             }`}
                           />
@@ -1540,11 +1540,12 @@ function OffresContent() {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      {/* Ligne 1 (haut) : 4 boutons compacts (J'aime, Signaler, Contacter, Lire) */}
+                      <div className="flex items-center gap-1.5 w-full">
                         <button
                           type="button"
                           onClick={(e) => handleToggleLike(e, req)}
-                          className={`btn-modern inline-flex items-center gap-1 rounded-xl border font-extrabold text-xs px-2.5 py-2 ${
+                          className={`btn-modern inline-flex items-center justify-center gap-1 rounded-lg border font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 shrink-0 ${
                             req.likedByMe
                               ? "border-rose-300 bg-rose-50 text-rose-600"
                               : "border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600"
@@ -1552,86 +1553,100 @@ function OffresContent() {
                           title={req.likedByMe ? "Retirer mon J'aime" : "Aimer cette publication"}
                         >
                           <Heart
-                            className={`h-3.5 w-3.5 ${
+                            className={`h-3 w-3 shrink-0 ${
                               req.likedByMe ? "fill-rose-500 text-rose-500" : ""
                             }`}
                           />
                           <span>{req.likesCount ?? 0}</span>
                         </button>
-                        {user && (user.id === req.authorId || user.isAdmin) && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={togglingStatusId === req.id}
-                              onClick={(e) => handleToggleStatus(e, req)}
-                              className={`inline-flex items-center gap-1 rounded-xl border font-extrabold text-xs px-2.5 py-2 transition ${
-                                req.status === "CLOSED"
-                                  ? "border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-brand-800"
-                                  : "border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900"
-                              }`}
-                              title={
-                                req.status === "CLOSED"
-                                  ? "Réouvrir cette publication"
-                                  : "Marquer comme Terminé / Pourvu"
-                              }
-                            >
-                              {req.status === "CLOSED" ? (
-                                <RotateCcw className="h-3.5 w-3.5" />
-                              ) : (
-                                <CheckCheck className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => openEditForm(req, e)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 font-extrabold text-xs px-2.5 py-2 transition"
-                              title="Modifier ma publication"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">Modifier</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={deletingId === req.id}
-                              onClick={(e) => handleDeleteRequest(e, req)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs px-2.5 py-2 transition"
-                              title="Supprimer ma publication"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">
-                                {deletingId === req.id ? "..." : "Supprimer"}
-                              </span>
-                            </button>
-                          </>
-                        )}
+
                         {user?.id !== req.authorId && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={(e) => openReportModal(e, req)}
-                              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-400 hover:text-rose-600 transition"
-                              title="Signaler cette publication"
-                            >
-                              <Flag className="h-3.5 w-3.5" />
-                            </button>
-                            {req.status !== "CLOSED" && req.status !== "COMPLETED" && (
-                              <Link
-                                href={`/messages?peerId=${req.authorId}`}
-                                prefetch={false}
-                                onClick={(e) => e.stopPropagation()}
-                                className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs px-3 py-2 shadow-xs"
-                              >
-                                <MessageSquare className="h-3.5 w-3.5" />
-                                <span>Contacter</span>
-                              </Link>
-                            )}
-                          </>
+                          <button
+                            type="button"
+                            onClick={(e) => openReportModal(e, req)}
+                            className="btn-modern inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 font-bold text-[10px] sm:text-[11px] px-2 py-1.5 shrink-0"
+                            title="Signaler cette publication"
+                          >
+                            <Flag className="h-3 w-3 shrink-0" />
+                            <span className="hidden sm:inline">Signaler</span>
+                          </button>
                         )}
-                        <span className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 group-hover:bg-brand-50 group-hover:border-brand-200 text-slate-700 group-hover:text-brand-800 font-bold text-xs px-2.5 py-2 transition">
-                          <span className="hidden sm:inline">Lire</span>
-                          <ChevronRight className="h-3.5 w-3.5" />
+
+                        {user?.id !== req.authorId &&
+                          req.status !== "CLOSED" &&
+                          req.status !== "COMPLETED" && (
+                            <Link
+                              href={`/messages?peerId=${req.authorId}`}
+                              prefetch={false}
+                              onClick={(e) => e.stopPropagation()}
+                              className="btn-modern flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 shadow-xs whitespace-nowrap"
+                            >
+                              <MessageSquare className="h-3 w-3 shrink-0" />
+                              <span className="truncate">Contacter</span>
+                            </Link>
+                          )}
+
+                        <span className="inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 group-hover:bg-brand-50 group-hover:border-brand-200 text-slate-700 group-hover:text-brand-800 font-bold text-[10px] sm:text-[11px] px-2 py-1.5 transition shrink-0 ml-auto">
+                          <span>Lire</span>
+                          <ChevronRight className="h-3 w-3 shrink-0" />
                         </span>
                       </div>
+
+                      {/* Ligne 2 (bas) : 3 très petits boutons d'action (Terminé, Modifier, Supprimer) */}
+                      {user && (user.id === req.authorId || user.isAdmin) && (
+                        <div className="grid grid-cols-3 gap-1.5 w-full">
+                          <button
+                            type="button"
+                            disabled={togglingStatusId === req.id}
+                            onClick={(e) => handleToggleStatus(e, req)}
+                            className={`btn-modern inline-flex items-center justify-center gap-1 rounded-lg border font-extrabold text-[10px] px-1.5 py-1.5 truncate ${
+                              req.status === "CLOSED"
+                                ? "border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-brand-800"
+                                : "border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900"
+                            }`}
+                            title={
+                              req.status === "CLOSED"
+                                ? "Réouvrir cette publication"
+                                : "Marquer comme Terminé / Pourvu"
+                            }
+                          >
+                            {req.status === "CLOSED" ? (
+                              <>
+                                <RotateCcw className="h-3 w-3 shrink-0" />
+                                <span className="truncate">Réouvrir</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckCheck className="h-3 w-3 shrink-0" />
+                                <span className="truncate">Terminé</span>
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => openEditForm(req, e)}
+                            className="btn-modern inline-flex items-center justify-center gap-1 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 font-extrabold text-[10px] px-1.5 py-1.5 truncate"
+                            title="Modifier la publication"
+                          >
+                            <Pencil className="h-3 w-3 shrink-0" />
+                            <span className="truncate">Modifier</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={deletingId === req.id}
+                            onClick={(e) => handleDeleteRequest(e, req)}
+                            className="btn-modern inline-flex items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-[10px] px-1.5 py-1.5 truncate"
+                            title="Supprimer la publication"
+                          >
+                            <Trash2 className="h-3 w-3 shrink-0" />
+                            <span className="truncate">
+                              {deletingId === req.id ? "..." : "Supprimer"}
+                            </span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
