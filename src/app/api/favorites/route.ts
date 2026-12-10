@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppSettings, isPaidPlan } from "@/lib/quotas";
 import { checkMaintenanceBlock } from "@/lib/security";
+import { isUserConnected } from "@/lib/presence";
 
 const favoriteSchema = z.object({
   targetId: z.string().trim().min(1, "targetId requis").max(64),
@@ -31,16 +32,35 @@ export async function GET() {
             lat: true,
             lng: true,
             isOnline: true,
+            lastSeenAt: true,
             isVerified: true,
             role: true,
-            talentProfile: true,
-            recruiterProfile: true,
+            talentProfile: {
+              select: { title: true, ratingAvg: true, ratingCount: true },
+            },
+            recruiterProfile: {
+              select: { companyName: true, sector: true, ratingAvg: true, ratingCount: true },
+            },
           },
         },
       },
     });
 
-    return NextResponse.json({ favorites });
+    const formatted = favorites.map((f) => {
+      const { lastSeenAt, ...restTarget } = f.target;
+      return {
+        ...f,
+        target: {
+          ...restTarget,
+          isConnected: isUserConnected(lastSeenAt),
+        },
+      };
+    });
+
+    return NextResponse.json(
+      { favorites: formatted },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (error) {
     console.error("GET /api/favorites error:", error);
     return NextResponse.json({ error: "Erreur favoris" }, { status: 500 });

@@ -18,16 +18,8 @@ export async function GET() {
     }
 
     // Sliding session renewal: keeps user logged in indefinitely until explicit logout button click
+    // (Note: getCurrentUser() already updates lastSeenAt non-blocking at most once per minute)
     await renewSessionCookieIfNeeded(user.id);
-
-    // Refresh live online presence (throttled to 1 write/min so green dot stays active with minimal DB load)
-    const lastSeenMs = user.lastSeenAt ? new Date(user.lastSeenAt).getTime() : 0;
-    if (!lastSeenMs || Date.now() - lastSeenMs > 60_000) {
-      await prisma.user.updateMany({
-        where: { id: user.id },
-        data: { lastSeenAt: new Date() },
-      });
-    }
 
     const [unreadMessages, pendingProposals, favoritesCount, quota] = await Promise.all([
       prisma.message.count({

@@ -8,8 +8,6 @@ import {
   Star,
   CheckCircle2,
   Send,
-  Phone,
-  Heart,
   Briefcase,
   Building2,
   Wallet,
@@ -88,11 +86,7 @@ export default function UserProfileDetailPage() {
   const { user, refreshUser } = useAuth();
 
   const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [isFavorite, setIsFavorite] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState("");
-  const [reviewMsg, setReviewMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -100,7 +94,6 @@ export default function UserProfileDetailPage() {
     if (res.ok) {
       const data = await res.json();
       setProfile(data.user);
-      setIsFavorite(Boolean(data.isFavorite));
     }
     setLoading(false);
   }, [id]);
@@ -108,41 +101,6 @@ export default function UserProfileDetailPage() {
   useEffect(() => {
     load();
   }, [load]);
-
-  const toggleFav = async () => {
-    if (!user) {
-      alert("Connectez-vous pour enregistrer en favori.");
-      return;
-    }
-    const res = await fetch("/api/favorites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetId: id }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setIsFavorite(data.isFavorite);
-      refreshUser();
-    }
-  };
-
-  const submitReview = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setReviewMsg(null);
-    const res = await fetch(`/api/users/${id}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rating, comment }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setReviewMsg(data.error || "Erreur avis");
-      return;
-    }
-    setComment("");
-    setReviewMsg("Merci ! Votre avis vérifié a été publié.");
-    await load();
-  };
 
   if (loading) {
     return <div className="h-64 rounded-2xl bg-white animate-pulse" />;
@@ -227,14 +185,12 @@ export default function UserProfileDetailPage() {
               </p>
             </div>
           </div>
-          {profile.isOnline && (
-            <Link
-              href={`/messages?peerId=${profile.id}`}
-              className="rounded-xl bg-white text-brand-800 hover:bg-emerald-50 font-extrabold text-xs px-4 py-2 shrink-0"
-            >
-              Contacter maintenant
-            </Link>
-          )}
+          <Link
+            href={`/messages?peerId=${profile.id}`}
+            className="btn-modern rounded-xl bg-white text-brand-800 hover:bg-emerald-50 font-extrabold text-xs px-4 py-2 shrink-0 shadow-xs"
+          >
+            Contacter
+          </Link>
         </div>
       )}
 
@@ -332,20 +288,20 @@ export default function UserProfileDetailPage() {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {tp.portfolioImage1 && (
-              <div className="h-56 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+              <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-2">
                 <img
                   src={tp.portfolioImage1}
                   alt="Réalisation ou logo 1"
-                  className="h-full w-full object-cover"
+                  className="max-h-64 w-auto max-w-full object-contain rounded-lg"
                 />
               </div>
             )}
             {tp.portfolioImage2 && (
-              <div className="h-56 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+              <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center p-2">
                 <img
                   src={tp.portfolioImage2}
                   alt="Réalisation ou logo 2"
-                  className="h-full w-full object-cover"
+                  className="max-h-64 w-auto max-w-full object-contain rounded-lg"
                 />
               </div>
             )}
@@ -529,8 +485,9 @@ export default function UserProfileDetailPage() {
               <span>Confiance Ligéyalma</span>
             </div>
             <p className="text-xs text-emerald-100/80 leading-relaxed">
-              Échangez sur la messagerie Ligéyalma, validez le devis en FCFA avant l&apos;intervention
-              et notez la prestation une fois terminée.
+              Échangez directement sur la messagerie Ligéyalma et convenez ensemble du tarif en
+              FCFA avant l&apos;intervention. En cas de problème, vous pouvez bloquer l&apos;utilisateur
+              depuis la discussion.
             </p>
           </div>
         </div>

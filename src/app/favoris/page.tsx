@@ -14,6 +14,7 @@ interface FavItem {
     city: string;
     neighborhood: string;
     isOnline: boolean;
+    isConnected?: boolean;
     isVerified: boolean;
     talentProfile?: { title: string; ratingAvg: number; ratingCount: number } | null;
     recruiterProfile?: { companyName: string; sector: string; ratingAvg: number; ratingCount: number } | null;
@@ -24,30 +25,43 @@ export default function FavorisPage() {
   const { user, refreshUser } = useAuth();
   const [favorites, setFavorites] = useState<FavItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const userId = user?.id ?? null;
 
   const load = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setLoading(false);
       return;
     }
     const res = await fetch("/api/favorites", { cache: "no-store" });
-    const data = await res.json();
-    setFavorites(data.favorites || []);
+    if (res.ok) {
+      const data = await res.json();
+      setFavorites(data.favorites || []);
+    }
     setLoading(false);
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   const removeFav = async (targetId: string) => {
-    await fetch("/api/favorites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetId }),
-    });
+    // Optimistic removal for instant UI response
+    const snapshot = favorites;
     setFavorites((prev) => prev.filter((f) => f.target.id !== targetId));
-    refreshUser();
+    try {
+      const res = await fetch("/api/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetId }),
+      });
+      if (!res.ok) {
+        setFavorites(snapshot);
+        return;
+      }
+      refreshUser();
+    } catch {
+      setFavorites(snapshot);
+    }
   };
 
   if (!user) {
@@ -110,11 +124,19 @@ export default function FavorisPage() {
               className="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-card flex flex-col justify-between gap-4"
             >
               <div className="flex items-start gap-3">
-                <img
-                  src={target.avatarUrl || ""}
-                  alt={target.fullName}
-                  className="h-12 w-12 rounded-full object-cover"
-                />
+                <div className="relative shrink-0">
+                  <img
+                    src={target.avatarUrl || ""}
+                    alt={target.fullName}
+                    className="h-12 w-12 rounded-full object-cover ring-2 ring-emerald-100"
+                  />
+                  <span
+                    title={target.isConnected ? "En ligne maintenant" : "Hors ligne"}
+                    className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${
+                      target.isConnected ? "bg-emerald-500" : "bg-amber-500"
+                    }`}
+                  />
+                </div>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-1">
                     {target.fullName}

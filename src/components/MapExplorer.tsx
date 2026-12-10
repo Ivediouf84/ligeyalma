@@ -112,6 +112,8 @@ export function MapExplorer({ mode }: MapExplorerProps) {
     );
   }, [user?.lat, user?.lng]);
 
+  const isAuthenticated = Boolean(user);
+
   const fetchResults = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
@@ -136,7 +138,7 @@ export function MapExplorer({ mode }: MapExplorerProps) {
       // Allow browser/CDN caching for anonymous map visitors; keep fresh for signed-in users
       const res = await fetch(
         `/api/map/search?${params.toString()}`,
-        user ? { cache: "no-store", signal } : { signal }
+        isAuthenticated ? { cache: "no-store", signal } : { signal }
       );
       const data = await res.json();
       const list: MapItem[] = data.items || [];
@@ -161,7 +163,7 @@ export function MapExplorer({ mode }: MapExplorerProps) {
         setLoading(false);
       }
     }
-  }, [mode, centerLat, centerLng, radiusKm, selectedTrade, initialQ, sort, user]);
+  }, [mode, centerLat, centerLng, radiusKm, selectedTrade, initialQ, sort, isAuthenticated]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -206,22 +208,44 @@ export function MapExplorer({ mode }: MapExplorerProps) {
       alert("Connectez-vous pour enregistrer vos favoris.");
       return;
     }
-    const res = await fetch("/api/favorites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetId }),
-    });
-    if (res.status === 402) {
-      const data = await res.json();
-      alert(data.error || "Limite de 10 favoris atteinte sur le Plan Gratuit. Passez au Pass payant sur /abonnement.");
-      return;
-    }
-    if (res.ok) {
+    const currentItem = items.find((i) => i.id === targetId);
+    const prevFav = Boolean(currentItem?.isFavorite);
+    // Optimistic flip for instant tactile feedback
+    setItems((prev) =>
+      prev.map((item) => (item.id === targetId ? { ...item, isFavorite: !prevFav } : item))
+    );
+    try {
+      const res = await fetch("/api/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetId }),
+      });
+      if (res.status === 402) {
+        setItems((prev) =>
+          prev.map((item) => (item.id === targetId ? { ...item, isFavorite: prevFav } : item))
+        );
+        const data = await res.json();
+        alert(
+          data.error ||
+            "Limite de 10 favoris atteinte sur le Plan Gratuit. Passez au Pass payant sur /abonnement."
+        );
+        return;
+      }
+      if (!res.ok) {
+        setItems((prev) =>
+          prev.map((item) => (item.id === targetId ? { ...item, isFavorite: prevFav } : item))
+        );
+        return;
+      }
       const data = await res.json();
       setItems((prev) =>
         prev.map((item) => (item.id === targetId ? { ...item, isFavorite: data.isFavorite } : item))
       );
       refreshUser();
+    } catch {
+      setItems((prev) =>
+        prev.map((item) => (item.id === targetId ? { ...item, isFavorite: prevFav } : item))
+      );
     }
   };
 
@@ -391,7 +415,7 @@ export function MapExplorer({ mode }: MapExplorerProps) {
         <button
           type="button"
           onClick={() => fetchResults()}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs sm:text-sm py-2.5 sm:py-3 px-4 shadow-sm transition"
+          className="btn-modern w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white font-extrabold text-xs sm:text-sm py-3 px-4 shadow-glow"
         >
           <Search className="h-4 w-4 shrink-0" />
           <span>Rechercher autour de moi</span>

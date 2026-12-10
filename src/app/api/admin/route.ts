@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { getAppSettings } from "@/lib/quotas";
+import { getAppSettings, invalidateAppSettingsCache } from "@/lib/quotas";
 import { isAllowedAdminUser } from "@/lib/admin-guard";
 
 async function requireAdmin() {
@@ -238,6 +238,7 @@ export async function PATCH(req: Request) {
         create: { id: "default" },
         update: d,
       });
+      invalidateAppSettingsCache();
       console.info("[ADMIN_AUDIT]", { actor: admin.id, action: "UPDATE_SETTINGS", keys: Object.keys(d) });
       return NextResponse.json({ settings: updated });
     }

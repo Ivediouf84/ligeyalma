@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { haversineDistanceKm } from "@/lib/geo";
+import { isUserConnected } from "@/lib/presence";
 
 function parseFiniteFloat(raw: string | null, fallback: number, min: number, max: number): number {
   const n = parseFloat(raw || "");
@@ -23,21 +24,30 @@ export async function GET(req: Request) {
     const category = (searchParams.get("category") || "Tous les domaines").slice(0, 120);
     const lat = parseFiniteFloat(searchParams.get("lat"), 14.6928, -90, 90);
     const lng = parseFiniteFloat(searchParams.get("lng"), -17.4467, -180, 180);
-    const radiusKm = parseFiniteFloat(searchParams.get("radiusKm"), 15, 0.5, 500);
+    const radiusKm = parseFiniteFloat(searchParams.get("radiusKm"), 700, 0.2, 700);
     const maxRate = Math.round(parseFiniteFloat(searchParams.get("maxRate"), 50000, 0, 10_000_000));
 
     const effectiveRadius = Math.max(radiusKm, 25);
-    const latDelta = effectiveRadius / 111.0 + 0.05;
-    const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
-    const lngDelta = effectiveRadius / (111.0 * cosLat) + 0.05;
+    const bbox =
+      radiusKm >= 400
+        ? {}
+        : (() => {
+            const latDelta = effectiveRadius / 111.0 + 0.05;
+            const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+            const lngDelta = effectiveRadius / (111.0 * cosLat) + 0.05;
+            return {
+              lat: { gte: lat - latDelta, lte: lat + latDelta },
+              lng: { gte: lng - lngDelta, lte: lng + lngDelta },
+            };
+          })();
 
-    // Filter suspended accounts + apply SQL bounding box + cap rows (M-08, M-09)
+    // Exclude current user + suspended accounts + apply bounding box
     const talents = await prisma.user.findMany({
       where: {
+        id: { not: currentUser.id },
         talentProfile: { isNot: null },
         isSuspended: false,
-        lat: { gte: lat - latDelta, lte: lat + latDelta },
-        lng: { gte: lng - lngDelta, lte: lng + lngDelta },
+        ...bbox,
       },
       take: 300,
       select: {
@@ -49,6 +59,7 @@ export async function GET(req: Request) {
         lat: true,
         lng: true,
         isOnline: true,
+        lastSeenAt: true,
         isVerified: true,
         talentProfile: {
           select: {
@@ -75,6 +86,7 @@ export async function GET(req: Request) {
       .map((u) => {
         const tp = u.talentProfile!;
         const distanceKm = haversineDistanceKm(lat, lng, u.lat, u.lng);
+        const connected = isUserConnected(u.lastSeenAt);
 
         let score = 45;
         const reasons: string[] = [];
@@ -101,14 +113,18 @@ export async function GET(req: Request) {
 
         if (tp.hourlyRate <= maxRate) {
           score += 6;
-          reasons.push(`Dans votre budget (${tp.hourlyRate.toLocaleString("fr-SN")} FCFA/h)`);
+          reasons.push(
+            tp.hourlyRate > 0
+              ? `Dans votre budget (${tp.hourlyRate.toLocaleString("fr-SN")} FCFA)`
+              : "Tarif à négocier"
+          );
         }
 
         if (u.isVerified) {
           score += 4;
           reasons.push("Profil vérifié Ligéyalma");
         }
-        if (u.isOnline) {
+        if (connected) {
           score += 4;
           reasons.push("En ligne maintenant");
         }
@@ -122,6 +138,7 @@ export async function GET(req: Request) {
           city: u.city,
           neighborhood: u.neighborhood,
           isOnline: u.isOnline,
+          isConnected: connected,
           isVerified: u.isVerified,
           title: tp.title,
           category: tp.category,
@@ -135,9 +152,9 @@ export async function GET(req: Request) {
           reasons: reasons.slice(0, 3),
         };
       })
-      .filter((m) => m.distanceKm <= effectiveRadius)
+      .filter((m) => radiusKm >= 400 || m.distanceKm <= effectiveRadius)
       .sort((a, b) => b.matchScore - a.matchScore || a.distanceKm - b.distanceKm)
-      .slice(0, 8);
+      .slice(0, 12);
 
     return NextResponse.json(
       { matches },

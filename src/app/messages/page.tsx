@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -17,6 +17,9 @@ import {
   ArrowLeft,
   Bell,
   ChevronRight,
+  Clock,
+  Search,
+  AlertCircle,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 
@@ -51,6 +54,7 @@ interface ChatMessage {
   receiverId: string;
   content: string;
   createdAt: string;
+  status?: "sending" | "sent" | "failed";
 }
 
 interface ActivePeer {
@@ -96,8 +100,9 @@ function MessagesContent() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [selectedPeerId, setSelectedPeerId] = useState<string | null>(urlPeerId);
   const [loadingList, setLoadingList] = useState(true);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [listFilter, setListFilter] = useState("");
   const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
   const [quotaError, setQuotaError] = useState<string | null>(null);
   const [infoToast, setInfoToast] = useState<string | null>(null);
 
@@ -109,6 +114,7 @@ function MessagesContent() {
   const [blockError, setBlockError] = useState<string | null>(null);
 
   const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const hasLoadedListRef = useRef(false);
   const requestSeqRef = useRef(0);
   const refreshUserRef = useRef(refreshUser);
@@ -125,28 +131,56 @@ function MessagesContent() {
     async (silent = false, shouldRefreshAuth = false) => {
       if (!userId) return;
       const reqId = ++requestSeqRef.current;
-      if (!silent && !hasLoadedListRef.current) {
-        setLoadingList(true);
+      if (!silent) {
+        if (!hasLoadedListRef.current && !selectedPeerId) {
+          setLoadingList(true);
+        }
+        if (selectedPeerId) {
+          setLoadingThread(true);
+        }
       }
       try {
-        const qs = selectedPeerId ? `?peerId=${encodeURIComponent(selectedPeerId)}` : "";
+        // Use ultra-light threadOnly endpoint during background polling inside an open chat
+        const isFastThreadPoll = silent && Boolean(selectedPeerId);
+        const qs = selectedPeerId
+          ? `?peerId=${encodeURIComponent(selectedPeerId)}${isFastThreadPoll ? "&threadOnly=1" : ""}`
+          : "";
         const res = await fetch(`/api/messages${qs}`, { cache: "no-store" });
         if (!res.ok || reqId !== requestSeqRef.current) return;
         const data = await res.json();
         if (reqId !== requestSeqRef.current) return;
-        setConversations(data.conversations || []);
-        hasLoadedListRef.current = true;
-        setActivePeer(selectedPeerId ? data.activePeer || null : null);
-        setBlockStatus(
-          data.blockStatus || { blockedByMe: false, blockedByPeer: false, reason: null }
-        );
-        setMessages(selectedPeerId ? data.messages || [] : []);
-        if (shouldRefreshAuth || selectedPeerId) {
+
+        if (!isFastThreadPoll && Array.isArray(data.conversations)) {
+          setConversations(data.conversations);
+          hasLoadedListRef.current = true;
+        }
+        if (!isFastThreadPoll) {
+          setActivePeer(selectedPeerId ? data.activePeer || null : null);
+        }
+        if (data.blockStatus) {
+          setBlockStatus(data.blockStatus);
+        }
+        if (selectedPeerId && Array.isArray(data.messages)) {
+          // Preserve any in-flight optimistic ("sending") messages while merging server messages
+          setMessages((prev) => {
+            const pendingOptimistic = prev.filter((m) => m.status === "sending");
+            const serverMsgs: ChatMessage[] = data.messages.map((m: ChatMessage) => ({
+              ...m,
+              status: "sent" as const,
+            }));
+            if (pendingOptimistic.length === 0) return serverMsgs;
+            return [...serverMsgs, ...pendingOptimistic];
+          });
+        } else if (!selectedPeerId) {
+          setMessages([]);
+        }
+        if (shouldRefreshAuth || (!silent && selectedPeerId)) {
           refreshUserRef.current();
         }
       } finally {
         if (reqId === requestSeqRef.current) {
           setLoadingList(false);
+          setLoadingThread(false);
         }
       }
     },
@@ -157,28 +191,50 @@ function MessagesContent() {
     loadChat(false, false);
   }, [loadChat]);
 
-  // Live refresh every 8 seconds while on Messages so incoming replies show up automatically
+  // Fast live polling: 5s lightweight threadOnly poll inside a chat, 10s on interlocutors list
   useEffect(() => {
     if (!userId) return;
+    const intervalMs = selectedPeerId ? 5_000 : 10_000;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         loadChat(true, false);
       }
-    }, 8_000);
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [userId, loadChat]);
+  }, [userId, selectedPeerId, loadChat]);
 
-  // Auto-scroll to newest message when opening or receiving messages
+  // Smooth auto-scroll to newest message
   useEffect(() => {
     if (selectedPeerId && messages.length > 0) {
       threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [selectedPeerId, messages.length]);
 
-  const openConversation = (peerId: string) => {
+  const openConversation = (conv: Conversation) => {
     setQuotaError(null);
-    setSelectedPeerId(peerId);
-    router.replace(`/messages?peerId=${encodeURIComponent(peerId)}`, { scroll: false });
+    // Instant 0ms header hydration from already-loaded list!
+    setActivePeer({
+      id: conv.peer.id,
+      fullName: conv.peer.fullName,
+      avatarUrl: conv.peer.avatarUrl,
+      phone: null,
+      city: conv.peer.city,
+      neighborhood: conv.peer.neighborhood,
+      isOnline: conv.peer.isOnline,
+      isConnected: conv.peer.isConnected,
+      isVerified: false,
+      talentProfile: { title: conv.peer.subtitle, hourlyRate: 0 },
+      recruiterProfile: null,
+    });
+    // Optimistically clear unread badge for this peer
+    if (conv.unreadCount > 0) {
+      setConversations((prev) =>
+        prev.map((c) => (c.peer.id === conv.peer.id ? { ...c, unreadCount: 0 } : c))
+      );
+    }
+    setMessages([]);
+    setSelectedPeerId(conv.peer.id);
+    router.replace(`/messages?peerId=${encodeURIComponent(conv.peer.id)}`, { scroll: false });
   };
 
   const backToList = () => {
@@ -189,26 +245,115 @@ function MessagesContent() {
     router.replace("/messages", { scroll: false });
   };
 
+  // ULTRA-FAST OPTIMISTIC SEND (0ms UI display like WhatsApp — zero full reload after send!)
+  const sendMessageContent = async (rawContent: string, retryTempId?: string) => {
+    const content = rawContent.trim();
+    if (!content || !activePeer || !userId) return;
+
+    const peerId = activePeer.id;
+    const tempId = retryTempId || `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const nowIso = new Date().toISOString();
+
+    setQuotaError(null);
+    if (!retryTempId) {
+      setText("");
+      // Focus back on input immediately for rapid consecutive messages
+      inputRef.current?.focus();
+    }
+
+    const optimisticMsg: ChatMessage = {
+      id: tempId,
+      senderId: userId,
+      receiverId: peerId,
+      content,
+      createdAt: nowIso,
+      status: "sending",
+    };
+
+    // 1. Display bubble INSTANTLY at 0ms
+    setMessages((prev) =>
+      retryTempId
+        ? prev.map((m) => (m.id === retryTempId ? optimisticMsg : m))
+        : [...prev, optimisticMsg]
+    );
+
+    // 2. Update conversation preview instantly too
+    setConversations((prev) => {
+      const exists = prev.some((c) => c.peer.id === peerId);
+      if (exists) {
+        const updated = prev.map((c) =>
+          c.peer.id === peerId ? { ...c, lastMessage: content, lastAt: nowIso } : c
+        );
+        return updated.sort(
+          (a, b) => new Date(b.lastAt).getTime() - new Date(a.lastAt).getTime()
+        );
+      }
+      return [
+        {
+          peer: {
+            id: activePeer.id,
+            fullName: activePeer.fullName,
+            avatarUrl: activePeer.avatarUrl,
+            city: activePeer.city,
+            neighborhood: activePeer.neighborhood,
+            isOnline: activePeer.isOnline,
+            isConnected: activePeer.isConnected,
+            subtitle:
+              activePeer.talentProfile?.title ||
+              activePeer.recruiterProfile?.companyName ||
+              activePeer.city,
+          },
+          lastMessage: content,
+          lastAt: nowIso,
+          unreadCount: 0,
+        },
+        ...prev,
+      ];
+    });
+
+    try {
+      const res = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ receiverId: peerId, content }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const saved: ChatMessage = { ...data.message, status: "sent" };
+        // Swap temp message cleanly with confirmed DB message (ZERO full reload!)
+        setMessages((prev) => prev.map((m) => (m.id === tempId ? saved : m)));
+        // Only update free-plan quota silently in background if user is on FREE plan
+        if (quota && !quota.isPaid) {
+          refreshUserRef.current();
+        }
+        return;
+      }
+
+      const errData = await res.json().catch(() => ({}));
+      if (res.status === 402 || res.status === 403) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setText(content);
+        setQuotaError(errData.error || "Impossible d'envoyer ce message.");
+        return;
+      }
+
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, status: "failed" } : m))
+      );
+      setQuotaError(errData.error || "Échec d'envoi. Touchez « Réessayer » sur le message.");
+    } catch {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, status: "failed" } : m))
+      );
+      setQuotaError("Connexion instable. Touchez « Réessayer » pour renvoyer le message.");
+    }
+  };
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim() || !activePeer) return;
-    setSending(true);
-    setQuotaError(null);
-    const res = await fetch("/api/messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ receiverId: activePeer.id, content: text.trim() }),
-    });
-    setSending(false);
-    if (res.status === 402 || res.status === 403) {
-      const data = await res.json().catch(() => ({}));
-      setQuotaError(data.error || "Impossible d'envoyer ce message.");
-      return;
-    }
-    if (res.ok) {
-      setText("");
-      await loadChat(true, true);
-    }
+    await sendMessageContent(text);
   };
 
   const toggleReason = (reason: string) => {
@@ -244,8 +389,12 @@ function MessagesContent() {
       setShowBlockModal(false);
       setSelectedReasons([]);
       setBlockDetails("");
+      setBlockStatus({
+        blockedByMe: true,
+        blockedByPeer: blockStatus.blockedByPeer,
+        reason: selectedReasons.join(", "),
+      });
       setInfoToast(`${activePeer.fullName} a été bloqué(e). Il/elle ne peut plus vous écrire.`);
-      await loadChat(true);
     } catch {
       setBlockError("Erreur réseau lors du blocage.");
     } finally {
@@ -261,33 +410,52 @@ function MessagesContent() {
         method: "DELETE",
       });
       if (res.ok) {
+        setBlockStatus({
+          blockedByMe: false,
+          blockedByPeer: blockStatus.blockedByPeer,
+          reason: null,
+        });
         setInfoToast(`${activePeer.fullName} a été débloqué(e).`);
-        await loadChat(true);
+        loadChat(true, false);
       }
     } finally {
       setBlocking(false);
     }
   };
 
+  const filteredConversations = useMemo(() => {
+    const q = listFilter.trim().toLowerCase();
+    if (!q) return conversations;
+    return conversations.filter(
+      (c) =>
+        c.peer.fullName.toLowerCase().includes(q) ||
+        c.peer.subtitle.toLowerCase().includes(q) ||
+        c.peer.city.toLowerCase().includes(q) ||
+        c.lastMessage.toLowerCase().includes(q)
+    );
+  }, [conversations, listFilter]);
+
   if (!user) {
     return (
-      <div className="rounded-2xl bg-white p-10 text-center border border-slate-200 shadow-card max-w-lg mx-auto mt-10">
-        <MessageSquare className="h-12 w-12 text-brand-600 mx-auto" />
-        <h1 className="mt-3 text-xl font-extrabold text-slate-900">Messagerie Ligéyalma</h1>
+      <div className="rounded-3xl bg-white p-10 text-center border border-emerald-900/10 shadow-card max-w-lg mx-auto mt-10 animate-fade-in-up">
+        <div className="h-14 w-14 rounded-2xl bg-emerald-50 border border-brand-200 text-brand-600 flex items-center justify-center mx-auto">
+          <MessageSquare className="h-7 w-7" />
+        </div>
+        <h1 className="mt-4 text-xl font-extrabold text-slate-900">Messagerie Ligéyalma</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Connectez-vous pour discuter en direct avec les artisans, travailleurs et recruteurs au
-          Sénégal.
+          Connectez-vous pour discuter instantanément avec les artisans, travailleurs et recruteurs
+          au Sénégal.
         </p>
-        <div className="mt-5 flex justify-center gap-3">
+        <div className="mt-6 flex justify-center gap-3">
           <Link
             href="/connexion"
-            className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5"
+            className="btn-modern rounded-xl bg-gradient-to-r from-brand-600 to-emerald-600 hover:from-brand-700 hover:to-emerald-700 text-white font-bold text-sm px-5 py-2.5 shadow-glow"
           >
             Se connecter
           </Link>
           <Link
             href="/inscription"
-            className="rounded-xl border border-slate-200 font-bold text-sm px-5 py-2.5 text-slate-700"
+            className="btn-modern rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 font-bold text-sm px-5 py-2.5 text-slate-700"
           >
             Créer un compte
           </Link>
@@ -299,11 +467,15 @@ function MessagesContent() {
   const isConversationBlocked = blockStatus.blockedByMe || blockStatus.blockedByPeer;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-3">
+    <div className="max-w-3xl mx-auto space-y-3 animate-fade-in-up">
       {infoToast && (
-        <div className="rounded-xl bg-emerald-50 border border-brand-200 px-4 py-2.5 text-xs font-bold text-brand-900 flex items-center justify-between gap-2">
+        <div className="rounded-2xl bg-emerald-50 border border-brand-200 px-4 py-3 text-xs font-bold text-brand-900 flex items-center justify-between gap-2 shadow-xs">
           <span>{infoToast}</span>
-          <button type="button" onClick={() => setInfoToast(null)} className="text-brand-700">
+          <button
+            type="button"
+            onClick={() => setInfoToast(null)}
+            className="p-1 rounded-lg hover:bg-emerald-100 text-brand-700"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -311,14 +483,14 @@ function MessagesContent() {
 
       {/* VUE 2 : BOÎTE DE MESSAGERIE OUVERTE (avec bouton Retour en haut à gauche) */}
       {selectedPeerId ? (
-        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-card overflow-hidden flex flex-col h-[calc(100vh-8.5rem)] min-h-[500px]">
-          {/* En-tête de la discussion avec bouton Retour bien visible */}
-          <div className="bg-white px-3 sm:px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+        <div className="rounded-3xl bg-white border border-emerald-900/10 shadow-card overflow-hidden flex flex-col h-[calc(100vh-11.5rem)] lg:h-[calc(100vh-8rem)] min-h-[460px]">
+          {/* En-tête moderne avec bouton Retour bien visible */}
+          <div className="bg-white/95 backdrop-blur-md px-3 sm:px-5 py-3 border-b border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={backToList}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 sm:px-3 py-2 text-xs font-extrabold text-slate-800 transition shrink-0"
+                className="btn-modern inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50 hover:bg-emerald-50 hover:border-brand-300 px-3 py-2 text-xs font-extrabold text-slate-800 shrink-0"
               >
                 <ArrowLeft className="h-4 w-4 text-brand-600" />
                 <span>Retour</span>
@@ -330,7 +502,7 @@ function MessagesContent() {
                     <img
                       src={activePeer.avatarUrl || ""}
                       alt={activePeer.fullName}
-                      className="h-10 w-10 rounded-full object-cover"
+                      className="h-10 w-10 rounded-full object-cover ring-2 ring-emerald-100"
                     />
                     <span
                       title={activePeer.isConnected ? "En ligne maintenant" : "Hors ligne"}
@@ -351,6 +523,14 @@ function MessagesContent() {
                       )}
                     </Link>
                     <p className="text-[11px] text-slate-500 flex items-center gap-1.5 truncate">
+                      <span
+                        className={`font-bold ${
+                          activePeer.isConnected ? "text-emerald-600" : "text-amber-600"
+                        }`}
+                      >
+                        {activePeer.isConnected ? "En ligne" : "Hors ligne"}
+                      </span>
+                      <span>•</span>
                       <span className="truncate">
                         {activePeer.talentProfile?.title ||
                           activePeer.recruiterProfile?.companyName ||
@@ -363,7 +543,13 @@ function MessagesContent() {
                   </div>
                 </div>
               ) : (
-                <span className="text-xs font-semibold text-slate-500">Chargement...</span>
+                <div className="flex items-center gap-2.5">
+                  <div className="h-10 w-10 rounded-full bg-slate-100 animate-pulse" />
+                  <div className="space-y-1.5">
+                    <div className="h-3.5 w-28 rounded bg-slate-100 animate-pulse" />
+                    <div className="h-2.5 w-20 rounded bg-slate-100 animate-pulse" />
+                  </div>
+                </div>
               )}
             </div>
 
@@ -372,9 +558,10 @@ function MessagesContent() {
                 {activePeer.phone && !isConversationBlocked && (
                   <a
                     href={`tel:${activePeer.phone}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-100"
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-brand-800 hover:bg-emerald-100"
+                    title={`Appeler ${activePeer.phone}`}
                   >
-                    <Phone className="h-3.5 w-3.5" />
+                    <Phone className="h-3.5 w-3.5 text-brand-600" />
                     <span className="hidden sm:inline">{activePeer.phone}</span>
                   </a>
                 )}
@@ -384,7 +571,7 @@ function MessagesContent() {
                     type="button"
                     disabled={blocking}
                     onClick={handleUnblock}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 transition"
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-bold text-slate-700"
                   >
                     <Unlock className="h-3.5 w-3.5" />
                     <span>Débloquer</span>
@@ -398,7 +585,7 @@ function MessagesContent() {
                       setBlockDetails("");
                       setShowBlockModal(true);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-rose-700 transition"
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-2 text-xs font-bold text-rose-700"
                     title="Bloquer cet utilisateur"
                   >
                     <Ban className="h-3.5 w-3.5" />
@@ -409,45 +596,78 @@ function MessagesContent() {
             )}
           </div>
 
-          {/* Fil des messages */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-slate-50/70">
-            {!activePeer ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">
-                Chargement de la discussion...
+          {/* Fil des messages ultra-fluide */}
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-2.5 bg-gradient-to-b from-[#f1faf4] to-[#f8fafc]">
+            {loadingThread && messages.length === 0 ? (
+              <div className="space-y-3 py-6">
+                <div className="h-10 w-2/3 rounded-2xl bg-white/80 animate-pulse" />
+                <div className="h-10 w-1/2 ml-auto rounded-2xl bg-emerald-100/80 animate-pulse" />
+                <div className="h-10 w-3/5 rounded-2xl bg-white/80 animate-pulse" />
+              </div>
+            ) : !activePeer ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-500">
+                Utilisateur introuvable ou indisponible.
               </div>
             ) : messages.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-500 text-center px-4">
-                Démarrez la discussion avec <strong>{activePeer.fullName}</strong> ci-dessous.
+              <div className="h-full flex flex-col items-center justify-center text-center px-4 gap-2">
+                <div className="h-12 w-12 rounded-2xl bg-white border border-emerald-200/80 text-brand-600 flex items-center justify-center shadow-xs">
+                  <MessageSquare className="h-6 w-6" />
+                </div>
+                <p className="text-xs sm:text-sm font-semibold text-slate-600">
+                  Envoyez votre premier message à{" "}
+                  <strong className="text-slate-900">{activePeer.fullName}</strong> ci-dessous.
+                </p>
               </div>
             ) : (
               <>
                 {messages.map((m) => {
                   const isMe = m.senderId === user.id;
+                  const isFailed = m.status === "failed";
+                  const isSending = m.status === "sending";
                   return (
                     <div
                       key={m.id}
                       className={`flex ${isMe ? "justify-end" : "justify-start"}`}
                     >
                       <div
-                        className={`max-w-[82%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-xs ${
+                        className={`max-w-[84%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-xs transition ${
                           isMe
-                            ? "bg-brand-600 text-white rounded-br-sm"
-                            : "bg-white text-slate-800 border border-slate-200 rounded-bl-sm"
-                        }`}
+                            ? isFailed
+                              ? "bg-rose-600 text-white rounded-br-sm"
+                              : "bg-gradient-to-br from-[#159441] to-[#16a34a] text-white rounded-br-sm"
+                            : "bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm"
+                        } ${isSending ? "opacity-90" : ""}`}
                       >
                         <p className="leading-relaxed whitespace-pre-wrap break-words">
                           {m.content}
                         </p>
-                        <p
-                          className={`mt-1 text-[10px] ${
+                        <div
+                          className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
                             isMe ? "text-emerald-100" : "text-slate-400"
                           }`}
                         >
-                          {new Date(m.createdAt).toLocaleTimeString("fr-SN", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </p>
+                          <span>
+                            {new Date(m.createdAt).toLocaleTimeString("fr-SN", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                          {isMe && (
+                            <>
+                              {isSending && <Clock className="h-3 w-3 opacity-85" />}
+                              {!isSending && !isFailed && <Check className="h-3 w-3" />}
+                              {isFailed && (
+                                <button
+                                  type="button"
+                                  onClick={() => sendMessageContent(m.content, m.id)}
+                                  className="inline-flex items-center gap-0.5 rounded bg-white/20 px-1.5 py-0.5 font-bold text-white hover:bg-white/30 ml-1"
+                                >
+                                  <AlertCircle className="h-3 w-3" /> Réessayer
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -458,7 +678,7 @@ function MessagesContent() {
           </div>
 
           {quota && !quota.isPaid && !isConversationBlocked && (
-            <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 flex items-center justify-between gap-2 text-xs">
+            <div className="bg-amber-50 border-t border-amber-200/80 px-4 py-2 flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-amber-900">
                 Plan Gratuit : <strong>{quota.usage.messages}/{quota.limits.messages}</strong>{" "}
                 messages utilisés
@@ -478,7 +698,7 @@ function MessagesContent() {
               {quotaError.toLowerCase().includes("plan gratuit") && (
                 <Link
                   href="/abonnement"
-                  className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-bold px-3 py-1.5 shrink-0"
+                  className="btn-modern rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-bold px-3 py-1.5 shrink-0"
                 >
                   Payer maintenant
                 </Link>
@@ -508,7 +728,7 @@ function MessagesContent() {
                   type="button"
                   disabled={blocking}
                   onClick={handleUnblock}
-                  className="rounded-xl bg-white border border-rose-300 hover:bg-rose-100 text-rose-800 font-bold text-xs px-3.5 py-2 shrink-0 transition"
+                  className="btn-modern rounded-xl bg-white border border-rose-300 hover:bg-rose-100 text-rose-800 font-bold text-xs px-3.5 py-2 shrink-0"
                 >
                   Débloquer
                 </button>
@@ -517,18 +737,20 @@ function MessagesContent() {
           ) : (
             <form
               onSubmit={handleSend}
-              className="bg-white p-3.5 border-t border-slate-200 flex items-center gap-2.5"
+              className="bg-white px-3 sm:px-4 py-3 border-t border-slate-200/80 flex items-center gap-2"
             >
               <input
+                ref={inputRef}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={`Écrire un message à ${activePeer?.fullName || "..."}...`}
-                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand-500 focus:outline-none"
+                autoComplete="off"
+                className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 focus:outline-none transition"
               />
               <button
                 type="submit"
-                disabled={sending || !text.trim() || !activePeer}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold text-sm px-4 py-2.5"
+                disabled={!text.trim() || !activePeer}
+                className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] disabled:opacity-45 text-white font-extrabold text-sm px-4 py-2.5 shadow-sm shrink-0"
               >
                 <Send className="h-4 w-4" />
                 <span className="hidden sm:inline">Envoyer</span>
@@ -538,8 +760,8 @@ function MessagesContent() {
         </div>
       ) : (
         /* VUE 1 : LISTE UNIQUEMENT DES PROFILS DES INTERLOCUTEURS */
-        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-card overflow-hidden">
-          <div className="bg-gradient-to-r from-[#0e7a34] to-[#16a34a] px-4 sm:px-5 py-4 text-white flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-3xl bg-white border border-emerald-900/10 shadow-card overflow-hidden">
+          <div className="bg-gradient-to-r from-[#095d28] via-[#128a3d] to-[#16a34a] px-4 sm:px-6 py-4 text-white flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-lg sm:text-xl font-extrabold flex items-center gap-2">
                 <MessageSquare className="h-5 w-5" />
@@ -550,8 +772,8 @@ function MessagesContent() {
                   </span>
                 )}
               </h1>
-              <p className="text-xs text-emerald-50 mt-0.5">
-                Cliquez sur un interlocuteur pour ouvrir la discussion
+              <p className="text-xs text-emerald-50/95 mt-0.5">
+                Touchez un interlocuteur pour ouvrir instantanément la discussion
               </p>
             </div>
 
@@ -566,7 +788,7 @@ function MessagesContent() {
                     );
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white text-brand-800 hover:bg-emerald-50 font-extrabold text-xs px-3.5 py-2 shadow-sm transition shrink-0"
+                className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-white text-brand-800 hover:bg-emerald-50 font-extrabold text-xs px-3.5 py-2 shadow-sm shrink-0"
               >
                 <Bell className="h-3.5 w-3.5 text-brand-600" />
                 <span>Activer les alertes</span>
@@ -574,49 +796,71 @@ function MessagesContent() {
             )}
           </div>
 
+          {conversations.length >= 4 && (
+            <div className="px-4 py-2.5 bg-slate-50/80 border-b border-slate-100">
+              <div className="relative flex items-center">
+                <Search className="absolute left-3 h-4 w-4 text-slate-400 pointer-events-none" />
+                <input
+                  value={listFilter}
+                  onChange={(e) => setListFilter(e.target.value)}
+                  placeholder="Filtrer un interlocuteur (nom, métier, ville)..."
+                  className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs font-medium text-slate-800 focus:border-brand-500 focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="divide-y divide-slate-100">
             {loadingList ? (
               <div className="p-5 space-y-3">
                 {[1, 2, 3].map((n) => (
-                  <div key={n} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
+                  <div key={n} className="h-16 rounded-2xl bg-slate-100 animate-pulse" />
                 ))}
               </div>
-            ) : conversations.length === 0 ? (
+            ) : filteredConversations.length === 0 ? (
               <div className="p-10 text-center space-y-3">
-                <MessageSquare className="h-10 w-10 text-slate-300 mx-auto" />
-                <p className="text-sm font-bold text-slate-700">
-                  Aucune discussion pour le moment.
-                </p>
-                <p className="text-xs text-slate-500">
-                  Contactez un membre depuis la carte ou les offres &amp; besoins pour démarrer une
-                  conversation !
-                </p>
-                <div className="flex flex-wrap justify-center gap-2 pt-1">
-                  <Link
-                    href="/carte-talents"
-                    className="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-4 py-2.5"
-                  >
-                    Ouvrir la Carte
-                  </Link>
-                  <Link
-                    href="/offres"
-                    className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-xs px-4 py-2.5"
-                  >
-                    Voir Offres &amp; Besoins
-                  </Link>
+                <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                  <MessageSquare className="h-6 w-6" />
                 </div>
+                <p className="text-sm font-bold text-slate-700">
+                  {conversations.length === 0
+                    ? "Aucune discussion pour le moment."
+                    : "Aucun interlocuteur ne correspond à cette recherche."}
+                </p>
+                {conversations.length === 0 && (
+                  <>
+                    <p className="text-xs text-slate-500">
+                      Contactez un membre depuis la carte ou les offres &amp; besoins pour démarrer
+                      une conversation !
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2 pt-1">
+                      <Link
+                        href="/carte-talents"
+                        className="btn-modern rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-4 py-2.5 shadow-sm"
+                      >
+                        Ouvrir la Carte
+                      </Link>
+                      <Link
+                        href="/offres"
+                        className="btn-modern rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-xs px-4 py-2.5"
+                      >
+                        Voir Offres &amp; Besoins
+                      </Link>
+                    </div>
+                  </>
+                )}
               </div>
             ) : (
-              conversations.map((c) => {
+              filteredConversations.map((c) => {
                 const hasUnread = c.unreadCount > 0;
                 return (
                   <button
                     key={c.peer.id}
                     type="button"
-                    onClick={() => openConversation(c.peer.id)}
-                    className={`w-full text-left px-4 sm:px-5 py-3.5 flex items-center gap-3.5 transition ${
+                    onClick={() => openConversation(c)}
+                    className={`w-full text-left px-4 sm:px-5 py-3.5 flex items-center gap-3.5 transition-colors active:bg-emerald-100/60 ${
                       hasUnread
-                        ? "bg-emerald-50/70 hover:bg-emerald-50"
+                        ? "bg-emerald-50/75 hover:bg-emerald-50"
                         : "bg-white hover:bg-slate-50"
                     }`}
                   >
@@ -681,7 +925,7 @@ function MessagesContent() {
           onClick={() => setShowBlockModal(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-4 animate-fade-in-up"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -766,14 +1010,14 @@ function MessagesContent() {
                 <button
                   type="button"
                   onClick={() => setShowBlockModal(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                  className="btn-modern rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
                   disabled={blocking || selectedReasons.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-extrabold text-xs px-4 py-2.5 shadow-sm transition"
+                  className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-extrabold text-xs px-4 py-2.5 shadow-sm"
                 >
                   <Ban className="h-3.5 w-3.5" />
                   <span>{blocking ? "Blocage..." : "Confirmer le blocage"}</span>

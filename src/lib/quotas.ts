@@ -12,12 +12,27 @@ export const PLAN_1000_MONTHLY_PUBLICATIONS = 10; // 10 publications / mois pour
 // Backwards-compatible alias
 export const FREE_QUOTAS = DEFAULT_FREE_QUOTAS;
 
+const SETTINGS_TTL_MS = 30_000;
+let cachedSettings: Awaited<ReturnType<typeof prisma.appSettings.upsert>> | null = null;
+let cachedSettingsAt = 0;
+
+export function invalidateAppSettingsCache() {
+  cachedSettings = null;
+  cachedSettingsAt = 0;
+}
+
 export async function getAppSettings() {
-  return prisma.appSettings.upsert({
+  if (cachedSettings && Date.now() - cachedSettingsAt < SETTINGS_TTL_MS) {
+    return cachedSettings;
+  }
+  const fresh = await prisma.appSettings.upsert({
     where: { id: "default" },
     update: {},
     create: { id: "default" },
   });
+  cachedSettings = fresh;
+  cachedSettingsAt = Date.now();
+  return fresh;
 }
 
 export function isPaidPlan(plan: string | null | undefined): boolean {

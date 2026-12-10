@@ -44,7 +44,16 @@ export default function AbonnementPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto py-4">
+    <div className="max-w-7xl mx-auto py-2 space-y-5 animate-fade-in-up">
+      <div className="rounded-3xl bg-gradient-to-r from-[#062514] via-[#0e6f32] to-[#16a34a] p-5 sm:p-6 text-white shadow-card">
+        <h1 className="text-xl sm:text-2xl font-extrabold">
+          Forfaits &amp; Abonnements Ligéyalma Sénégal
+        </h1>
+        <p className="mt-1 text-xs sm:text-sm text-emerald-50/90 max-w-2xl">
+          Démarrez gratuitement avec 3 publications/mois, puis passez à 1 000 FCFA ou 5 000 FCFA
+          via Wave, Orange Money ou Yas pour débloquer plus de publications et la messagerie illimitée.
+        </p>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
         {/* 1. Plan Gratuit */}
         <div className="rounded-2xl bg-white p-5 border border-slate-200/90 shadow-card flex flex-col justify-between">
@@ -122,10 +131,10 @@ export default function AbonnementPage() {
 
               <Link
                 href={`/paiement?plan=${plan.code}`}
-                className={`mt-6 w-full inline-flex items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-extrabold transition ${
+                className={`btn-modern mt-6 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl py-3 text-sm font-extrabold ${
                   plan.popular
-                    ? "bg-brand-600 hover:bg-brand-700 text-white shadow-glow"
-                    : "bg-slate-900 hover:bg-slate-800 text-white"
+                    ? "bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white shadow-glow"
+                    : "bg-slate-900 hover:bg-slate-800 text-white shadow-sm"
                 }`}
               >
                 <span>{isCurrent ? `Renouveler (${plan.badge})` : `Payer ${plan.badge}`}</span>

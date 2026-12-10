@@ -133,13 +133,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#dcf5e5] via-[#e8f9ee] to-[#d4f2df] overflow-x-hidden">
-      {/* Top Navbar — compact & 100% responsive on 320px+ mobile screens */}
-      <header className="sticky top-0 z-40 h-14 sm:h-16 bg-white border-b border-slate-200/80 shadow-xs">
+      {/* Top Navbar — modern glassmorphic & 100% responsive on 320px+ mobile screens */}
+      <header className="sticky top-0 z-40 h-14 sm:h-16 bg-white/90 backdrop-blur-md border-b border-emerald-900/10 shadow-xs">
         <div className="h-full px-2.5 sm:px-4 lg:px-5 flex items-center justify-between gap-1.5 sm:gap-3">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="lg:hidden p-1.5 sm:p-2 rounded-lg text-slate-700 hover:bg-slate-100 shrink-0"
+              className="btn-modern lg:hidden p-2 rounded-xl text-slate-700 hover:bg-emerald-50 hover:text-brand-700 shrink-0"
               aria-label="Menu"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -152,7 +152,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Center Search Bar */}
           <form
             onSubmit={handleGlobalSearch}
-            className="hidden md:flex flex-1 max-w-xl items-center bg-slate-100/90 border border-slate-200 rounded-full px-4 py-2 focus-within:bg-white focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 transition"
+            className="hidden md:flex flex-1 max-w-xl items-center bg-slate-100/90 border border-slate-200/90 rounded-2xl px-4 py-2 focus-within:bg-white focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 transition shadow-inner"
           >
             <Search className="h-4 w-4 text-slate-400 mr-2.5 shrink-0" />
             <input
@@ -169,7 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href={user ? "/offres?publier=1" : "/inscription"}
               prefetch={false}
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 shadow-sm transition whitespace-nowrap"
+              className="btn-modern hidden xl:inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white text-xs font-bold px-4 py-2 shadow-sm whitespace-nowrap"
             >
               <PlusCircle className="h-4 w-4" />
               <span>Publier un besoin</span>
@@ -179,10 +179,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/messages"
                 prefetch={false}
-                className={`relative p-1.5 sm:p-2 rounded-full transition ${
+                className={`btn-modern relative p-2 rounded-full ${
                   unreadMessages > 0
-                    ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
-                    : "text-slate-600 hover:bg-slate-100"
+                    ? "bg-rose-50 text-rose-600 hover:bg-rose-100 ring-1 ring-rose-200"
+                    : "text-slate-600 hover:bg-emerald-50 hover:text-brand-700"
                 }`}
                 title={
                   unreadMessages > 0
@@ -203,15 +203,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/profil"
                 prefetch={false}
-                className="flex items-center gap-2 pl-1 pr-1.5 sm:pl-1.5 sm:pr-3 py-1 rounded-full hover:bg-slate-100 transition border border-transparent hover:border-slate-200"
+                className="btn-modern flex items-center gap-2 pl-1 pr-1.5 sm:pl-1.5 sm:pr-3 py-1 rounded-full hover:bg-emerald-50/80 border border-transparent hover:border-brand-200"
               >
                 <div className="relative shrink-0">
                   <img
                     src={user.avatarUrl || ""}
                     alt={user.fullName}
-                    className="h-8 w-8 sm:h-9 sm:w-9 rounded-full object-cover ring-2 ring-brand-500/30"
+                    className="h-8 w-8 sm:h-9 sm:w-9 rounded-full object-cover ring-2 ring-brand-500/40"
                   />
-                  <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-white" />
+                  <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                 </div>
                 <div className="hidden sm:block text-left leading-tight">
                   <p className="text-xs font-bold text-slate-900">{user.fullName}</p>
@@ -235,21 +235,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <button
                     onClick={handleQuickDemo}
                     disabled={demoLoading}
-                    className="hidden sm:inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-semibold px-3 py-2 transition"
+                    className="btn-modern hidden sm:inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-semibold px-3 py-2"
                   >
                     <span>{demoLoading ? "Connexion..." : "Essayer Démo"}</span>
                   </button>
                 )}
                 <Link
                   href="/connexion"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3.5 py-1.5 sm:py-2 transition whitespace-nowrap"
+                  className="btn-modern inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] sm:text-xs font-bold px-3 sm:px-4 py-1.5 sm:py-2 shadow-xs whitespace-nowrap"
                 >
                   <LogIn className="hidden sm:inline h-3.5 w-3.5" />
                   <span>Connexion</span>
                 </Link>
                 <Link
                   href="/inscription"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3.5 py-1.5 sm:py-2 shadow-sm transition whitespace-nowrap"
+                  className="btn-modern inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white text-[11px] sm:text-xs font-bold px-3 sm:px-4 py-1.5 sm:py-2 shadow-sm whitespace-nowrap"
                 >
                   <UserPlus className="hidden sm:inline h-3.5 w-3.5" />
                   <span>Inscription</span>
@@ -389,7 +389,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5 overflow-x-hidden">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5 pb-20 lg:pb-6 overflow-x-hidden">
           {user && notificationPermission === "default" && !notifBannerDismissed && (
             <div className="mb-3 rounded-xl bg-white/95 border border-brand-200 px-3.5 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
@@ -454,6 +454,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </main>
       </div>
+
+      {/* Barre de navigation rapide mobile (style application native Android / iOS) */}
+      <nav
+        aria-label="Navigation rapide mobile"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-emerald-900/10 shadow-[0_-4px_20px_rgba(6,37,20,0.08)] pb-safe"
+      >
+        <div className="grid grid-cols-5 h-14">
+          {[
+            { href: "/", label: "Accueil", icon: LayoutDashboard },
+            { href: "/carte-talents", label: "Carte", icon: MapPin },
+            { href: "/offres", label: "Offres", icon: Briefcase },
+            {
+              href: "/messages",
+              label: "Messages",
+              icon: MessageSquare,
+              badge: unreadMessages > 0 ? unreadMessages : undefined,
+            },
+            { href: "/profil", label: "Profil", icon: UserCircle },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive =
+              tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+            const targetHref = !user && tab.href !== "/" ? "/inscription" : tab.href;
+            return (
+              <Link
+                key={tab.href}
+                href={targetHref}
+                prefetch={false}
+                className={`flex flex-col items-center justify-center gap-0.5 relative transition-colors active:scale-95 ${
+                  isActive ? "text-brand-700 font-extrabold" : "text-slate-500 font-semibold"
+                }`}
+              >
+                {isActive && (
+                  <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-b-full bg-brand-600" />
+                )}
+                <span className="relative">
+                  <Icon className={`h-5 w-5 ${isActive ? "text-brand-600" : ""}`} />
+                  {tab.badge !== undefined && (
+                    <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                      {tab.badge > 99 ? "99+" : tab.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[10px] leading-none">{tab.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

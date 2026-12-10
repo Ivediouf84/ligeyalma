@@ -139,29 +139,55 @@ function OffresContent() {
   const [propMessage, setPropMessage] = useState("");
   const [sendingProp, setSendingProp] = useState(false);
 
-  const loadRequests = useCallback(async () => {
-    setLoading(true);
-    try {
-      const loc = SENEGAL_LOCATIONS.find((l) => l.id === locationId) || SENEGAL_LOCATIONS[0];
-      const params = new URLSearchParams({
-        lat: String(loc.lat),
-        lng: String(loc.lng),
-        radiusKm: String(radiusKm),
-        category,
-      });
-      if (q.trim()) params.set("q", q.trim());
+  const loadRequests = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      try {
+        const loc = SENEGAL_LOCATIONS.find((l) => l.id === locationId) || SENEGAL_LOCATIONS[0];
+        const params = new URLSearchParams({
+          lat: String(loc.lat),
+          lng: String(loc.lng),
+          radiusKm: String(radiusKm),
+          category,
+        });
+        if (q.trim()) params.set("q", q.trim());
 
-      const res = await fetch(`/api/requests?${params.toString()}`, { cache: "no-store" });
-      const data = await res.json();
-      const list: RequestItem[] = data.requests || [];
-      setRequests(list);
-    } finally {
-      setLoading(false);
-    }
-  }, [locationId, radiusKm, category, q]);
+        const res = await fetch(`/api/requests?${params.toString()}`, {
+          cache: "no-store",
+          signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const list: RequestItem[] = data.requests || [];
+        setRequests(list);
+        if (initialSelected) {
+          const found = list.find((r) => r.id === initialSelected);
+          if (found) {
+            setActiveTab(normalizeKind(found.kind));
+          }
+        }
+      } catch (e) {
+        if ((e as { name?: string })?.name !== "AbortError") {
+          console.error(e);
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [locationId, radiusKm, category, q, initialSelected]
+  );
 
   useEffect(() => {
-    loadRequests();
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      loadRequests(controller.signal);
+    }, 220);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [loadRequests]);
 
   const offresList = requests.filter((r) => normalizeKind(r.kind) === "OFFRE");
@@ -391,13 +417,13 @@ function OffresContent() {
   return (
     <div className="space-y-4">
       {/* Header Banner avec les 2 boutons côte à côte : Publier une offre + Publier un besoin */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0e7a34] to-[#16a34a] p-4 sm:p-5 text-white shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-3xl bg-gradient-to-r from-[#095d28] via-[#128a3d] to-[#16a34a] p-4 sm:p-6 text-white shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4 animate-fade-in-up">
         <div>
           <h1 className="text-lg sm:text-2xl font-extrabold flex items-center gap-2">
             <Briefcase className="h-5 w-5 sm:h-6 sm:w-6 shrink-0" />
             <span>Offres &amp; Besoins au Sénégal</span>
           </h1>
-          <p className="mt-1 text-xs sm:text-sm text-emerald-50">
+          <p className="mt-1 text-xs sm:text-sm text-emerald-50/95">
             Consultez les offres et besoins séparément, publiez gratuitement et contactez directement
             les auteurs.
           </p>
@@ -407,7 +433,7 @@ function OffresContent() {
           <button
             type="button"
             onClick={() => openPublishForm("OFFRE")}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm transition whitespace-nowrap"
+            className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-md whitespace-nowrap"
           >
             <Megaphone className="h-4 w-4 shrink-0" />
             <span>Publier une offre</span>
@@ -415,7 +441,7 @@ function OffresContent() {
           <button
             type="button"
             onClick={() => openPublishForm("BESOIN")}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white hover:bg-emerald-50 text-brand-800 font-extrabold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm transition whitespace-nowrap"
+            className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-white hover:bg-emerald-50 text-brand-800 font-extrabold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-md whitespace-nowrap"
           >
             <PlusCircle className="h-4 w-4 text-brand-600 shrink-0" />
             <span>Publier un besoin</span>

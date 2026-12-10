@@ -55,37 +55,42 @@ function PaiementContent() {
   const [history, setHistory] = useState<PaymentRecord[]>([]);
 
   const selectedPlan = LIGEYALMA_PLANS.find((p) => p.code === planCode) || LIGEYALMA_PLANS[0];
+  const userId = user?.id ?? null;
+  const userPhone = user?.phone ?? null;
+
+  const loadHistory = useCallback(async () => {
+    if (!userId) return;
+    const res = await fetch("/api/payments", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      setHistory(data.payments || []);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (userPhone) setPhone(userPhone);
+  }, [userPhone]);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
 
   if (user?.isAdmin) {
     return (
-      <div className="max-w-lg mx-auto mt-12 rounded-2xl bg-white p-8 border border-brand-200 shadow-card text-center space-y-4">
+      <div className="max-w-lg mx-auto mt-12 rounded-3xl bg-white p-8 border border-brand-200 shadow-card text-center space-y-4">
         <h1 className="text-xl font-extrabold text-slate-900">Compte Administrateur</h1>
         <p className="text-sm text-slate-600">
           Aucun paiement requis pour un compte Administrateur.
         </p>
         <Link
           href="/admin"
-          className="inline-block rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5"
+          className="btn-modern inline-block rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-5 py-2.5 shadow-sm"
         >
           Retour à l&apos;Administration
         </Link>
       </div>
     );
   }
-
-  const loadHistory = useCallback(async () => {
-    if (!user) return;
-    const res = await fetch("/api/payments", { cache: "no-store" });
-    if (res.ok) {
-      const data = await res.json();
-      setHistory(data.payments || []);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (user?.phone) setPhone(user.phone);
-    loadHistory();
-  }, [user, loadHistory]);
 
   const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,9 +180,22 @@ function PaiementContent() {
               <strong className="text-slate-900">{receipt.phone}</strong>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Montant payé</span>
+              <span className="text-slate-500">Montant à régler</span>
               <strong className="text-brand-700">{formatFCFA(receipt.amountFcfa)}</strong>
             </div>
+            {receipt.status !== "COMPLETED" && (
+              <div className="pt-2 mt-2 border-t border-slate-200 text-slate-700 leading-relaxed">
+                <p className="font-extrabold text-slate-900">
+                  Finaliser votre transfert Wave / Orange Money :
+                </p>
+                <p className="mt-0.5">
+                  Envoyez <strong>{formatFCFA(receipt.amountFcfa)}</strong> au{" "}
+                  <strong className="text-brand-700">+221 78 212 44 56</strong> (INFORMATIQUE
+                  SERVICE SENEGAL) avec la référence{" "}
+                  <strong className="font-mono">{receipt.reference}</strong> pour activation rapide.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-center gap-3 pt-2">
@@ -347,8 +365,20 @@ function PaiementContent() {
                       {formatFCFA(h.amountFcfa)}
                     </td>
                     <td className="py-2">
-                      <span className="rounded-full bg-emerald-50 text-brand-700 font-bold px-2.5 py-0.5">
-                        Validé
+                      <span
+                        className={`rounded-full font-bold px-2.5 py-0.5 ${
+                          h.status === "COMPLETED"
+                            ? "bg-emerald-50 text-brand-700"
+                            : h.status === "FAILED"
+                            ? "bg-rose-50 text-rose-700"
+                            : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {h.status === "COMPLETED"
+                          ? "Validé"
+                          : h.status === "FAILED"
+                          ? "Échoué"
+                          : "En attente"}
                       </span>
                     </td>
                   </tr>

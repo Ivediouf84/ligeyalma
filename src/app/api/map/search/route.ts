@@ -45,59 +45,58 @@ export async function GET(req: Request) {
         { status: 401, headers: { "Cache-Control": "private, no-store" } }
       );
     }
-    const favoriteSet = new Set<string>();
-    if (currentUser) {
-      const favs = await prisma.favorite.findMany({
-        where: { userId: currentUser.id },
-        select: { targetId: true },
-      });
-      favs.forEach((f) => favoriteSet.add(f.targetId));
-    }
-
     const bbox = buildBoundingBox(lat, lng, radiusKm);
+    const favPromise = prisma.favorite.findMany({
+      where: { userId: currentUser.id },
+      select: { targetId: true },
+    });
 
     if (mode === "talents") {
-      const users = await prisma.user.findMany({
-        where: {
-          role: { in: ["TALENT", "BOTH"] },
-          talentProfile: { isNot: null },
-          isSuspended: false,
-          ...bbox,
-        },
-        take: 300,
-        select: {
-          id: true,
-          fullName: true,
-          avatarUrl: true,
-          phone: true,
-          region: true,
-          department: true,
-          city: true,
-          neighborhood: true,
-          lat: true,
-          lng: true,
-          isOnline: true,
-          lastSeenAt: true,
-          isVerified: true,
-          plan: true,
-          talentProfile: {
-            select: {
-              title: true,
-              category: true,
-              skills: true,
-              bio: true,
-              hourlyRate: true,
-              experienceYears: true,
-              availability: true,
-              completedJobs: true,
-              responseRate: true,
-              ratingAvg: true,
-              ratingCount: true,
-              paymentMethods: true,
+      const [favs, users] = await Promise.all([
+        favPromise,
+        prisma.user.findMany({
+          where: {
+            role: { in: ["TALENT", "BOTH"] },
+            talentProfile: { isNot: null },
+            isSuspended: false,
+            ...bbox,
+          },
+          take: 300,
+          select: {
+            id: true,
+            fullName: true,
+            avatarUrl: true,
+            phone: true,
+            region: true,
+            department: true,
+            city: true,
+            neighborhood: true,
+            lat: true,
+            lng: true,
+            isOnline: true,
+            lastSeenAt: true,
+            isVerified: true,
+            plan: true,
+            talentProfile: {
+              select: {
+                title: true,
+                category: true,
+                skills: true,
+                bio: true,
+                hourlyRate: true,
+                experienceYears: true,
+                availability: true,
+                completedJobs: true,
+                responseRate: true,
+                ratingAvg: true,
+                ratingCount: true,
+                paymentMethods: true,
+              },
             },
           },
-        },
-      });
+        }),
+      ]);
+      const favoriteSet = new Set(favs.map((f) => f.targetId));
 
       let items = users
         .filter((u) => u.talentProfile)
@@ -196,33 +195,37 @@ export async function GET(req: Request) {
         { headers: { "Cache-Control": cacheHeader, Vary: "Cookie" } }
       );
     } else {
-      const users = await prisma.user.findMany({
-        where: {
-          role: { in: ["RECRUITER", "BOTH"] },
-          recruiterProfile: { isNot: null },
-          isSuspended: false,
-          ...bbox,
-        },
-        take: 300,
-        select: {
-          id: true,
-          fullName: true,
-          avatarUrl: true,
-          phone: true,
-          region: true,
-          department: true,
-          city: true,
-          neighborhood: true,
-          lat: true,
-          lng: true,
-          isOnline: true,
-          lastSeenAt: true,
-          isVerified: true,
-          plan: true,
-          recruiterProfile: true,
-          serviceRequests: { where: { status: "OPEN" }, select: { id: true, title: true } },
-        },
-      });
+      const [favs, users] = await Promise.all([
+        favPromise,
+        prisma.user.findMany({
+          where: {
+            role: { in: ["RECRUITER", "BOTH"] },
+            recruiterProfile: { isNot: null },
+            isSuspended: false,
+            ...bbox,
+          },
+          take: 300,
+          select: {
+            id: true,
+            fullName: true,
+            avatarUrl: true,
+            phone: true,
+            region: true,
+            department: true,
+            city: true,
+            neighborhood: true,
+            lat: true,
+            lng: true,
+            isOnline: true,
+            lastSeenAt: true,
+            isVerified: true,
+            plan: true,
+            recruiterProfile: true,
+            serviceRequests: { where: { status: "OPEN" }, select: { id: true, title: true } },
+          },
+        }),
+      ]);
+      const favoriteSet = new Set(favs.map((f) => f.targetId));
 
       let items = users
         .filter((u) => u.recruiterProfile)

@@ -102,7 +102,7 @@ export default function ConnexionPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm py-3 shadow-glow"
+          className="btn-modern w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] disabled:opacity-55 text-white font-extrabold text-sm py-3.5 shadow-glow"
         >
           <LogIn className="h-4 w-4" />
           <span>{loading ? "Connexion..." : "Se connecter"}</span>
