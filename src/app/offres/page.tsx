@@ -1046,35 +1046,8 @@ function OffresContent() {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white p-5 sm:p-6 border border-slate-200/80 shadow-card space-y-5">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-brand-50 border border-brand-200 px-3 py-0.5 text-xs font-bold text-brand-700">
-                  {selectedRequest.category}
-                </span>
-                <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700">
-                  {selectedRequest.contractType}
-                </span>
-                <span
-                  className={`rounded-full px-3 py-0.5 text-xs font-bold ${
-                    selectedRequest.status === "CLOSED" || selectedRequest.status === "COMPLETED"
-                      ? "bg-slate-200 text-slate-700"
-                      : "bg-emerald-50 text-brand-700"
-                  }`}
-                >
-                  {selectedRequest.status === "CLOSED" || selectedRequest.status === "COMPLETED"
-                    ? "✓ Terminé / Pourvu"
-                    : selectedRequest.status === "OPEN"
-                    ? selectedRequest.urgency
-                    : "En cours"}
-                </span>
-              </div>
-              <h2 className="mt-2.5 text-xl sm:text-2xl font-extrabold text-slate-900">
-                {selectedRequest.title}
-              </h2>
-            </div>
-
-            {/* Auteur + Budget */}
+          <div className="rounded-2xl bg-white p-5 sm:p-6 border border-slate-200/80 shadow-card space-y-4">
+            {/* 1. Profil & Nom de l'auteur + Budget EN HAUT */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
               <Link
                 href={`/utilisateurs/${selectedRequest.author.id}`}
@@ -1124,7 +1097,45 @@ function OffresContent() {
               </div>
             </div>
 
-            {/* Image jointe à l'offre ou au besoin (affichage intégral non rogné) */}
+            {/* 2. Nom de la pub (Titre) + Badges */}
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-brand-50 border border-brand-200 px-3 py-0.5 text-xs font-bold text-brand-700">
+                  {selectedRequest.category}
+                </span>
+                <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700">
+                  {selectedRequest.contractType}
+                </span>
+                <span
+                  className={`rounded-full px-3 py-0.5 text-xs font-bold ${
+                    selectedRequest.status === "CLOSED" || selectedRequest.status === "COMPLETED"
+                      ? "bg-slate-200 text-slate-700"
+                      : "bg-emerald-50 text-brand-700"
+                  }`}
+                >
+                  {selectedRequest.status === "CLOSED" || selectedRequest.status === "COMPLETED"
+                    ? "✓ Terminé / Pourvu"
+                    : selectedRequest.status === "OPEN"
+                    ? selectedRequest.urgency
+                    : "En cours"}
+                </span>
+              </div>
+              <h2 className="mt-2.5 text-xl sm:text-2xl font-extrabold text-slate-900">
+                {selectedRequest.title}
+              </h2>
+            </div>
+
+            {/* 3. Description complète AVANT l'image */}
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+                Description complète
+              </h3>
+              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                {selectedRequest.description}
+              </p>
+            </div>
+
+            {/* 4. Image jointe (affichage intégral non rogné) APRÈS la description */}
             {selectedRequest.imageUrl && (
               <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50/90 p-2 flex items-center justify-center">
                 <img
@@ -1136,16 +1147,6 @@ function OffresContent() {
                 />
               </div>
             )}
-
-            {/* Description complète */}
-            <div>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
-                Description complète
-              </h3>
-              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                {selectedRequest.description}
-              </p>
-            </div>
 
             {/* Bouton Contacter directement -> ouvre la messagerie du publieur (ou bandeau Terminé) */}
             {user?.id !== selectedRequest.authorId &&
@@ -1457,11 +1458,95 @@ function OffresContent() {
                   <div
                     key={req.id}
                     onClick={() => openDetail(req)}
-                    className="group rounded-2xl bg-white p-4 sm:p-5 border border-slate-200/80 hover:border-brand-400 shadow-card hover:shadow-md cursor-pointer transition flex flex-col justify-between gap-3"
+                    className="group rounded-2xl bg-white p-3.5 sm:p-5 border border-slate-200/80 hover:border-brand-400 shadow-card hover:shadow-md cursor-pointer transition flex flex-col justify-between gap-2.5"
                   >
-                    <div>
+                    <div className="space-y-2.5">
+                      {/* 1. EN HAUT : Profil + Nom de l'auteur + badges */}
+                      <div className="flex items-start justify-between gap-2">
+                        <Link
+                          href={`/utilisateurs/${req.author.id}`}
+                          prefetch={false}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-2.5 min-w-0 group/author"
+                        >
+                          <div className="relative shrink-0">
+                            <img
+                              src={req.author.avatarUrl || ""}
+                              alt={req.author.fullName}
+                              className="h-9 w-9 rounded-full object-cover ring-2 ring-emerald-100"
+                            />
+                            <span
+                              title={req.author.isConnected ? "En ligne maintenant" : "Hors ligne"}
+                              className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
+                                req.author.isConnected ? "bg-emerald-500" : "bg-amber-500"
+                              }`}
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover/author:text-brand-700 truncate flex items-center gap-1">
+                              <span className="truncate">{req.author.fullName}</span>
+                              {req.author.isVerified && (
+                                <CheckCircle2 className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                              )}
+                            </p>
+                            <p className="text-[10px] sm:text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                              <MapPin className="h-3 w-3 text-brand-600 shrink-0" />
+                              <span className="truncate">
+                                {req.city}, {req.neighborhood} ({formatDistanceKm(req.distanceKm)})
+                              </span>
+                            </p>
+                          </div>
+                        </Link>
+
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                              isOffre
+                                ? "bg-amber-100 text-amber-900"
+                                : "bg-emerald-100 text-brand-800"
+                            }`}
+                          >
+                            {isOffre ? "OFFRE" : "BESOIN"}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              req.status === "CLOSED" || req.status === "COMPLETED"
+                                ? "bg-slate-200 text-slate-700"
+                                : "bg-emerald-50 text-brand-700"
+                            }`}
+                          >
+                            {req.status === "CLOSED" || req.status === "COMPLETED"
+                              ? "✓ Terminé"
+                              : req.status === "OPEN"
+                              ? req.urgency
+                              : "En cours"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* 2. Nom de la pub (Titre) + Catégorie + Budget */}
+                      <div>
+                        <h3 className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-700 transition leading-snug">
+                          {req.title}
+                        </h3>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+                          <span className="font-extrabold text-brand-700">
+                            {formatFCFA(req.budgetMin)} – {formatFCFA(req.budgetMax)}
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                            {req.category}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* 3. Description AVANT l'image */}
+                      <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                        {req.description}
+                      </p>
+
+                      {/* 4. Image intégrale (non rognée) APRÈS la description */}
                       {req.imageUrl && (
-                        <div className="mb-3 rounded-xl overflow-hidden border border-slate-100 bg-slate-50/90 p-1.5 flex items-center justify-center">
+                        <div className="rounded-xl overflow-hidden border border-slate-100 bg-slate-50/90 p-1.5 flex items-center justify-center">
                           <img
                             src={req.imageUrl}
                             alt={req.title}
@@ -1471,84 +1556,19 @@ function OffresContent() {
                           />
                         </div>
                       )}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                              isOffre
-                                ? "bg-amber-100 text-amber-900"
-                                : "bg-emerald-100 text-brand-800"
-                            }`}
-                          >
-                            {isOffre ? "OFFRE" : "BESOIN"}
-                          </span>
-                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                            {req.category}
-                          </span>
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0 ${
-                            req.status === "CLOSED" || req.status === "COMPLETED"
-                              ? "bg-slate-200 text-slate-700"
-                              : "bg-emerald-50 text-brand-700"
-                          }`}
-                        >
-                          {req.status === "CLOSED" || req.status === "COMPLETED"
-                            ? "✓ Terminé"
-                            : req.status === "OPEN"
-                            ? req.urgency
-                            : "En cours"}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-2.5 text-base font-extrabold text-slate-900 group-hover:text-brand-700 transition">
-                        {req.title}
-                      </h3>
-                      <p className="mt-1 text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                        {req.description}
-                      </p>
-
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-extrabold text-brand-700">
-                          {formatFCFA(req.budgetMin)} – {formatFCFA(req.budgetMax)}
-                        </span>
-                        <span className="text-slate-500 flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 text-brand-600 shrink-0" />
-                          {req.city}, {req.neighborhood} ({formatDistanceKm(req.distanceKm)})
-                        </span>
-                      </div>
                     </div>
 
-                    {/* Footer de carte : Auteur + 2 lignes de très petits boutons (4 en haut, 3 en bas — 0 débordement mobile) */}
-                    <div className="pt-3 border-t border-slate-100 space-y-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="relative shrink-0">
-                          <img
-                            src={req.author.avatarUrl || ""}
-                            alt={req.author.fullName}
-                            className="h-6 w-6 rounded-full object-cover"
-                          />
-                          <span
-                            title={req.author.isConnected ? "En ligne maintenant" : "Hors ligne"}
-                            className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-white ${
-                              req.author.isConnected ? "bg-emerald-500" : "bg-amber-500"
-                            }`}
-                          />
-                        </div>
-                        <span className="text-xs font-bold text-slate-700 truncate">
-                          {req.author.fullName}
-                        </span>
-                      </div>
-
-                      {/* Ligne 1 (haut) : 4 boutons compacts (J'aime, Signaler, Contacter, Lire) */}
-                      <div className="flex items-center gap-1.5 w-full">
+                    {/* 5. EN BAS DE L'IMAGE : 2 lignes de très petits boutons avec CHACUN SON NOM */}
+                    <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
+                      {/* Ligne 1 (haut) : 4 boutons compacts avec chacun son nom (J'aime, Signaler, Contacter, Lire) */}
+                      <div className="flex items-center gap-1 w-full">
                         <button
                           type="button"
                           onClick={(e) => handleToggleLike(e, req)}
-                          className={`btn-modern inline-flex items-center justify-center gap-1 rounded-lg border font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 shrink-0 ${
+                          className={`btn-modern inline-flex items-center justify-center gap-1 rounded-lg border font-extrabold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 shrink-0 ${
                             req.likedByMe
                               ? "border-rose-300 bg-rose-50 text-rose-600"
-                              : "border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600"
+                              : "border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600"
                           }`}
                           title={req.likedByMe ? "Retirer mon J'aime" : "Aimer cette publication"}
                         >
@@ -1557,18 +1577,19 @@ function OffresContent() {
                               req.likedByMe ? "fill-rose-500 text-rose-500" : ""
                             }`}
                           />
-                          <span>{req.likesCount ?? 0}</span>
+                          <span>J&apos;aime</span>
+                          <span className="font-black">{req.likesCount ?? 0}</span>
                         </button>
 
                         {user?.id !== req.authorId && (
                           <button
                             type="button"
                             onClick={(e) => openReportModal(e, req)}
-                            className="btn-modern inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 font-bold text-[10px] sm:text-[11px] px-2 py-1.5 shrink-0"
+                            className="btn-modern inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 font-bold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 shrink-0"
                             title="Signaler cette publication"
                           >
                             <Flag className="h-3 w-3 shrink-0" />
-                            <span className="hidden sm:inline">Signaler</span>
+                            <span>Signaler</span>
                           </button>
                         )}
 
@@ -1579,20 +1600,20 @@ function OffresContent() {
                               href={`/messages?peerId=${req.authorId}`}
                               prefetch={false}
                               onClick={(e) => e.stopPropagation()}
-                              className="btn-modern flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 shadow-xs whitespace-nowrap"
+                              className="btn-modern flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 shadow-xs whitespace-nowrap"
                             >
                               <MessageSquare className="h-3 w-3 shrink-0" />
                               <span className="truncate">Contacter</span>
                             </Link>
                           )}
 
-                        <span className="inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 group-hover:bg-brand-50 group-hover:border-brand-200 text-slate-700 group-hover:text-brand-800 font-bold text-[10px] sm:text-[11px] px-2 py-1.5 transition shrink-0 ml-auto">
+                        <span className="inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 group-hover:bg-brand-50 group-hover:border-brand-200 text-slate-700 group-hover:text-brand-800 font-bold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 transition shrink-0 ml-auto">
                           <span>Lire</span>
                           <ChevronRight className="h-3 w-3 shrink-0" />
                         </span>
                       </div>
 
-                      {/* Ligne 2 (bas) : 3 très petits boutons d'action (Terminé, Modifier, Supprimer) */}
+                      {/* Ligne 2 (bas) : 3 très petits boutons d'action avec chacun son nom (Terminé, Modifier, Supprimer) */}
                       {user && (user.id === req.authorId || user.isAdmin) && (
                         <div className="grid grid-cols-3 gap-1.5 w-full">
                           <button
