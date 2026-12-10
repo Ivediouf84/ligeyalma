@@ -252,234 +252,206 @@ export function MapExplorer({ mode }: MapExplorerProps) {
   const isTalents = mode === "talents";
 
   return (
-    <div className="space-y-2.5 sm:space-y-3.5">
-      {/* Compact Green Hero Banner so the map appears immediately on mobile */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0e7a34] via-[#159441] to-[#1db954] px-3.5 py-2.5 sm:px-5 sm:py-3.5 text-white shadow-card">
-        <div className="relative z-10 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-            <div className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 backdrop-blur border border-white/25">
+    <div className="space-y-1.5 sm:space-y-2.5">
+      {/* Ultra-compact Green Hero Banner so the map is immediately visible on mobile */}
+      <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#0e7a34] via-[#159441] to-[#1db954] px-3 py-1.5 sm:px-4 sm:py-2.5 text-white shadow-card">
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-white/15 backdrop-blur border border-white/25">
               {isTalents ? (
-                <MapPin className="h-4.5 w-4.5 sm:h-5.5 sm:w-5.5 text-white" />
+                <MapPin className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
               ) : (
-                <Building2 className="h-4.5 w-4.5 sm:h-5.5 sm:w-5.5 text-white" />
+                <Building2 className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
               )}
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-xl font-extrabold tracking-tight truncate">
+              <h1 className="text-xs sm:text-lg font-extrabold tracking-tight truncate">
                 {isTalents
-                  ? "Carte des travailleurs & talents"
-                  : "Carte des recruteurs & clients"}
+                  ? "Carte des talents"
+                  : "Carte des recruteurs"}
               </h1>
-              <p className="hidden sm:block text-xs text-emerald-50/95">
-                {TOTAL_TRADES_COUNT} métiers • Rayon de 200 m jusqu&apos;aux 14 régions du Sénégal
+              <p className="hidden sm:block text-[11px] text-emerald-50/95">
+                {TOTAL_TRADES_COUNT} métiers • Rayon de 200 m à 700 km (14 régions)
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <div
-              className="rounded-xl bg-white text-slate-900 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-sm flex items-center gap-1.5"
+              className="rounded-lg sm:rounded-xl bg-white text-slate-900 px-2 py-1 sm:px-2.5 sm:py-1.5 shadow-sm flex items-center gap-1"
               title="Nombre exact de personnes ayant activé leur GPS sur la carte"
             >
-              <MapPin className="h-3.5 w-3.5 text-brand-600 shrink-0" />
-              <div className="leading-none">
-                <p className="text-xs sm:text-sm font-extrabold text-slate-900 whitespace-nowrap">
-                  {stats.gpsActiveCount ?? stats.onlineCount}{" "}
-                  <span className="text-[10px] sm:text-xs font-bold text-brand-700">GPS</span>
-                </p>
-                <p className="hidden sm:block text-[10px] font-semibold text-slate-500 mt-0.5">
-                  GPS activés
-                </p>
-              </div>
+              <MapPin className="h-3 w-3 text-brand-600 shrink-0" />
+              <p className="text-[11px] sm:text-xs font-extrabold text-slate-900 whitespace-nowrap leading-none">
+                {stats.gpsActiveCount ?? stats.onlineCount}{" "}
+                <span className="text-[10px] font-bold text-brand-700">GPS</span>
+              </p>
             </div>
 
             <div
-              className="rounded-xl bg-white text-slate-900 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-sm flex items-center gap-1.5"
+              className="rounded-lg sm:rounded-xl bg-white text-slate-900 px-2 py-1 sm:px-2.5 sm:py-1.5 shadow-sm flex items-center gap-1"
               title="Nombre exact de personnes actuellement connectées"
             >
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-              <div className="leading-none">
-                <p className="text-xs sm:text-sm font-extrabold text-slate-900 whitespace-nowrap">
-                  {stats.connectedCount ?? 0}{" "}
-                  <span className="text-[10px] sm:text-xs font-bold text-emerald-700">en ligne</span>
-                </p>
-                <p className="hidden sm:block text-[10px] font-semibold text-slate-500 mt-0.5">
-                  connectés
-                </p>
-              </div>
+              <p className="text-[11px] sm:text-xs font-extrabold text-slate-900 whitespace-nowrap leading-none">
+                {stats.connectedCount ?? 0}{" "}
+                <span className="text-[10px] font-bold text-emerald-700">en ligne</span>
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Filtre GPS : 1. Ma position actuelle (GPS activé) -> 2. Rayon (200 m à 700 km) -> 3. Métier (Rechercher autour de moi) -> 4. Bouton en bas */}
-      <div className="rounded-2xl bg-white p-3 sm:p-4 shadow-card border border-slate-200/80 space-y-2.5 sm:space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-end">
+      {/* Filtre GPS rapproché : 1. Position GPS + 2. Rayon côte à côte -> 3. Métier (171) -> 4. Bouton Rechercher compact */}
+      <div className="rounded-xl sm:rounded-2xl bg-white p-2 sm:p-3 shadow-card border border-slate-200/80 space-y-1.5 sm:space-y-2">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 items-center">
           {/* 1. Ma position actuelle (GPS activé) */}
-          <div>
-            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-              Localisation
-            </label>
-            <button
-              type="button"
-              onClick={handleLocateMe}
-              disabled={locating}
-              className={`w-full flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs sm:text-sm font-extrabold transition ${
-                gpsStatus === "active"
-                  ? "border-brand-400 bg-emerald-50 text-brand-900 hover:bg-emerald-100"
-                  : "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
-              }`}
-            >
-              <span className="flex items-center gap-2 min-w-0 truncate">
-                <LocateFixed
-                  className={`h-4 w-4 shrink-0 ${
-                    locating
-                      ? "animate-spin text-brand-600"
-                      : gpsStatus === "active"
-                      ? "text-brand-600"
-                      : "text-amber-600"
-                  }`}
-                />
-                <span className="truncate">
-                  {locating
-                    ? "Localisation GPS en cours..."
+          <button
+            type="button"
+            onClick={handleLocateMe}
+            disabled={locating}
+            className={`w-full flex items-center justify-between gap-1 rounded-lg sm:rounded-xl border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold transition min-w-0 ${
+              gpsStatus === "active"
+                ? "border-brand-400 bg-emerald-50 text-brand-900 hover:bg-emerald-100"
+                : "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
+            }`}
+            title="Ma position actuelle (GPS)"
+          >
+            <span className="flex items-center gap-1 min-w-0 truncate">
+              <LocateFixed
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  locating
+                    ? "animate-spin text-brand-600"
                     : gpsStatus === "active"
-                    ? "Ma position actuelle (GPS activé)"
-                    : "Ma position actuelle (Activer GPS)"}
-                </span>
-              </span>
-              <span
-                className={`h-2.5 w-2.5 rounded-full shrink-0 ${
-                  gpsStatus === "active" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
+                    ? "text-brand-600"
+                    : "text-amber-600"
                 }`}
               />
-            </button>
-          </div>
+              <span className="truncate">
+                {locating
+                  ? "GPS..."
+                  : gpsStatus === "active"
+                  ? "Ma position (GPS)"
+                  : "Activer mon GPS"}
+              </span>
+            </span>
+            <span
+              className={`h-2 w-2 rounded-full shrink-0 ${
+                gpsStatus === "active" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
+              }`}
+            />
+          </button>
 
           {/* 2. Choix du rayon (200 m à 700 km — Tout le Sénégal) */}
-          <div>
-            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-              Rayon (200 m à 700 km)
-            </label>
-            <div className="relative flex items-center">
-              <Crosshair className="absolute left-2.5 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
-              <select
-                aria-label="Rayon de 200 m à 700 km"
-                value={radiusKm}
-                onChange={(e) => handleRadiusSelect(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-2 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
-              >
-                {RADIUS_OPTIONS.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="relative flex items-center min-w-0">
+            <Crosshair className="absolute left-2 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
+            <select
+              aria-label="Rayon de 200 m à 700 km"
+              value={radiusKm}
+              onChange={(e) => handleRadiusSelect(Number(e.target.value))}
+              className="w-full rounded-lg sm:rounded-xl border border-slate-200 bg-slate-50/80 pl-7 pr-1.5 py-1.5 text-[11px] sm:text-xs font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
+            >
+              {RADIUS_OPTIONS.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* 3. Choix du métier sur les 171 — Rechercher autour de moi */}
-          <div>
-            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-              Rechercher autour de moi ({TOTAL_TRADES_COUNT} métiers)
-            </label>
-            <div className="relative flex items-center">
-              <Briefcase className="absolute left-2.5 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
-              <select
-                aria-label="Rechercher autour de moi"
-                value={selectedTrade}
-                onChange={(e) => setSelectedTrade(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-2 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
-              >
-                <option value="Tous les métiers">
-                  Rechercher autour de moi — Tous les métiers ({TOTAL_TRADES_COUNT})
-                </option>
-                {TRADE_DOMAINS.map((dom) => (
-                  <optgroup key={dom.id} label={`── ${dom.name} ──`}>
-                    <option value={`DOMAIN::${dom.name}`}>
-                      Tous — {dom.name}
+          <div className="col-span-2 md:col-span-1 relative flex items-center min-w-0">
+            <Briefcase className="absolute left-2 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
+            <select
+              aria-label="Rechercher autour de moi"
+              value={selectedTrade}
+              onChange={(e) => setSelectedTrade(e.target.value)}
+              className="w-full rounded-lg sm:rounded-xl border border-slate-200 bg-slate-50/80 pl-7 pr-2 py-1.5 text-[11px] sm:text-xs font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
+            >
+              <option value="Tous les métiers">
+                Rechercher autour de moi — {TOTAL_TRADES_COUNT} métiers
+              </option>
+              {TRADE_DOMAINS.map((dom) => (
+                <optgroup key={dom.id} label={`── ${dom.name} ──`}>
+                  <option value={`DOMAIN::${dom.name}`}>
+                    Tous — {dom.name}
+                  </option>
+                  {dom.trades.map((t) => (
+                    <option key={`${dom.id}-${t}`} value={t}>
+                      {t}
                     </option>
-                    {dom.trades.map((t) => (
-                      <option key={`${dom.id}-${t}`} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
           </div>
         </div>
 
-        {/* 4. Bouton principal en bas */}
-        <button
-          type="button"
-          onClick={() => fetchResults()}
-          className="btn-modern w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white font-extrabold text-xs sm:text-sm py-3 px-4 shadow-glow"
-        >
-          <Search className="h-4 w-4 shrink-0" />
-          <span>Rechercher autour de moi</span>
-        </button>
+        {/* 4. Bouton principal compact + bascule Carte / Liste / Offres rapprochés */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => fetchResults()}
+            className="btn-modern flex-1 min-w-[145px] inline-flex items-center justify-center gap-1.5 rounded-lg sm:rounded-xl bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white font-extrabold text-[11px] sm:text-xs py-1.5 sm:py-2 px-3 shadow-xs"
+          >
+            <Search className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Rechercher autour de moi</span>
+          </button>
 
-        {/* Compact Slider + Map/List/Offres & Besoins Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-          <div className="flex items-center gap-2 flex-1 min-w-[160px]">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-brand-600 shrink-0" />
-            <span className="hidden sm:inline text-[11px] font-semibold text-slate-400 shrink-0">
-              200 m
-            </span>
-            <input
-              type="range"
-              aria-label="Rayon de recherche"
-              min={0}
-              max={RADIUS_OPTIONS.length - 1}
-              step={1}
-              value={radiusIndex}
-              onChange={(e) => {
-                setRadiusIndex(Number(e.target.value));
-              }}
-              className="w-full max-w-[140px] sm:max-w-xs accent-brand-600 cursor-pointer"
-            />
-            <span className="rounded-full bg-brand-50 border border-brand-200 px-2 py-0.5 text-[10px] sm:text-xs font-extrabold text-brand-700 shrink-0 whitespace-nowrap">
-              {formatRadiusLabel(radiusKm)}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setViewMode("map")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] sm:text-xs font-bold transition ${
-                  viewMode === "map"
-                    ? "bg-brand-600 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <MapIcon className="h-3.5 w-3.5" />
-                Carte
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] sm:text-xs font-bold transition ${
-                  viewMode === "list"
-                    ? "bg-brand-600 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <List className="h-3.5 w-3.5" />
-                Liste
-              </button>
-            </div>
-            <Link
-              href="/offres"
-              className="inline-flex items-center gap-1 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap"
+          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewMode("map")}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition ${
+                viewMode === "map"
+                  ? "bg-brand-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
-              <Briefcase className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-              <span>Offres &amp; Besoins</span>
-            </Link>
+              <MapIcon className="h-3 w-3" />
+              Carte
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition ${
+                viewMode === "list"
+                  ? "bg-brand-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <List className="h-3 w-3" />
+              Liste
+            </button>
           </div>
+
+          <Link
+            href="/offres"
+            className="inline-flex items-center gap-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 px-2 py-1 text-[11px] font-extrabold transition whitespace-nowrap shrink-0"
+          >
+            <Briefcase className="h-3 w-3 text-amber-600 shrink-0" />
+            <span>Offres</span>
+          </Link>
+        </div>
+
+        {/* Curseur fin du rayon */}
+        <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
+          <SlidersHorizontal className="h-3 w-3 text-brand-600 shrink-0" />
+          <input
+            type="range"
+            aria-label="Rayon de recherche"
+            min={0}
+            max={RADIUS_OPTIONS.length - 1}
+            step={1}
+            value={radiusIndex}
+            onChange={(e) => {
+              setRadiusIndex(Number(e.target.value));
+            }}
+            className="flex-1 h-1.5 accent-brand-600 cursor-pointer"
+          />
+          <span className="rounded-full bg-brand-50 border border-brand-200 px-2 py-0.5 text-[10px] font-extrabold text-brand-700 shrink-0 whitespace-nowrap">
+            {formatRadiusLabel(radiusKm)}
+          </span>
         </div>
       </div>
 
