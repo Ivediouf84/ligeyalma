@@ -42,44 +42,61 @@ export async function GET(req: Request) {
       );
     }
 
-    const requests = await prisma.serviceRequest.findMany({
-      where: mine && currentUser
-        ? { authorId: currentUser.id }
-        : { author: { isSuspended: false } },
-      orderBy: { createdAt: "desc" },
-      take: 150,
-      include: {
-        author: {
-          select: {
-            id: true,
-            fullName: true,
-            avatarUrl: true,
-            city: true,
-            neighborhood: true,
-            isOnline: true,
-            lastSeenAt: true,
-            isVerified: true,
-            recruiterProfile: { select: { companyName: true, companyType: true } },
+    const [requests, likeGroups, myLikes] = await Promise.all([
+      prisma.serviceRequest.findMany({
+        where: mine && currentUser
+          ? { authorId: currentUser.id }
+          : { author: { isSuspended: false } },
+        orderBy: { createdAt: "desc" },
+        take: 150,
+        include: {
+          author: {
+            select: {
+              id: true,
+              fullName: true,
+              avatarUrl: true,
+              city: true,
+              neighborhood: true,
+              isOnline: true,
+              lastSeenAt: true,
+              isVerified: true,
+              recruiterProfile: { select: { companyName: true, companyType: true } },
+            },
           },
-        },
-        _count: { select: { proposals: true } },
-        proposals: {
-          include: {
-            talent: {
-              select: {
-                id: true,
-                fullName: true,
-                avatarUrl: true,
-                city: true,
-                neighborhood: true,
-                isVerified: true,
-                talentProfile: { select: { title: true, ratingAvg: true } },
+          _count: { select: { proposals: true } },
+          proposals: {
+            include: {
+              talent: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  avatarUrl: true,
+                  city: true,
+                  neighborhood: true,
+                  isVerified: true,
+                  talentProfile: { select: { title: true, ratingAvg: true } },
+                },
               },
             },
           },
         },
-      },
-    });
+      }),
+      prisma.listingLike
+        .groupBy({
+          by: ["requestId"],
+          _count: { _all: true },
+        })
+        .catch(() => []),
+      prisma.listingLike
+        .findMany({
+          where: { userId: currentUser.id },
+          select: { requestId: true },
+        })
+        .catch(() => []),
+    ]);
+
+    const likeCountMap = new Map(likeGroups.map((g) => [g.requestId, g._count._all]));
+    const myLikeSet = new Set(myLikes.map((l) => l.requestId));
 
     let items = requests
       .map((r) => {
@@ -98,6 +115,8 @@ export async function GET(req: Request) {
             isConnected: isUserConnected(lastSeenAt),
           },
           proposals: visibleProposals,
+          likesCount: likeCountMap.get(r.id) ?? 0,
+          likedByMe: myLikeSet.has(r.id),
           distanceKm: haversineDistanceKm(lat, lng, r.lat, r.lng),
         };
       })

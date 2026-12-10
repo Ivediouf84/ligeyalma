@@ -26,6 +26,7 @@ import {
   CheckCheck,
   RotateCcw,
   Check,
+  Heart,
 } from "lucide-react";
 import {
   JOB_CATEGORIES,
@@ -80,6 +81,8 @@ interface RequestItem {
   urgency: string;
   contractType: string;
   status: string;
+  likesCount?: number;
+  likedByMe?: boolean;
   distanceKm: number;
   createdAt: string;
   author: {
@@ -366,6 +369,58 @@ function OffresContent() {
     setReportReasons([]);
     setReportDetails("");
     setReportError(null);
+  };
+
+  // Instant optimistic J'aime toggle on Offers & Needs
+  const handleToggleLike = async (e: React.MouseEvent, item: RequestItem) => {
+    e.stopPropagation();
+    if (!user) {
+      setFeedback("Connectez-vous pour aimer une offre ou un besoin.");
+      return;
+    }
+    const prevLiked = Boolean(item.likedByMe);
+    const prevCount = item.likesCount ?? 0;
+    const nextLiked = !prevLiked;
+    const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === item.id ? { ...r, likedByMe: nextLiked, likesCount: nextCount } : r
+      )
+    );
+
+    try {
+      const res = await fetch(`/api/requests/${encodeURIComponent(item.id)}/like`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        setRequests((prev) =>
+          prev.map((r) =>
+            r.id === item.id ? { ...r, likedByMe: prevLiked, likesCount: prevCount } : r
+          )
+        );
+        return;
+      }
+      const data = await res.json();
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === item.id
+            ? {
+                ...r,
+                likedByMe: Boolean(data.liked),
+                likesCount:
+                  typeof data.likesCount === "number" ? data.likesCount : nextCount,
+              }
+            : r
+        )
+      );
+    } catch {
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === item.id ? { ...r, likedByMe: prevLiked, likesCount: prevCount } : r
+        )
+      );
+    }
   };
 
   const handleConfirmReport = async (e: React.FormEvent) => {
@@ -946,6 +1001,28 @@ function OffresContent() {
                   </button>
                 </>
               )}
+              {user && (
+                <button
+                  type="button"
+                  onClick={(e) => handleToggleLike(e, selectedRequest)}
+                  className={`btn-modern inline-flex items-center gap-1.5 rounded-xl border font-extrabold text-xs px-3.5 py-2 ${
+                    selectedRequest.likedByMe
+                      ? "bg-rose-50 border-rose-300 text-rose-600 shadow-xs"
+                      : "bg-white hover:bg-rose-50 border-slate-200 hover:border-rose-200 text-slate-700 hover:text-rose-600"
+                  }`}
+                  title={selectedRequest.likedByMe ? "Retirer mon J'aime" : "Aimer cette publication"}
+                >
+                  <Heart
+                    className={`h-4 w-4 transition-transform ${
+                      selectedRequest.likedByMe ? "fill-rose-500 text-rose-500 scale-110" : ""
+                    }`}
+                  />
+                  <span>J&apos;aime</span>
+                  <span className="rounded-full bg-rose-100/80 text-rose-700 px-1.5 py-0.5 text-[10px] font-extrabold leading-none">
+                    {selectedRequest.likesCount ?? 0}
+                  </span>
+                </button>
+              )}
               {user && user.id !== selectedRequest.authorId && (
                 <button
                   type="button"
@@ -1464,6 +1541,23 @@ function OffresContent() {
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleLike(e, req)}
+                          className={`btn-modern inline-flex items-center gap-1 rounded-xl border font-extrabold text-xs px-2.5 py-2 ${
+                            req.likedByMe
+                              ? "border-rose-300 bg-rose-50 text-rose-600"
+                              : "border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600"
+                          }`}
+                          title={req.likedByMe ? "Retirer mon J'aime" : "Aimer cette publication"}
+                        >
+                          <Heart
+                            className={`h-3.5 w-3.5 ${
+                              req.likedByMe ? "fill-rose-500 text-rose-500" : ""
+                            }`}
+                          />
+                          <span>{req.likesCount ?? 0}</span>
+                        </button>
                         {user && (user.id === req.authorId || user.isAdmin) && (
                           <>
                             <button
