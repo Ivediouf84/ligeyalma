@@ -169,7 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href={user ? "/offres?publier=1" : "/inscription"}
               prefetch={false}
-              className="btn-modern hidden xl:inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white text-xs font-bold px-4 py-2 shadow-sm whitespace-nowrap"
+              className="btn-modern btn-gold hidden xl:inline-flex items-center gap-1.5 rounded-full text-xs font-extrabold px-4 py-2 whitespace-nowrap"
             >
               <PlusCircle className="h-4 w-4" />
               <span>Publier un besoin</span>
@@ -246,14 +246,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 <Link
                   href="/connexion"
-                  className="btn-modern inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] sm:text-xs font-bold px-3 sm:px-4 py-1.5 sm:py-2 shadow-xs whitespace-nowrap"
+                  className="btn-modern btn-dark inline-flex items-center gap-1 sm:gap-1.5 rounded-full text-[11px] sm:text-xs font-extrabold px-3 sm:px-4 py-1.5 sm:py-2 whitespace-nowrap"
                 >
-                  <LogIn className="hidden sm:inline h-3.5 w-3.5" />
+                  <LogIn className="hidden sm:inline h-3.5 w-3.5 text-emerald-300" />
                   <span>Connexion</span>
                 </Link>
                 <Link
                   href="/inscription"
-                  className="btn-modern inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white text-[11px] sm:text-xs font-bold px-3 sm:px-4 py-1.5 sm:py-2 shadow-sm whitespace-nowrap"
+                  className="btn-modern btn-primary inline-flex items-center gap-1 sm:gap-1.5 rounded-full text-[11px] sm:text-xs font-extrabold px-3 sm:px-4 py-1.5 sm:py-2 whitespace-nowrap"
                 >
                   <UserPlus className="hidden sm:inline h-3.5 w-3.5" />
                   <span>Inscription</span>
@@ -349,7 +349,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   href="/abonnement"
                   onClick={() => setMobileOpen(false)}
-                  className="block w-full text-center rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] py-1.5 transition"
+                  className="btn-modern btn-gold block w-full text-center rounded-xl font-extrabold text-[11px] py-2"
                 >
                   Débloquer l&apos;illimité →
                 </Link>
@@ -486,17 +486,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={tab.href}
                 href={targetHref}
                 prefetch={false}
-                className={`flex flex-col items-center justify-center gap-0.5 relative transition-colors active:scale-95 ${
+                className={`flex flex-col items-center justify-center gap-0.5 relative transition-all active:scale-95 ${
                   isActive ? "text-brand-700 font-extrabold" : "text-slate-500 font-semibold"
                 }`}
               >
-                {isActive && (
-                  <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-b-full bg-brand-600" />
-                )}
-                <span className="relative">
-                  <Icon className={`h-5 w-5 ${isActive ? "text-brand-600" : ""}`} />
+                <span
+                  className={`relative flex items-center justify-center rounded-2xl px-3 py-1 transition-all ${
+                    isActive
+                      ? "bg-gradient-to-r from-emerald-100 to-brand-100 text-brand-700 shadow-xs"
+                      : "hover:bg-slate-100"
+                  }`}
+                >
+                  <Icon className={`h-4.5 w-4.5 ${isActive ? "text-brand-700 stroke-[2.4]" : ""}`} />
                   {tab.badge !== undefined && (
-                    <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                    <span className="absolute -top-1 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-white shadow-xs">
                       {tab.badge > 99 ? "99+" : tab.badge}
                     </span>
                   )}

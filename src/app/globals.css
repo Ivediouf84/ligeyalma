@@ -22,19 +22,123 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Tactile modern buttons & interactive controls */
+/* ============================================================================
+   LIGÉYALMA PREMIUM DESIGN SYSTEM — Eye-catching buttons & elevated surfaces
+   ============================================================================ */
+
+/* Base tactile spring transition for all interactive buttons */
 .btn-modern {
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms ease,
-    background-color 180ms ease,
+  position: relative;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    background 200ms ease,
     border-color 180ms ease,
+    filter 180ms ease,
     opacity 150ms ease;
 }
 .btn-modern:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(-1.5px);
+  filter: brightness(1.04);
 }
 .btn-modern:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: translateY(0) scale(0.96);
+}
+
+/* Primary Emerald Glossy Button (vibrant green gradient + soft top sheen + green glow) */
+.btn-primary {
+  background: linear-gradient(135deg, #16b853 0%, #149644 55%, #0c7834 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 20px -6px rgba(16, 150, 68, 0.55),
+    0 2px 6px -1px rgba(6, 55, 28, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 12px 26px -6px rgba(16, 150, 68, 0.68),
+    0 4px 10px -2px rgba(6, 55, 28, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Luminous Senegal Gold Button (high visibility CTA for Offres / Matching / Boost) */
+.btn-gold {
+  background: linear-gradient(135deg, #fde047 0%, #fbbf24 50%, #f59e0b 100%);
+  color: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.55),
+    0 2px 6px -1px rgba(120, 53, 15, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.btn-gold:hover:not(:disabled) {
+  box-shadow: 0 12px 26px -6px rgba(245, 158, 11, 0.7),
+    0 4px 10px -2px rgba(120, 53, 15, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Deep Forest Chic Button (secondary high-contrast CTA) */
+.btn-dark {
+  background: linear-gradient(135deg, #0b3d20 0%, #062514 100%);
+  color: #ffffff;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  box-shadow: 0 8px 18px -6px rgba(6, 37, 20, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.btn-dark:hover:not(:disabled) {
+  box-shadow: 0 12px 24px -6px rgba(6, 37, 20, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* Crisp Luminous White Glass Button */
+.btn-glass {
+  background: linear-gradient(180deg, #ffffff 0%, #f4fbf7 100%);
+  color: #0b5d2a;
+  border: 1px solid rgba(22, 163, 74, 0.22);
+  box-shadow: 0 6px 16px -6px rgba(6, 55, 28, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.btn-glass:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: rgba(22, 163, 74, 0.45);
+  box-shadow: 0 10px 22px -6px rgba(22, 163, 74, 0.32);
+}
+
+/* Ocean Blue Action Button (Modifier / Info) */
+.btn-ocean {
+  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 6px 14px -5px rgba(2, 132, 199, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Vibrant Coral / Rose Button (J'aime actif / Supprimer / Bloquer) */
+.btn-coral {
+  background: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 6px 14px -5px rgba(225, 29, 72, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Elevated Premium Card */
+.card-premium {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(16, 120, 56, 0.11);
+  box-shadow: 0 12px 30px -12px rgba(6, 55, 28, 0.12),
+    0 3px 10px -3px rgba(6, 55, 28, 0.06);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 200ms ease;
+}
+.card-premium:hover {
+  border-color: rgba(22, 163, 74, 0.32);
+  box-shadow: 0 18px 36px -14px rgba(6, 55, 28, 0.18),
+    0 4px 12px -4px rgba(22, 163, 74, 0.12);
+}
+
+/* Subtle dot pattern overlay for green hero banners */
+.hero-pattern {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 /* Smooth modern page entrance */
@@ -54,7 +158,7 @@ body {
 
 /* Safe bottom padding on notched phones for bottom nav bar */
 .pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
 }
 
 /* Custom Leaflet overrides for Ligéyalma map styling */
@@ -100,9 +204,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #a7d9ba;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #6bc48e;
 }

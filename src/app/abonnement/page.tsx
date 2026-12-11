@@ -131,10 +131,8 @@ export default function AbonnementPage() {
 
               <Link
                 href={`/paiement?plan=${plan.code}`}
-                className={`btn-modern mt-6 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl py-3 text-sm font-extrabold ${
-                  plan.popular
-                    ? "bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white shadow-glow"
-                    : "bg-slate-900 hover:bg-slate-800 text-white shadow-sm"
+                className={`btn-modern mt-6 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl py-3.5 text-sm font-extrabold ${
+                  plan.popular ? "btn-primary" : "btn-dark"
                 }`}
               >
                 <span>{isCurrent ? `Renouveler (${plan.badge})` : `Payer ${plan.badge}`}</span>

@@ -1065,7 +1065,7 @@ export default function ProfilPage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-6 py-3 shadow-glow"
+            className="btn-modern btn-primary inline-flex items-center gap-2 rounded-2xl font-extrabold text-sm px-6 py-3.5"
           >
             <Save className="h-4 w-4" />
             <span>{saving ? "Enregistrement..." : "Enregistrer mon profil"}</span>

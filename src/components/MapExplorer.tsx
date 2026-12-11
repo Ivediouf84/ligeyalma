@@ -254,7 +254,8 @@ export function MapExplorer({ mode }: MapExplorerProps) {
   return (
     <div className="space-y-1.5 sm:space-y-2.5">
       {/* Ultra-compact Green Hero Banner so the map is immediately visible on mobile */}
-      <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#0e7a34] via-[#159441] to-[#1db954] px-3 py-1.5 sm:px-4 sm:py-2.5 text-white shadow-card">
+      <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#085c27] via-[#128f3f] to-[#18b854] px-3 py-1.5 sm:px-4 sm:py-2.5 text-white shadow-[0_10px_24px_-10px_rgba(10,115,48,0.55)] border border-emerald-300/25">
+        <div aria-hidden="true" className="hero-pattern pointer-events-none absolute inset-0 opacity-50" />
         <div className="relative z-10 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <div className="flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-white/15 backdrop-blur border border-white/25">
@@ -392,19 +393,19 @@ export function MapExplorer({ mode }: MapExplorerProps) {
           <button
             type="button"
             onClick={() => fetchResults()}
-            className="btn-modern flex-1 min-w-[145px] inline-flex items-center justify-center gap-1.5 rounded-lg sm:rounded-xl bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] text-white font-extrabold text-[11px] sm:text-xs py-1.5 sm:py-2 px-3 shadow-xs"
+            className="btn-modern btn-primary flex-1 min-w-[145px] inline-flex items-center justify-center gap-1.5 rounded-xl font-extrabold text-[11px] sm:text-xs py-2 px-3"
           >
             <Search className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">Rechercher autour de moi</span>
           </button>
 
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 shrink-0">
+          <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 shrink-0">
             <button
               type="button"
               onClick={() => setViewMode("map")}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
                 viewMode === "map"
-                  ? "bg-brand-600 text-white shadow-xs"
+                  ? "bg-gradient-to-r from-[#128a3d] to-[#16a34a] text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -414,9 +415,9 @@ export function MapExplorer({ mode }: MapExplorerProps) {
             <button
               type="button"
               onClick={() => setViewMode("list")}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
                 viewMode === "list"
-                  ? "bg-brand-600 text-white shadow-xs"
+                  ? "bg-gradient-to-r from-[#128a3d] to-[#16a34a] text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -427,9 +428,9 @@ export function MapExplorer({ mode }: MapExplorerProps) {
 
           <Link
             href="/offres"
-            className="inline-flex items-center gap-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 px-2 py-1 text-[11px] font-extrabold transition whitespace-nowrap shrink-0"
+            className="btn-modern btn-gold inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap shrink-0"
           >
-            <Briefcase className="h-3 w-3 text-amber-600 shrink-0" />
+            <Briefcase className="h-3 w-3 shrink-0" />
             <span>Offres</span>
           </Link>
         </div>
@@ -615,14 +616,14 @@ export function MapExplorer({ mode }: MapExplorerProps) {
                               <Link
                                 href={`/utilisateurs/${item.id}`}
                                 onClick={(e) => e.stopPropagation()}
-                                className="rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition"
+                                className="btn-modern btn-glass rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold"
                               >
-                                Voir profil
+                                Profil
                               </Link>
                               <Link
                                 href={`/messages?peerId=${item.id}`}
                                 onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 rounded-lg bg-brand-600 hover:bg-brand-700 px-2.5 py-1 text-[11px] font-bold text-white transition"
+                                className="btn-modern btn-primary inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-extrabold"
                               >
                                 <MessageSquare className="h-3 w-3" />
                                 Contacter

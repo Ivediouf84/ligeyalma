@@ -81,27 +81,28 @@ export default async function DashboardHomePage() {
 
   return (
     <div className="space-y-5 animate-fade-in-up">
-      {/* Welcome Banner — Modern glassmorphic mobile-first hero */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#052915] via-[#0c562a] to-[#16a34a] p-5 sm:p-7 text-white shadow-card border border-emerald-400/20">
+      {/* Welcome Banner — Stunning premium glossy mobile-first hero */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#042412] via-[#0b5a2b] to-[#16a34a] p-5 sm:p-7 text-white shadow-[0_20px_45px_-18px_rgba(6,55,28,0.55)] border border-emerald-300/25">
+        <div aria-hidden="true" className="hero-pattern pointer-events-none absolute inset-0 opacity-60" />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full bg-emerald-300/20 blur-3xl"
+          className="pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full bg-emerald-300/25 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full bg-amber-300/15 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full bg-amber-300/20 blur-3xl"
         />
         <div className="relative z-10 max-w-3xl mx-auto sm:mx-0">
           <div className="flex justify-center sm:justify-start">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 px-3.5 py-1 text-[11px] sm:text-xs font-bold text-emerald-100">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/30 px-3.5 py-1 text-[11px] sm:text-xs font-extrabold text-emerald-100 shadow-xs">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-300" />
               <span>14 régions du Sénégal • Géolocalisation en direct</span>
             </span>
           </div>
 
-          <h1 className="mt-3 text-xl sm:text-3xl font-extrabold tracking-tight leading-snug text-center sm:text-left">
+          <h1 className="mt-3 text-xl sm:text-3xl font-extrabold tracking-tight leading-snug text-center sm:text-left drop-shadow-xs">
             Trouvez un travail ou le bon professionnel près de chez vous sur{" "}
-            <span className="text-emerald-300">Ligéyalma</span>
+            <span className="text-amber-300">Ligéyalma</span>
           </h1>
 
           <p className="mt-2 text-xs sm:text-sm text-emerald-50/95 leading-relaxed text-center sm:text-left">
@@ -110,40 +111,48 @@ export default async function DashboardHomePage() {
             contactez-les directement — sans intermédiaire !
           </p>
 
-          {/* 4 boutons principaux modernes : redirigent vers /inscription si non connecté */}
-          <div className="mt-5 max-w-xl mx-auto sm:mx-0 space-y-2.5 sm:space-y-3">
+          {/* 4 boutons principaux ultra-visibles, brillants et attirants */}
+          <div className="mt-5 max-w-xl mx-auto sm:mx-0">
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
               <Link
                 href={gateHref("/carte-talents")}
                 prefetch={false}
-                className="btn-modern flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl bg-white text-brand-800 hover:bg-emerald-50 font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3 shadow-md text-center"
+                className="btn-modern btn-glass flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3.5 text-center"
               >
-                <MapPin className="h-4 w-4 text-brand-600 shrink-0" />
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-brand-700 shrink-0">
+                  <MapPin className="h-3.5 w-3.5" />
+                </span>
                 <span className="leading-tight">Carte des Talents</span>
-                <ArrowRight className="hidden sm:inline h-4 w-4 shrink-0" />
+                <ArrowRight className="hidden sm:inline h-4 w-4 shrink-0 text-brand-600" />
               </Link>
               <Link
                 href={gateHref("/carte-recruteurs")}
                 prefetch={false}
-                className="btn-modern flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl bg-emerald-950/60 hover:bg-emerald-950/80 backdrop-blur-sm border border-emerald-300/40 text-white font-bold text-xs sm:text-sm px-3 sm:px-5 py-3 text-center"
+                className="btn-modern btn-dark flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3.5 text-center"
               >
-                <Handshake className="h-4 w-4 text-emerald-300 shrink-0" />
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/25 text-emerald-300 shrink-0">
+                  <Handshake className="h-3.5 w-3.5" />
+                </span>
                 <span className="leading-tight">Carte Recruteurs</span>
               </Link>
               <Link
                 href={gateHref("/offres")}
                 prefetch={false}
-                className="btn-modern flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-emerald-200/45 text-white font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3 shadow-sm text-center"
+                className="btn-modern btn-primary flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3.5 text-center"
               >
-                <Briefcase className="h-4 w-4 text-amber-300 shrink-0" />
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/20 text-amber-300 shrink-0">
+                  <Briefcase className="h-3.5 w-3.5" />
+                </span>
                 <span className="leading-tight">Offres &amp; Besoins</span>
               </Link>
               <Link
                 href={gateHref("/matching")}
                 prefetch={false}
-                className="btn-modern flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3 shadow-md text-center"
+                className="btn-modern btn-gold flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-3 sm:px-5 py-3.5 text-center"
               >
-                <Sparkles className="h-4 w-4 shrink-0" />
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-950/10 text-slate-950 shrink-0">
+                  <Sparkles className="h-3.5 w-3.5" />
+                </span>
                 <span className="leading-tight">Matching IA</span>
               </Link>
             </div>
@@ -287,14 +296,14 @@ export default async function DashboardHomePage() {
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <Link
               href="/inscription"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm px-6 py-3 shadow-glow transition"
+              className="btn-modern btn-primary inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold text-sm px-6 py-3.5"
             >
               <UserPlus className="h-4 w-4" />
               <span>Créer mon compte gratuitement</span>
             </Link>
             <Link
               href="/connexion"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-sm px-5 py-3 transition"
+              className="btn-modern btn-glass inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold text-sm px-5 py-3.5"
             >
               <LogIn className="h-4 w-4 text-brand-600" />
               <span>Déjà inscrit ? Se connecter</span>
@@ -370,9 +379,9 @@ export default async function DashboardHomePage() {
                     <Link
                       href={`/utilisateurs/${t.id}`}
                       prefetch={false}
-                      className="mt-1 inline-block rounded-lg bg-brand-600 hover:bg-brand-700 px-3 py-1 text-[11px] font-bold text-white"
+                      className="btn-modern btn-primary mt-1 inline-block rounded-xl px-3.5 py-1.5 text-[11px] font-extrabold"
                     >
-                      Profil
+                      Voir profil
                     </Link>
                   </div>
                 </div>

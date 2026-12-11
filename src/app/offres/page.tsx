@@ -565,11 +565,12 @@ function OffresContent() {
 
   return (
     <div className="space-y-4">
-      {/* Header Banner avec les 2 boutons côte à côte : Publier une offre + Publier un besoin */}
-      <div className="rounded-3xl bg-gradient-to-r from-[#095d28] via-[#128a3d] to-[#16a34a] p-4 sm:p-6 text-white shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4 animate-fade-in-up">
-        <div>
+      {/* Header Banner premium avec 2 boutons brillants côte à côte : Publier une offre + Publier un besoin */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#063f1c] via-[#0e7a34] to-[#16a34a] p-4 sm:p-6 text-white shadow-[0_18px_40px_-16px_rgba(6,55,28,0.5)] border border-emerald-300/25 flex flex-col lg:flex-row lg:items-center justify-between gap-4 animate-fade-in-up">
+        <div aria-hidden="true" className="hero-pattern pointer-events-none absolute inset-0 opacity-50" />
+        <div className="relative z-10">
           <h1 className="text-lg sm:text-2xl font-extrabold flex items-center gap-2">
-            <Briefcase className="h-5 w-5 sm:h-6 sm:w-6 shrink-0" />
+            <Briefcase className="h-5 w-5 sm:h-6 sm:w-6 text-amber-300 shrink-0" />
             <span>Offres &amp; Besoins au Sénégal</span>
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-emerald-50/95">
@@ -578,11 +579,11 @@ function OffresContent() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
+        <div className="relative z-10 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => openPublishForm("OFFRE")}
-            className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-md whitespace-nowrap"
+            className="btn-modern btn-gold inline-flex items-center justify-center gap-1.5 rounded-2xl font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-3 whitespace-nowrap"
           >
             <Megaphone className="h-4 w-4 shrink-0" />
             <span>Publier une offre</span>
@@ -590,7 +591,7 @@ function OffresContent() {
           <button
             type="button"
             onClick={() => openPublishForm("BESOIN")}
-            className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-white hover:bg-emerald-50 text-brand-800 font-extrabold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-md whitespace-nowrap"
+            className="btn-modern btn-glass inline-flex items-center justify-center gap-1.5 rounded-2xl font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-3 whitespace-nowrap"
           >
             <PlusCircle className="h-4 w-4 text-brand-600 shrink-0" />
             <span>Publier un besoin</span>
@@ -1331,15 +1332,15 @@ function OffresContent() {
         </div>
       ) : (
         <>
-          {/* Onglets séparés : OFFRES vs BESOINS */}
-          <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-white p-2 border border-slate-200/80 shadow-card">
+          {/* Onglets séparés : OFFRES vs BESOINS — boutons brillants et bien visibles */}
+          <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-white/95 p-2 border border-emerald-900/10 shadow-card">
             <button
               type="button"
               onClick={() => setActiveTab("OFFRE")}
-              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs sm:text-sm font-extrabold transition ${
+              className={`btn-modern flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs sm:text-sm font-extrabold ${
                 activeTab === "OFFRE"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                  ? "btn-gold"
+                  : "bg-slate-50 text-slate-600 hover:bg-amber-50 hover:text-amber-900 border border-slate-200/80"
               }`}
             >
               <Megaphone className="h-4 w-4 shrink-0" />
@@ -1358,10 +1359,10 @@ function OffresContent() {
             <button
               type="button"
               onClick={() => setActiveTab("BESOIN")}
-              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs sm:text-sm font-extrabold transition ${
+              className={`btn-modern flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs sm:text-sm font-extrabold ${
                 activeTab === "BESOIN"
-                  ? "bg-brand-600 text-white shadow-sm"
-                  : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                  ? "btn-primary"
+                  : "bg-slate-50 text-slate-600 hover:bg-emerald-50 hover:text-brand-800 border border-slate-200/80"
               }`}
             >
               <ClipboardList className="h-4 w-4 shrink-0" />
@@ -1369,7 +1370,7 @@ function OffresContent() {
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                   activeTab === "BESOIN"
-                    ? "bg-white/20 text-white"
+                    ? "bg-white/25 text-white"
                     : "bg-slate-200 text-slate-700"
                 }`}
               >
@@ -1458,7 +1459,7 @@ function OffresContent() {
                   <div
                     key={req.id}
                     onClick={() => openDetail(req)}
-                    className="group rounded-2xl bg-white p-3.5 sm:p-5 border border-slate-200/80 hover:border-brand-400 shadow-card hover:shadow-md cursor-pointer transition flex flex-col justify-between gap-2.5"
+                    className="group card-premium rounded-3xl p-3.5 sm:p-5 cursor-pointer flex flex-col justify-between gap-2.5"
                   >
                     <div className="space-y-2.5">
                       {/* 1. EN HAUT : Profil + Nom de l'auteur + badges */}
@@ -1558,23 +1559,23 @@ function OffresContent() {
                       )}
                     </div>
 
-                    {/* 5. EN BAS DE L'IMAGE : 2 lignes de très petits boutons avec CHACUN SON NOM */}
+                    {/* 5. EN BAS DE L'IMAGE : 2 lignes de très beaux petits boutons brillants avec CHACUN SON NOM */}
                     <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
                       {/* Ligne 1 (haut) : 4 boutons compacts avec chacun son nom (J'aime, Signaler, Contacter, Lire) */}
                       <div className="flex items-center gap-1 w-full">
                         <button
                           type="button"
                           onClick={(e) => handleToggleLike(e, req)}
-                          className={`btn-modern inline-flex items-center justify-center gap-1 rounded-lg border font-extrabold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 shrink-0 ${
+                          className={`btn-modern inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 shrink-0 ${
                             req.likedByMe
-                              ? "border-rose-300 bg-rose-50 text-rose-600"
-                              : "border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600"
+                              ? "btn-coral"
+                              : "border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-600"
                           }`}
                           title={req.likedByMe ? "Retirer mon J'aime" : "Aimer cette publication"}
                         >
                           <Heart
                             className={`h-3 w-3 shrink-0 ${
-                              req.likedByMe ? "fill-rose-500 text-rose-500" : ""
+                              req.likedByMe ? "fill-white text-white" : "text-rose-500"
                             }`}
                           />
                           <span>J&apos;aime</span>
@@ -1585,10 +1586,10 @@ function OffresContent() {
                           <button
                             type="button"
                             onClick={(e) => openReportModal(e, req)}
-                            className="btn-modern inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 font-bold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 shrink-0"
+                            className="btn-modern inline-flex items-center justify-center gap-0.5 rounded-xl border border-amber-200/90 bg-amber-50/80 hover:bg-amber-100 text-amber-900 font-extrabold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 shrink-0"
                             title="Signaler cette publication"
                           >
-                            <Flag className="h-3 w-3 shrink-0" />
+                            <Flag className="h-3 w-3 text-amber-600 shrink-0" />
                             <span>Signaler</span>
                           </button>
                         )}
@@ -1600,30 +1601,28 @@ function OffresContent() {
                               href={`/messages?peerId=${req.authorId}`}
                               prefetch={false}
                               onClick={(e) => e.stopPropagation()}
-                              className="btn-modern flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 shadow-xs whitespace-nowrap"
+                              className="btn-modern btn-primary flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 whitespace-nowrap"
                             >
                               <MessageSquare className="h-3 w-3 shrink-0" />
                               <span className="truncate">Contacter</span>
                             </Link>
                           )}
 
-                        <span className="inline-flex items-center justify-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 group-hover:bg-brand-50 group-hover:border-brand-200 text-slate-700 group-hover:text-brand-800 font-bold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 transition shrink-0 ml-auto">
+                        <span className="btn-modern btn-glass inline-flex items-center justify-center gap-0.5 rounded-xl font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 shrink-0 ml-auto">
                           <span>Lire</span>
                           <ChevronRight className="h-3 w-3 shrink-0" />
                         </span>
                       </div>
 
-                      {/* Ligne 2 (bas) : 3 très petits boutons d'action avec chacun son nom (Terminé, Modifier, Supprimer) */}
+                      {/* Ligne 2 (bas) : 3 très beaux petits boutons brillants avec chacun son nom (Terminé, Modifier, Supprimer) */}
                       {user && (user.id === req.authorId || user.isAdmin) && (
                         <div className="grid grid-cols-3 gap-1.5 w-full">
                           <button
                             type="button"
                             disabled={togglingStatusId === req.id}
                             onClick={(e) => handleToggleStatus(e, req)}
-                            className={`btn-modern inline-flex items-center justify-center gap-1 rounded-lg border font-extrabold text-[10px] px-1.5 py-1.5 truncate ${
-                              req.status === "CLOSED"
-                                ? "border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-brand-800"
-                                : "border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900"
+                            className={`btn-modern inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] px-1.5 py-1.5 truncate ${
+                              req.status === "CLOSED" ? "btn-primary" : "btn-gold"
                             }`}
                             title={
                               req.status === "CLOSED"
@@ -1647,7 +1646,7 @@ function OffresContent() {
                           <button
                             type="button"
                             onClick={(e) => openEditForm(req, e)}
-                            className="btn-modern inline-flex items-center justify-center gap-1 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 font-extrabold text-[10px] px-1.5 py-1.5 truncate"
+                            className="btn-modern btn-ocean inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] px-1.5 py-1.5 truncate"
                             title="Modifier la publication"
                           >
                             <Pencil className="h-3 w-3 shrink-0" />
@@ -1658,7 +1657,7 @@ function OffresContent() {
                             type="button"
                             disabled={deletingId === req.id}
                             onClick={(e) => handleDeleteRequest(e, req)}
-                            className="btn-modern inline-flex items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-[10px] px-1.5 py-1.5 truncate"
+                            className="btn-modern btn-coral inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] px-1.5 py-1.5 truncate"
                             title="Supprimer la publication"
                           >
                             <Trash2 className="h-3 w-3 shrink-0" />

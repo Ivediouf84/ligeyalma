@@ -432,7 +432,7 @@ export default function InscriptionPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm py-3 shadow-glow transition"
+          className="btn-modern btn-primary w-full inline-flex items-center justify-center gap-2 rounded-2xl disabled:opacity-55 font-extrabold text-sm py-3.5"
         >
           <UserPlus className="h-4 w-4" />
           <span>{loading ? "Création du compte..." : "Créer mon compte Ligéyalma"}</span>

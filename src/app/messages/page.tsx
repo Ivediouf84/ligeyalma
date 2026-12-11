@@ -613,10 +613,10 @@ function MessagesContent() {
                       setReviewError(null);
                       setShowReviewModal(true);
                     }}
-                    className="btn-modern inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900"
+                    className="btn-modern btn-gold inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold"
                     title={`Noter ${activePeer.fullName}`}
                   >
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                    <Star className="h-3.5 w-3.5 fill-slate-900 text-slate-900" />
                     <span>Noter</span>
                   </button>
                 )}
@@ -805,7 +805,7 @@ function MessagesContent() {
               <button
                 type="submit"
                 disabled={!text.trim() || !activePeer}
-                className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#128a3d] to-[#16a34a] hover:from-[#0f7432] hover:to-[#15803d] disabled:opacity-45 text-white font-extrabold text-sm px-4 py-2.5 shadow-sm shrink-0"
+                className="btn-modern btn-primary inline-flex items-center justify-center gap-1.5 rounded-2xl disabled:opacity-45 font-extrabold text-sm px-4 py-2.5 shrink-0"
               >
                 <Send className="h-4 w-4" />
                 <span className="hidden sm:inline">Envoyer</span>
