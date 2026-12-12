@@ -77,6 +77,7 @@ interface AuthContextValue {
   unreadMessages: number;
   pendingProposals: number;
   unreadLikes: number;
+  unreadDomainListings: number;
   favoritesCount: number;
   quota: QuotaInfo | null;
   notificationPermission: PushPermState;
@@ -93,6 +94,7 @@ const AuthContext = createContext<AuthContextValue>({
   unreadMessages: 0,
   pendingProposals: 0,
   unreadLikes: 0,
+  unreadDomainListings: 0,
   favoritesCount: 0,
   quota: null,
   notificationPermission: "unsupported",
@@ -211,12 +213,14 @@ export function AuthProvider({
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [pendingProposals, setPendingProposals] = useState(0);
   const [unreadLikes, setUnreadLikes] = useState(0);
+  const [unreadDomainListings, setUnreadDomainListings] = useState(0);
   const [favoritesCount, setFavoritesCount] = useState(0);
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<PushPermState>("unsupported");
 
   const lastNotifiedMsgIdRef = useRef<string | null>(null);
+  const lastNotifiedDomainIdRef = useRef<string | null>(null);
   const initialUnreadPollDoneRef = useRef(false);
 
   // Immediately hydrate cached user profile at t=0ms ONLY when server confirmed a valid session cookie
@@ -243,6 +247,7 @@ export function AuthProvider({
       setUnreadMessages(data.unreadMessages || 0);
       setPendingProposals(data.pendingProposals || 0);
       setUnreadLikes(data.unreadLikes || 0);
+      setUnreadDomainListings(data.unreadDomainListings || 0);
       setFavoritesCount(data.favoritesCount || 0);
       setQuota(data.quota || null);
     } catch {
@@ -266,17 +271,19 @@ export function AuthProvider({
     }
   }, []);
 
-  // Keep App Icon Badge + Browser Tab Title in sync with unreadMessages + pendingProposals + unreadLikes
+  // Keep App Icon Badge + Browser Tab Title in sync with all unread alerts
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const totalAlerts = user ? unreadMessages + pendingProposals + unreadLikes : 0;
+    const totalAlerts = user
+      ? unreadMessages + pendingProposals + unreadLikes + unreadDomainListings
+      : 0;
     syncAppBadge(totalAlerts);
     if (user && totalAlerts > 0) {
       document.title = `(${totalAlerts}) Nouvelle alerte — Ligéyalma`;
     } else {
       document.title = BASE_DOC_TITLE;
     }
-  }, [user, unreadMessages, pendingProposals, unreadLikes]);
+  }, [user, unreadMessages, pendingProposals, unreadLikes, unreadDomainListings]);
 
   // Auto-register Web Push subscription whenever user is logged in and permission is already granted
   useEffect(() => {
@@ -305,6 +312,7 @@ export function AuthProvider({
     if (!user?.id) {
       initialUnreadPollDoneRef.current = false;
       lastNotifiedMsgIdRef.current = null;
+      lastNotifiedDomainIdRef.current = null;
       return;
     }
 
@@ -317,11 +325,21 @@ export function AuthProvider({
           unreadMessages?: number;
           pendingProposals?: number;
           unreadLikes?: number;
+          unreadDomainListings?: number;
           latestUnread?: {
             id: string;
             senderId: string;
             senderName: string;
             preview: string;
+          } | null;
+          latestDomainAlert?: {
+            id: string;
+            requestId: string;
+            kind: string;
+            title: string;
+            category: string;
+            city: string;
+            authorName: string;
           } | null;
         };
         const count = Number(data.unreadMessages) || 0;
@@ -331,6 +349,9 @@ export function AuthProvider({
         }
         if (typeof data.unreadLikes === "number") {
           setUnreadLikes(data.unreadLikes);
+        }
+        if (typeof data.unreadDomainListings === "number") {
+          setUnreadDomainListings(data.unreadDomainListings);
         }
 
         const latest = data.latestUnread;
@@ -358,6 +379,43 @@ export function AuthProvider({
                   tag: `ligeyalma-msg-${latest.senderId}`,
                   data: { url: `/messages?peerId=${encodeURIComponent(latest.senderId)}` },
                 });
+              }
+            } catch {
+              // ignore if SW notification unavailable
+            }
+          }
+        }
+
+        const latestDomain = data.latestDomainAlert;
+        if (latestDomain && latestDomain.id) {
+          const isBrandNewDomain =
+            initialUnreadPollDoneRef.current &&
+            lastNotifiedDomainIdRef.current !== latestDomain.id;
+          lastNotifiedDomainIdRef.current = latestDomain.id;
+
+          if (
+            isBrandNewDomain &&
+            typeof window !== "undefined" &&
+            "Notification" in window &&
+            Notification.permission === "granted" &&
+            !window.location.pathname.startsWith("/offres")
+          ) {
+            try {
+              const reg = await navigator.serviceWorker?.getRegistration();
+              if (reg) {
+                const isOffer = latestDomain.kind === "OFFRE";
+                await reg.showNotification(
+                  isOffer
+                    ? `Nouvelle offre • ${latestDomain.category}`
+                    : `Nouveau besoin • ${latestDomain.category}`,
+                  {
+                    body: `${latestDomain.title} (${latestDomain.city}) — par ${latestDomain.authorName}`,
+                    icon: "/icons/icon-192.png?v=3",
+                    badge: "/icons/icon-192.png?v=3",
+                    tag: `ligeyalma-listing-${latestDomain.requestId}`,
+                    data: { url: `/offres?selected=${encodeURIComponent(latestDomain.requestId)}` },
+                  }
+                );
               }
             } catch {
               // ignore if SW notification unavailable
@@ -461,6 +519,7 @@ export function AuthProvider({
     setUnreadMessages(0);
     setPendingProposals(0);
     setUnreadLikes(0);
+    setUnreadDomainListings(0);
     setFavoritesCount(0);
     setQuota(null);
   }, []);
@@ -476,6 +535,7 @@ export function AuthProvider({
         unreadMessages,
         pendingProposals,
         unreadLikes,
+        unreadDomainListings,
         favoritesCount,
         quota,
         notificationPermission,

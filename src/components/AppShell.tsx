@@ -40,6 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     unreadMessages,
     pendingProposals,
     unreadLikes,
+    unreadDomainListings,
     favoritesCount,
     quota,
     notificationPermission,
@@ -91,7 +92,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       href: "/offres",
       label: "Offres & Besoins",
       icon: Briefcase,
-      badge: pendingProposals + unreadLikes > 0 ? pendingProposals + unreadLikes : undefined,
+      badge:
+        pendingProposals + unreadLikes + unreadDomainListings > 0
+          ? pendingProposals + unreadLikes + unreadDomainListings
+          : undefined,
     },
     { href: "/matching", label: "Matching IA", icon: Sparkles },
     {
@@ -178,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
 
             {isAuthenticated && (() => {
-              const offresAlerts = pendingProposals + unreadLikes;
+              const offresAlerts = pendingProposals + unreadLikes + unreadDomainListings;
               const totalAlerts = unreadMessages + offresAlerts;
               const bellHref =
                 unreadMessages > 0 ? "/messages" : offresAlerts > 0 ? "/offres" : "/messages";
@@ -193,8 +197,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   }`}
                   title={
                     totalAlerts > 0
-                      ? `${unreadMessages} message(s) • ${pendingProposals} devis • ${unreadLikes} J'aime`
-                      : "Messages, devis, J'aime et notifications"
+                      ? `${unreadMessages} message(s) • ${pendingProposals} devis • ${unreadLikes} J'aime • ${unreadDomainListings} nouvelle(s) annonce(s)`
+                      : "Messages, devis, J'aime, offres & besoins"
                   }
                 >
                   <Bell className={`h-5 w-5 ${totalAlerts > 0 ? "animate-bounce" : ""}`} />
@@ -486,7 +490,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href: "/offres",
               label: "Offres",
               icon: Briefcase,
-              badge: pendingProposals + unreadLikes > 0 ? pendingProposals + unreadLikes : undefined,
+              badge:
+                pendingProposals + unreadLikes + unreadDomainListings > 0
+                  ? pendingProposals + unreadLikes + unreadDomainListings
+                  : undefined,
             },
             {
               href: "/messages",

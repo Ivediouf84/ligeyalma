@@ -19,6 +19,8 @@ export async function GET() {
           user: null,
           unreadMessages: 0,
           pendingProposals: 0,
+          unreadLikes: 0,
+          unreadDomainListings: 0,
           favoritesCount: 0,
           quota: null,
         },
@@ -30,7 +32,14 @@ export async function GET() {
     // (Note: getCurrentUser() already updates lastSeenAt non-blocking at most once per minute)
     await renewSessionCookieIfNeeded(user.id);
 
-    const [unreadMessages, pendingProposals, unreadLikes, favoritesCount, quota] = await Promise.all([
+    const [
+      unreadMessages,
+      pendingProposals,
+      unreadLikes,
+      unreadDomainListings,
+      favoritesCount,
+      quota,
+    ] = await Promise.all([
       prisma.message.count({
         where: { receiverId: user.id, isRead: false },
       }),
@@ -49,6 +58,14 @@ export async function GET() {
           },
         })
         .catch(() => 0),
+      prisma.listingNotification
+        .count({
+          where: {
+            userId: user.id,
+            seen: false,
+          },
+        })
+        .catch(() => 0),
       prisma.favorite.count({ where: { userId: user.id } }),
       getUserQuotaStatus(user.id, user.plan),
     ]);
@@ -60,6 +77,7 @@ export async function GET() {
       unreadMessages,
       pendingProposals,
       unreadLikes,
+      unreadDomainListings,
       favoritesCount,
       quota,
     });

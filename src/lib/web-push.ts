@@ -26,27 +26,36 @@ export async function sendUserPushNotification(params: {
   try {
     if (!ensureVapidConfigured()) return;
 
-    const [subs, unreadMessages, pendingProposals, unreadLikes] = await Promise.all([
-      prisma.pushSubscription.findMany({
-        where: { userId: params.receiverId },
-        select: { id: true, endpoint: true, p256dh: true, auth: true },
-      }),
-      prisma.message.count({
-        where: { receiverId: params.receiverId, isRead: false },
-      }),
-      prisma.proposal.count({
-        where: { request: { authorId: params.receiverId }, status: "PENDING" },
-      }),
-      prisma.listingLike
-        .count({
-          where: {
-            request: { authorId: params.receiverId },
-            userId: { not: params.receiverId },
-            seenByAuthor: false,
-          },
-        })
-        .catch(() => 0),
-    ]);
+    const [subs, unreadMessages, pendingProposals, unreadLikes, unreadDomainListings] =
+      await Promise.all([
+        prisma.pushSubscription.findMany({
+          where: { userId: params.receiverId },
+          select: { id: true, endpoint: true, p256dh: true, auth: true },
+        }),
+        prisma.message.count({
+          where: { receiverId: params.receiverId, isRead: false },
+        }),
+        prisma.proposal.count({
+          where: { request: { authorId: params.receiverId }, status: "PENDING" },
+        }),
+        prisma.listingLike
+          .count({
+            where: {
+              request: { authorId: params.receiverId },
+              userId: { not: params.receiverId },
+              seenByAuthor: false,
+            },
+          })
+          .catch(() => 0),
+        prisma.listingNotification
+          .count({
+            where: {
+              userId: params.receiverId,
+              seen: false,
+            },
+          })
+          .catch(() => 0),
+      ]);
 
     if (subs.length === 0) return;
 
@@ -57,7 +66,7 @@ export async function sendUserPushNotification(params: {
       title: params.title,
       body: preview,
       url: params.url,
-      unreadCount: unreadMessages + pendingProposals + unreadLikes,
+      unreadCount: unreadMessages + pendingProposals + unreadLikes + unreadDomainListings,
       tag: params.tag,
     });
 
@@ -106,4 +115,69 @@ export async function sendMessagePushNotification(params: {
     url: `/messages?peerId=${encodeURIComponent(params.senderId)}`,
     tag: `ligeyalma-msg-${params.senderId}`,
   });
+}
+
+export async function sendBulkPushNotifications(params: {
+  receiverIds: string[];
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}) {
+  try {
+    if (params.receiverIds.length === 0 || !ensureVapidConfigured()) return;
+
+    const subs = await prisma.pushSubscription.findMany({
+      where: { userId: { in: params.receiverIds } },
+      select: { id: true, userId: true, endpoint: true, p256dh: true, auth: true },
+    });
+
+    if (subs.length === 0) return;
+
+    const preview =
+      params.body.length > 120 ? `${params.body.slice(0, 117)}...` : params.body;
+
+    const expiredIds: string[] = [];
+    const CHUNK_SIZE = 20;
+
+    for (let i = 0; i < subs.length; i += CHUNK_SIZE) {
+      const chunk = subs.slice(i, i + CHUNK_SIZE);
+      await Promise.all(
+        chunk.map(async (sub) => {
+          try {
+            const payload = JSON.stringify({
+              title: params.title,
+              body: preview,
+              url: params.url,
+              unreadCount: 1,
+              tag: params.tag,
+            });
+            await webpush.sendNotification(
+              {
+                endpoint: sub.endpoint,
+                keys: { p256dh: sub.p256dh, auth: sub.auth },
+              },
+              payload,
+              { TTL: 60 * 60 * 12 }
+            );
+          } catch (err: unknown) {
+            const statusCode = (err as { statusCode?: number })?.statusCode;
+            if (statusCode === 404 || statusCode === 410) {
+              expiredIds.push(sub.id);
+            }
+          }
+        })
+      );
+    }
+
+    if (expiredIds.length > 0) {
+      await prisma.pushSubscription
+        .deleteMany({
+          where: { id: { in: expiredIds } },
+        })
+        .catch(() => {});
+    }
+  } catch (error) {
+    console.error("sendBulkPushNotifications error:", error);
+  }
 }

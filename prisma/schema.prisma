@@ -49,8 +49,9 @@ model User {
   pushSubscriptions  PushSubscription[]  @relation("UserPushSubscriptions")
   listingReports     ListingReport[]     @relation("UserListingReports")
   listingLikes       ListingLike[]       @relation("UserListingLikes")
-  userReportsGiven   UserReport[]        @relation("UserReportsGiven")
-  userReportsReceived UserReport[]       @relation("UserReportsReceived")
+  userReportsGiven     UserReport[]          @relation("UserReportsGiven")
+  userReportsReceived  UserReport[]          @relation("UserReportsReceived")
+  listingNotifications ListingNotification[] @relation("UserListingNotifications")
 }
 
 model TalentProfile {
@@ -116,9 +117,10 @@ model ServiceRequest {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  proposals Proposal[]
-  reports   ListingReport[]
-  likes     ListingLike[]
+  proposals     Proposal[]
+  reports       ListingReport[]
+  likes         ListingLike[]
+  notifications ListingNotification[]
 }
 
 model Proposal {
@@ -284,4 +286,19 @@ model UserReport {
 
   @@unique([reportedUserId, reporterId])
   @@index([status, createdAt])
+}
+
+model ListingNotification {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation("UserListingNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  requestId String
+  request   ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  kind      String         @default("BESOIN") // BESOIN | OFFRE
+  seen      Boolean        @default(false)
+  createdAt DateTime       @default(now())
+
+  @@unique([userId, requestId])
+  @@index([userId, seen, createdAt])
+  @@index([requestId])
 }

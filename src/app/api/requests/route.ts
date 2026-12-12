@@ -16,6 +16,7 @@ import {
   isValidUploadedImage,
 } from "@/lib/security";
 import { isUserConnected } from "@/lib/presence";
+import { notifyDomainUsersForListing } from "@/lib/domain-notifications";
 
 function parseFiniteFloat(raw: string | null, fallback: number, min: number, max: number): number {
   const n = parseFloat(raw || "");
@@ -45,15 +46,26 @@ export async function GET(req: Request) {
 
     if (markLikesRead) {
       after(async () => {
-        await prisma.listingLike
-          .updateMany({
-            where: {
-              request: { authorId: currentUser.id },
-              seenByAuthor: false,
-            },
-            data: { seenByAuthor: true },
-          })
-          .catch(() => {});
+        await Promise.all([
+          prisma.listingLike
+            .updateMany({
+              where: {
+                request: { authorId: currentUser.id },
+                seenByAuthor: false,
+              },
+              data: { seenByAuthor: true },
+            })
+            .catch(() => {}),
+          prisma.listingNotification
+            .updateMany({
+              where: {
+                userId: currentUser.id,
+                seen: false,
+              },
+              data: { seen: true },
+            })
+            .catch(() => {}),
+        ]);
       });
     }
 
@@ -292,6 +304,19 @@ export async function POST(req: Request) {
         { status: 402 }
       );
     }
+
+    after(() =>
+      notifyDomainUsersForListing({
+        requestId: txResult.created.id,
+        authorId: user.id,
+        authorName: user.fullName,
+        kind: d.kind,
+        title: txResult.created.title,
+        category: txResult.created.category,
+        city: txResult.created.city,
+        neighborhood: txResult.created.neighborhood,
+      })
+    );
 
     return NextResponse.json({ request: txResult.created }, { status: 201 });
   } catch (error) {

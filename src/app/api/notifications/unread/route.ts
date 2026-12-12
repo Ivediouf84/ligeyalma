@@ -7,12 +7,26 @@ export async function GET() {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json(
-        { unreadMessages: 0, pendingProposals: 0, unreadLikes: 0, latestUnread: null },
+        {
+          unreadMessages: 0,
+          pendingProposals: 0,
+          unreadLikes: 0,
+          unreadDomainListings: 0,
+          latestUnread: null,
+          latestDomainAlert: null,
+        },
         { headers: { "Cache-Control": "private, no-store" } }
       );
     }
 
-    const [unreadMessages, pendingProposals, unreadLikes, latest] = await Promise.all([
+    const [
+      unreadMessages,
+      pendingProposals,
+      unreadLikes,
+      unreadDomainListings,
+      latest,
+      latestDomain,
+    ] = await Promise.all([
       prisma.message.count({
         where: { receiverId: user.id, isRead: false },
       }),
@@ -31,6 +45,14 @@ export async function GET() {
           },
         })
         .catch(() => 0),
+      prisma.listingNotification
+        .count({
+          where: {
+            userId: user.id,
+            seen: false,
+          },
+        })
+        .catch(() => 0),
       prisma.message.findFirst({
         where: { receiverId: user.id, isRead: false },
         orderBy: { createdAt: "desc" },
@@ -42,6 +64,26 @@ export async function GET() {
           sender: { select: { fullName: true } },
         },
       }),
+      prisma.listingNotification
+        .findFirst({
+          where: { userId: user.id, seen: false },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            requestId: true,
+            kind: true,
+            createdAt: true,
+            request: {
+              select: {
+                title: true,
+                category: true,
+                city: true,
+                author: { select: { fullName: true } },
+              },
+            },
+          },
+        })
+        .catch(() => null),
     ]);
 
     return NextResponse.json(
@@ -49,6 +91,7 @@ export async function GET() {
         unreadMessages,
         pendingProposals,
         unreadLikes,
+        unreadDomainListings,
         latestUnread: latest
           ? {
               id: latest.id,
@@ -58,12 +101,31 @@ export async function GET() {
               createdAt: latest.createdAt,
             }
           : null,
+        latestDomainAlert: latestDomain
+          ? {
+              id: latestDomain.id,
+              requestId: latestDomain.requestId,
+              kind: latestDomain.kind,
+              title: latestDomain.request.title,
+              category: latestDomain.request.category,
+              city: latestDomain.request.city,
+              authorName: latestDomain.request.author.fullName,
+              createdAt: latestDomain.createdAt,
+            }
+          : null,
       },
       { headers: { "Cache-Control": "private, no-store" } }
     );
   } catch {
     return NextResponse.json(
-      { unreadMessages: 0, pendingProposals: 0, unreadLikes: 0, latestUnread: null },
+      {
+        unreadMessages: 0,
+        pendingProposals: 0,
+        unreadLikes: 0,
+        unreadDomainListings: 0,
+        latestUnread: null,
+        latestDomainAlert: null,
+      },
       { status: 500, headers: { "Cache-Control": "private, no-store" } }
     );
   }

@@ -105,12 +105,14 @@ function normalizeKind(kind?: string): "OFFRE" | "BESOIN" {
 
 function OffresContent() {
   const searchParams = useSearchParams();
-  const { user, quota, unreadLikes, refreshUser } = useAuth();
+  const { user, quota, unreadLikes, unreadDomainListings, refreshUser } = useAuth();
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const refreshUserRef = useRef(refreshUser);
   refreshUserRef.current = refreshUser;
   const unreadLikesRef = useRef(unreadLikes);
   unreadLikesRef.current = unreadLikes;
+  const unreadDomainRef = useRef(unreadDomainListings);
+  unreadDomainRef.current = unreadDomainListings;
 
   const initialPublier = searchParams.get("publier");
   const initialTabParam = (searchParams.get("tab") || "").toUpperCase();
@@ -184,7 +186,7 @@ function OffresContent() {
         const data = await res.json();
         const list: RequestItem[] = data.requests || [];
         setRequests(list);
-        if (unreadLikesRef.current > 0) {
+        if (unreadLikesRef.current > 0 || unreadDomainRef.current > 0) {
           refreshUserRef.current();
         }
         if (initialSelected) {
