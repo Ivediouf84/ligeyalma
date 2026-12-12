@@ -18,6 +18,7 @@ import {
   X,
   Check,
   MessageCircle,
+  Phone,
 } from "lucide-react";
 import { formatFCFA } from "@/lib/senegal";
 import { useAuth } from "@/components/AuthContext";
@@ -321,15 +322,25 @@ export default function UserProfileDetailPage() {
             </div>
 
             {user && user.id !== profile.id && (
-              <div className="flex items-center justify-center sm:justify-end gap-2 w-full md:w-auto">
+              <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 w-full md:w-auto">
                 <Link
                   href={`/messages?peerId=${profile.id}`}
                   prefetch={false}
-                  className="btn-modern flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0b6b2e] hover:bg-[#095926] text-white font-extrabold text-xs sm:text-sm px-5 py-3 shadow-[0_6px_14px_-5px_rgba(11,107,46,0.5),inset_0_1px_0_rgba(255,255,255,0.22)]"
+                  className="btn-modern whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#0b6b2e] hover:bg-[#095926] text-white font-extrabold text-xs sm:text-sm px-4 sm:px-5 py-3 shadow-[0_6px_14px_-5px_rgba(11,107,46,0.5),inset_0_1px_0_rgba(255,255,255,0.22)] shrink-0"
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" />
                   <span>Contacter</span>
                 </Link>
+                {profile.phone && (
+                  <a
+                    href={`tel:${profile.phone.replace(/[^\d+]/g, "")}`}
+                    className="btn-modern whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] border border-[#0b6b2e]/25 text-[#0b5d2a] font-extrabold text-xs sm:text-sm px-4 py-3 shrink-0"
+                    title={`Appeler ${profile.phone}`}
+                  >
+                    <Phone className="h-4 w-4 text-[#0b6b2e] shrink-0" />
+                    <span>Appeler</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -338,7 +349,7 @@ export default function UserProfileDetailPage() {
                     setReportDetails("");
                     setShowReportModal(true);
                   }}
-                  className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#fdecef] hover:bg-[#fbd5dc] text-[#b91c3c] font-extrabold text-xs sm:text-sm px-4 py-3 shrink-0"
+                  className="btn-modern whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#fdecef] hover:bg-[#fbd5dc] text-[#b91c3c] font-extrabold text-xs sm:text-sm px-4 py-3 shrink-0"
                   title={`Signaler le profil de ${profile.fullName}`}
                 >
                   <Flag className="h-4 w-4 text-[#b91c3c] shrink-0" />

@@ -30,7 +30,7 @@ export async function GET() {
     // (Note: getCurrentUser() already updates lastSeenAt non-blocking at most once per minute)
     await renewSessionCookieIfNeeded(user.id);
 
-    const [unreadMessages, pendingProposals, favoritesCount, quota] = await Promise.all([
+    const [unreadMessages, pendingProposals, unreadLikes, favoritesCount, quota] = await Promise.all([
       prisma.message.count({
         where: { receiverId: user.id, isRead: false },
       }),
@@ -40,6 +40,15 @@ export async function GET() {
           status: "PENDING",
         },
       }),
+      prisma.listingLike
+        .count({
+          where: {
+            request: { authorId: user.id },
+            userId: { not: user.id },
+            seenByAuthor: false,
+          },
+        })
+        .catch(() => 0),
       prisma.favorite.count({ where: { userId: user.id } }),
       getUserQuotaStatus(user.id, user.plan),
     ]);
@@ -50,6 +59,7 @@ export async function GET() {
       user: { ...safeUser, isAdmin: strictIsAdmin },
       unreadMessages,
       pendingProposals,
+      unreadLikes,
       favoritesCount,
       quota,
     });

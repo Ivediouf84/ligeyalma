@@ -76,6 +76,7 @@ interface AuthContextValue {
   loading: boolean;
   unreadMessages: number;
   pendingProposals: number;
+  unreadLikes: number;
   favoritesCount: number;
   quota: QuotaInfo | null;
   notificationPermission: PushPermState;
@@ -91,6 +92,7 @@ const AuthContext = createContext<AuthContextValue>({
   loading: true,
   unreadMessages: 0,
   pendingProposals: 0,
+  unreadLikes: 0,
   favoritesCount: 0,
   quota: null,
   notificationPermission: "unsupported",
@@ -208,6 +210,7 @@ export function AuthProvider({
   const [loading, setLoading] = useState(initialAuthenticated);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [pendingProposals, setPendingProposals] = useState(0);
+  const [unreadLikes, setUnreadLikes] = useState(0);
   const [favoritesCount, setFavoritesCount] = useState(0);
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
   const [notificationPermission, setNotificationPermission] =
@@ -239,6 +242,7 @@ export function AuthProvider({
       writeCachedUserSnapshot(nextUser);
       setUnreadMessages(data.unreadMessages || 0);
       setPendingProposals(data.pendingProposals || 0);
+      setUnreadLikes(data.unreadLikes || 0);
       setFavoritesCount(data.favoritesCount || 0);
       setQuota(data.quota || null);
     } catch {
@@ -262,17 +266,17 @@ export function AuthProvider({
     }
   }, []);
 
-  // Keep App Icon Badge + Browser Tab Title in sync with unreadMessages + pendingProposals
+  // Keep App Icon Badge + Browser Tab Title in sync with unreadMessages + pendingProposals + unreadLikes
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const totalAlerts = user ? unreadMessages + pendingProposals : 0;
+    const totalAlerts = user ? unreadMessages + pendingProposals + unreadLikes : 0;
     syncAppBadge(totalAlerts);
     if (user && totalAlerts > 0) {
       document.title = `(${totalAlerts}) Nouvelle alerte — Ligéyalma`;
     } else {
       document.title = BASE_DOC_TITLE;
     }
-  }, [user, unreadMessages, pendingProposals]);
+  }, [user, unreadMessages, pendingProposals, unreadLikes]);
 
   // Auto-register Web Push subscription whenever user is logged in and permission is already granted
   useEffect(() => {
@@ -312,6 +316,7 @@ export function AuthProvider({
         const data = (await res.json()) as {
           unreadMessages?: number;
           pendingProposals?: number;
+          unreadLikes?: number;
           latestUnread?: {
             id: string;
             senderId: string;
@@ -323,6 +328,9 @@ export function AuthProvider({
         setUnreadMessages(count);
         if (typeof data.pendingProposals === "number") {
           setPendingProposals(data.pendingProposals);
+        }
+        if (typeof data.unreadLikes === "number") {
+          setUnreadLikes(data.unreadLikes);
         }
 
         const latest = data.latestUnread;
@@ -452,6 +460,7 @@ export function AuthProvider({
     setUser(null);
     setUnreadMessages(0);
     setPendingProposals(0);
+    setUnreadLikes(0);
     setFavoritesCount(0);
     setQuota(null);
   }, []);
@@ -466,6 +475,7 @@ export function AuthProvider({
         loading,
         unreadMessages,
         pendingProposals,
+        unreadLikes,
         favoritesCount,
         quota,
         notificationPermission,

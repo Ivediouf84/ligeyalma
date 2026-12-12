@@ -259,12 +259,13 @@ model ListingReport {
 }
 
 model ListingLike {
-  id        String         @id @default(cuid())
-  requestId String
-  request   ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User           @relation("UserListingLikes", fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime       @default(now())
+  id           String         @id @default(cuid())
+  requestId    String
+  request      ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User           @relation("UserListingLikes", fields: [userId], references: [id], onDelete: Cascade)
+  seenByAuthor Boolean        @default(false)
+  createdAt    DateTime       @default(now())
 
   @@unique([requestId, userId])
   @@index([requestId])

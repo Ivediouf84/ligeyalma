@@ -60,6 +60,13 @@ interface ProposalItem {
   };
 }
 
+interface LikerInfo {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  city: string;
+}
+
 interface RequestItem {
   id: string;
   authorId: string;
@@ -77,6 +84,7 @@ interface RequestItem {
   status: string;
   likesCount?: number;
   likedByMe?: boolean;
+  likedBy?: LikerInfo[];
   distanceKm: number;
   createdAt: string;
   author: {
@@ -97,8 +105,12 @@ function normalizeKind(kind?: string): "OFFRE" | "BESOIN" {
 
 function OffresContent() {
   const searchParams = useSearchParams();
-  const { user, quota, refreshUser } = useAuth();
+  const { user, quota, unreadLikes, refreshUser } = useAuth();
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const refreshUserRef = useRef(refreshUser);
+  refreshUserRef.current = refreshUser;
+  const unreadLikesRef = useRef(unreadLikes);
+  unreadLikesRef.current = unreadLikes;
 
   const initialPublier = searchParams.get("publier");
   const initialTabParam = (searchParams.get("tab") || "").toUpperCase();
@@ -139,6 +151,7 @@ function OffresContent() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingStatusId, setTogglingStatusId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [likersModalItem, setLikersModalItem] = useState<RequestItem | null>(null);
 
   // Full Detail View state (null = show List, string = show Detail with Back button)
   const [detailId, setDetailId] = useState<string | null>(initialSelected);
@@ -159,6 +172,7 @@ function OffresContent() {
           lng: String(loc.lng),
           radiusKm: String(radiusKm),
           category,
+          markLikesRead: "1",
         });
         if (q.trim()) params.set("q", q.trim());
 
@@ -170,6 +184,9 @@ function OffresContent() {
         const data = await res.json();
         const list: RequestItem[] = data.requests || [];
         setRequests(list);
+        if (unreadLikesRef.current > 0) {
+          refreshUserRef.current();
+        }
         if (initialSelected) {
           const found = list.find((r) => r.id === initialSelected);
           if (found) {
@@ -378,7 +395,7 @@ function OffresContent() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  // Instant optimistic J'aime toggle on Offers & Needs
+  // Instant optimistic J'aime toggle on Offers & Needs (updates counter + likers names list immediately)
   const handleToggleLike = async (e: React.MouseEvent, item: RequestItem) => {
     e.stopPropagation();
     if (!user) {
@@ -387,12 +404,24 @@ function OffresContent() {
     }
     const prevLiked = Boolean(item.likedByMe);
     const prevCount = item.likesCount ?? 0;
+    const prevLikers = item.likedBy || [];
     const nextLiked = !prevLiked;
     const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+    const meAsLiker: LikerInfo = {
+      id: user.id,
+      fullName: user.fullName,
+      avatarUrl: user.avatarUrl,
+      city: user.city,
+    };
+    const nextLikers = nextLiked
+      ? [meAsLiker, ...prevLikers.filter((l) => l.id !== user.id)]
+      : prevLikers.filter((l) => l.id !== user.id);
 
     setRequests((prev) =>
       prev.map((r) =>
-        r.id === item.id ? { ...r, likedByMe: nextLiked, likesCount: nextCount } : r
+        r.id === item.id
+          ? { ...r, likedByMe: nextLiked, likesCount: nextCount, likedBy: nextLikers }
+          : r
       )
     );
 
@@ -403,7 +432,9 @@ function OffresContent() {
       if (!res.ok) {
         setRequests((prev) =>
           prev.map((r) =>
-            r.id === item.id ? { ...r, likedByMe: prevLiked, likesCount: prevCount } : r
+            r.id === item.id
+              ? { ...r, likedByMe: prevLiked, likesCount: prevCount, likedBy: prevLikers }
+              : r
           )
         );
         return;
@@ -417,6 +448,7 @@ function OffresContent() {
                 likedByMe: Boolean(data.liked),
                 likesCount:
                   typeof data.likesCount === "number" ? data.likesCount : nextCount,
+                likedBy: Array.isArray(data.likedBy) ? data.likedBy : nextLikers,
               }
             : r
         )
@@ -424,7 +456,9 @@ function OffresContent() {
     } catch {
       setRequests((prev) =>
         prev.map((r) =>
-          r.id === item.id ? { ...r, likedByMe: prevLiked, likesCount: prevCount } : r
+          r.id === item.id
+            ? { ...r, likedByMe: prevLiked, likesCount: prevCount, likedBy: prevLikers }
+            : r
         )
       );
     }
@@ -1115,6 +1149,34 @@ function OffresContent() {
               </div>
             )}
 
+            {/* Liste horizontale cliquable des personnes qui ont aimé */}
+            {selectedRequest.likedBy && selectedRequest.likedBy.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setLikersModalItem(selectedRequest)}
+                className="w-full flex items-center gap-2 rounded-xl bg-rose-50/60 hover:bg-rose-50 border border-rose-200/70 px-3 py-2 text-left text-xs text-slate-700 transition overflow-x-auto"
+              >
+                <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500 shrink-0" />
+                <span className="whitespace-nowrap">
+                  Aimé par{" "}
+                  <strong className="text-slate-900">
+                    {selectedRequest.likedBy
+                      .slice(0, 4)
+                      .map((l) => l.fullName)
+                      .join(", ")}
+                  </strong>
+                  {selectedRequest.likedBy.length > 4
+                    ? ` et ${selectedRequest.likedBy.length - 4} autre${
+                        selectedRequest.likedBy.length - 4 > 1 ? "s" : ""
+                      }`
+                    : ""}
+                </span>
+                <span className="ml-auto text-[11px] font-extrabold text-brand-700 whitespace-nowrap shrink-0">
+                  Voir la liste →
+                </span>
+              </button>
+            )}
+
             {/* Bouton Contacter directement -> ouvre la messagerie du publieur (ou bandeau Terminé) */}
             {user?.id !== selectedRequest.authorId &&
               (selectedRequest.status === "CLOSED" || selectedRequest.status === "COMPLETED" ? (
@@ -1537,21 +1599,17 @@ function OffresContent() {
 
                       return (
                         <div className="pt-2.5 space-y-2.5">
-                          {/* Ligne 1 : 4 boutons (ou 3 si propre publication / clôturée) */}
-                          <div
-                            className={`grid gap-1.5 w-full ${
-                              canContact ? "grid-cols-4" : "grid-cols-3"
-                            }`}
-                          >
+                          {/* Ligne 1 : Contacter TOUJOURS ENTIER (sans troncature) + Ouvrir + J'aime + Partager */}
+                          <div className="flex items-stretch gap-1.5 w-full">
                             {canContact && (
                               <Link
                                 href={`/messages?peerId=${req.authorId}`}
                                 prefetch={false}
                                 onClick={(e) => e.stopPropagation()}
-                                className="btn-modern inline-flex items-center justify-center gap-1 rounded-2xl bg-[#0b6b2e] hover:bg-[#095926] text-white font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-2.5 shadow-[0_6px_14px_-5px_rgba(11,107,46,0.5),inset_0_1px_0_rgba(255,255,255,0.22)] min-w-0"
+                                className="btn-modern shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1 rounded-2xl bg-[#0b6b2e] hover:bg-[#095926] text-white font-extrabold text-[11px] sm:text-xs px-2.5 sm:px-3.5 py-2.5 shadow-[0_6px_14px_-5px_rgba(11,107,46,0.5),inset_0_1px_0_rgba(255,255,255,0.22)]"
                               >
                                 <MessageCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                                <span className="truncate">Contacter</span>
+                                <span>Contacter</span>
                               </Link>
                             )}
 
@@ -1561,16 +1619,16 @@ function OffresContent() {
                                 e.stopPropagation();
                                 openDetail(req);
                               }}
-                              className="btn-modern inline-flex items-center justify-center gap-1 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a] font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-2.5 min-w-0"
+                              className="btn-modern flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a] font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-2.5 whitespace-nowrap"
                             >
                               <ExternalLink className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#0b6b2e] shrink-0" />
-                              <span className="truncate">Ouvrir</span>
+                              <span>Ouvrir</span>
                             </button>
 
                             <button
                               type="button"
                               onClick={(e) => handleToggleLike(e, req)}
-                              className={`btn-modern flex flex-col items-center justify-center gap-0.5 rounded-2xl font-extrabold text-[10px] sm:text-xs px-1.5 py-1.5 leading-tight min-w-0 ${
+                              className={`btn-modern flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-2xl font-extrabold text-[10px] sm:text-xs px-1 py-1.5 leading-tight whitespace-nowrap ${
                                 req.likedByMe
                                   ? "bg-[#fdecef] hover:bg-[#fbd5dc] text-[#b91c3c]"
                                   : "bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a]"
@@ -1584,17 +1642,17 @@ function OffresContent() {
                                     : "fill-[#0b6b2e] text-[#0b6b2e]"
                                 }`}
                               />
-                              <span className="truncate">J&apos;aime {req.likesCount ?? 0}</span>
+                              <span>J&apos;aime {req.likesCount ?? 0}</span>
                             </button>
 
                             <button
                               type="button"
                               onClick={(e) => handleShareWhatsApp(e, req)}
-                              className="btn-modern flex flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a] font-extrabold text-[10px] sm:text-xs px-1.5 py-1.5 leading-tight min-w-0"
+                              className="btn-modern flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a] font-extrabold text-[10px] sm:text-xs px-1 py-1.5 leading-tight whitespace-nowrap"
                               title="Partager sur WhatsApp"
                             >
                               <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#0b6b2e] shrink-0" />
-                              <span className="truncate">Partager</span>
+                              <span>Partager</span>
                             </button>
                           </div>
 
@@ -1651,6 +1709,38 @@ function OffresContent() {
                               </div>
                             </>
                           )}
+
+                          {/* Liste horizontale cliquable des noms de ceux qui ont aimé */}
+                          {req.likedBy && req.likedBy.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLikersModalItem(req);
+                              }}
+                              className="w-full flex items-center gap-1.5 rounded-xl bg-slate-50 hover:bg-rose-50/70 border border-slate-200/70 hover:border-rose-200 px-2.5 py-1.5 text-left text-[11px] text-slate-600 transition overflow-hidden"
+                              title="Cliquez pour voir toute la liste des personnes qui ont aimé"
+                            >
+                              <Heart className="h-3 w-3 fill-rose-500 text-rose-500 shrink-0" />
+                              <span className="truncate">
+                                Aimé par{" "}
+                                <strong className="text-slate-900">
+                                  {req.likedBy
+                                    .slice(0, 3)
+                                    .map((l) => l.fullName)
+                                    .join(", ")}
+                                </strong>
+                                {req.likedBy.length > 3
+                                  ? ` et ${req.likedBy.length - 3} autre${
+                                      req.likedBy.length - 3 > 1 ? "s" : ""
+                                    }`
+                                  : ""}
+                              </span>
+                              <span className="ml-auto text-[10px] font-extrabold text-brand-700 shrink-0 whitespace-nowrap">
+                                Tout voir
+                              </span>
+                            </button>
+                          )}
                         </div>
                       );
                     })()}
@@ -1660,6 +1750,69 @@ function OffresContent() {
             </div>
           )}
         </>
+      )}
+
+      {/* Modal Liste complète des personnes qui ont aimé cette publication */}
+      {likersModalItem && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLikersModalItem(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white p-5 border border-slate-200 shadow-2xl space-y-3 animate-fade-in-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="h-9 w-9 rounded-xl bg-[#fdecef] text-[#b91c3c] flex items-center justify-center shrink-0">
+                  <Heart className="h-4.5 w-4.5 fill-[#b91c3c]" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                    J&apos;aime ({likersModalItem.likedBy?.length ?? 0})
+                  </h2>
+                  <p className="text-xs text-slate-500 truncate">{likersModalItem.title}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLikersModalItem(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+              {(likersModalItem.likedBy || []).map((liker) => (
+                <Link
+                  key={liker.id}
+                  href={`/utilisateurs/${liker.id}`}
+                  prefetch={false}
+                  onClick={() => setLikersModalItem(null)}
+                  className="flex items-center justify-between gap-3 py-2.5 px-2 rounded-xl hover:bg-emerald-50/70 transition"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img
+                      src={liker.avatarUrl || ""}
+                      alt={liker.fullName}
+                      className="h-9 w-9 rounded-full object-cover ring-2 ring-emerald-100 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                        {liker.fullName}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">{liker.city}</p>
+                    </div>
+                  </div>
+                  <span className="rounded-lg bg-[#e5faec] text-[#0b5d2a] font-bold text-[11px] px-2.5 py-1 shrink-0">
+                    Voir profil
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

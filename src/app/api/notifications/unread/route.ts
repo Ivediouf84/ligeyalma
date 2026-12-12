@@ -7,12 +7,12 @@ export async function GET() {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json(
-        { unreadMessages: 0, pendingProposals: 0, latestUnread: null },
+        { unreadMessages: 0, pendingProposals: 0, unreadLikes: 0, latestUnread: null },
         { headers: { "Cache-Control": "private, no-store" } }
       );
     }
 
-    const [unreadMessages, pendingProposals, latest] = await Promise.all([
+    const [unreadMessages, pendingProposals, unreadLikes, latest] = await Promise.all([
       prisma.message.count({
         where: { receiverId: user.id, isRead: false },
       }),
@@ -22,6 +22,15 @@ export async function GET() {
           status: "PENDING",
         },
       }),
+      prisma.listingLike
+        .count({
+          where: {
+            request: { authorId: user.id },
+            userId: { not: user.id },
+            seenByAuthor: false,
+          },
+        })
+        .catch(() => 0),
       prisma.message.findFirst({
         where: { receiverId: user.id, isRead: false },
         orderBy: { createdAt: "desc" },
@@ -39,6 +48,7 @@ export async function GET() {
       {
         unreadMessages,
         pendingProposals,
+        unreadLikes,
         latestUnread: latest
           ? {
               id: latest.id,
@@ -53,7 +63,7 @@ export async function GET() {
     );
   } catch {
     return NextResponse.json(
-      { unreadMessages: 0, pendingProposals: 0, latestUnread: null },
+      { unreadMessages: 0, pendingProposals: 0, unreadLikes: 0, latestUnread: null },
       { status: 500, headers: { "Cache-Control": "private, no-store" } }
     );
   }

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
@@ -33,6 +33,7 @@ export async function GET(req: Request) {
     const lng = parseFiniteFloat(searchParams.get("lng"), -17.4467, -180, 180);
     const radiusKm = parseFiniteFloat(searchParams.get("radiusKm"), 500, 0.1, 1000);
     const mine = searchParams.get("mine") === "1";
+    const markLikesRead = searchParams.get("markLikesRead") === "1";
 
     const currentUser = await getCurrentUser();
     if (!currentUser) {
@@ -42,7 +43,21 @@ export async function GET(req: Request) {
       );
     }
 
-    const [requests, likeGroups, myLikes] = await Promise.all([
+    if (markLikesRead) {
+      after(async () => {
+        await prisma.listingLike
+          .updateMany({
+            where: {
+              request: { authorId: currentUser.id },
+              seenByAuthor: false,
+            },
+            data: { seenByAuthor: true },
+          })
+          .catch(() => {});
+      });
+    }
+
+    const [requests, allLikes] = await Promise.all([
       prisma.serviceRequest.findMany({
         where: mine && currentUser
           ? { authorId: currentUser.id }
@@ -82,21 +97,36 @@ export async function GET(req: Request) {
         },
       }),
       prisma.listingLike
-        .groupBy({
-          by: ["requestId"],
-          _count: { _all: true },
-        })
-        .catch(() => []),
-      prisma.listingLike
         .findMany({
-          where: { userId: currentUser.id },
-          select: { requestId: true },
+          orderBy: { createdAt: "desc" },
+          take: 1000,
+          select: {
+            requestId: true,
+            userId: true,
+            user: {
+              select: {
+                id: true,
+                fullName: true,
+                avatarUrl: true,
+                city: true,
+              },
+            },
+          },
         })
         .catch(() => []),
     ]);
 
-    const likeCountMap = new Map(likeGroups.map((g) => [g.requestId, g._count._all]));
-    const myLikeSet = new Set(myLikes.map((l) => l.requestId));
+    const likersByRequest = new Map<
+      string,
+      { id: string; fullName: string; avatarUrl: string | null; city: string }[]
+    >();
+    const myLikeSet = new Set<string>();
+    for (const l of allLikes) {
+      if (l.userId === currentUser.id) myLikeSet.add(l.requestId);
+      const arr = likersByRequest.get(l.requestId) || [];
+      arr.push(l.user);
+      likersByRequest.set(l.requestId, arr);
+    }
 
     let items = requests
       .map((r) => {
@@ -108,6 +138,7 @@ export async function GET(req: Request) {
           : r.proposals.filter((p) => p.talentId === currentUser.id);
 
         const { lastSeenAt, ...safeAuthor } = r.author;
+        const likedBy = likersByRequest.get(r.id) || [];
         return {
           ...r,
           author: {
@@ -115,8 +146,9 @@ export async function GET(req: Request) {
             isConnected: isUserConnected(lastSeenAt),
           },
           proposals: visibleProposals,
-          likesCount: likeCountMap.get(r.id) ?? 0,
+          likesCount: likedBy.length,
           likedByMe: myLikeSet.has(r.id),
+          likedBy,
           distanceKm: haversineDistanceKm(lat, lng, r.lat, r.lng),
         };
       })

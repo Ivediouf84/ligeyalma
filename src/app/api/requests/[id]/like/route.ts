@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
+import { sendUserPushNotification } from "@/lib/web-push";
 
 export async function POST(
   req: Request,
@@ -33,7 +34,7 @@ export async function POST(
     const [targetReq, existing] = await Promise.all([
       prisma.serviceRequest.findFirst({
         where: { id: requestId, author: { isSuspended: false } },
-        select: { id: true },
+        select: { id: true, authorId: true, title: true, kind: true },
       }),
       prisma.listingLike.findUnique({
         where: { requestId_userId: { requestId, userId: user.id } },
@@ -51,13 +52,40 @@ export async function POST(
       liked = false;
     } else {
       await prisma.listingLike.create({
-        data: { requestId, userId: user.id },
+        data: {
+          requestId,
+          userId: user.id,
+          seenByAuthor: targetReq.authorId === user.id,
+        },
       });
       liked = true;
+
+      // Real-time Web Push notification (even when app is closed!) for the listing author
+      if (targetReq.authorId !== user.id) {
+        const kindLabel = targetReq.kind === "OFFRE" ? "votre offre" : "votre besoin";
+        after(async () => {
+          await sendUserPushNotification({
+            receiverId: targetReq.authorId,
+            title: `❤️ ${user.fullName} a aimé ${kindLabel}`,
+            body: `« ${targetReq.title} » — Ouvrez Offres & Besoins pour voir qui a aimé.`,
+            url: `/offres?selected=${encodeURIComponent(requestId)}`,
+            tag: `ligeyalma-like-${requestId}`,
+          });
+        });
+      }
     }
 
-    const likesCount = await prisma.listingLike.count({ where: { requestId } });
-    return NextResponse.json({ liked, likesCount });
+    const likersRows = await prisma.listingLike.findMany({
+      where: { requestId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: {
+        user: { select: { id: true, fullName: true, avatarUrl: true, city: true } },
+      },
+    });
+
+    const likedBy = likersRows.map((r) => r.user);
+    return NextResponse.json({ liked, likesCount: likedBy.length, likedBy });
   } catch (error) {
     console.error("POST /api/requests/[id]/like error:", error);
     return NextResponse.json(

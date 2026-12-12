@@ -26,7 +26,7 @@ export async function sendUserPushNotification(params: {
   try {
     if (!ensureVapidConfigured()) return;
 
-    const [subs, unreadMessages, pendingProposals] = await Promise.all([
+    const [subs, unreadMessages, pendingProposals, unreadLikes] = await Promise.all([
       prisma.pushSubscription.findMany({
         where: { userId: params.receiverId },
         select: { id: true, endpoint: true, p256dh: true, auth: true },
@@ -37,6 +37,15 @@ export async function sendUserPushNotification(params: {
       prisma.proposal.count({
         where: { request: { authorId: params.receiverId }, status: "PENDING" },
       }),
+      prisma.listingLike
+        .count({
+          where: {
+            request: { authorId: params.receiverId },
+            userId: { not: params.receiverId },
+            seenByAuthor: false,
+          },
+        })
+        .catch(() => 0),
     ]);
 
     if (subs.length === 0) return;
@@ -48,7 +57,7 @@ export async function sendUserPushNotification(params: {
       title: params.title,
       body: preview,
       url: params.url,
-      unreadCount: unreadMessages + pendingProposals,
+      unreadCount: unreadMessages + pendingProposals + unreadLikes,
       tag: params.tag,
     });
 
