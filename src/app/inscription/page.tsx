@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { UserPlus, Eye, EyeOff, Check, Sparkles } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { SENEGAL_HIERARCHY } from "@/lib/senegal-geo";
@@ -10,7 +11,15 @@ import { classifyRoleFromJob } from "@/lib/role-classifier";
 import { useAuth } from "@/components/AuthContext";
 
 export default function InscriptionPage() {
-  const { refreshUser } = useAuth();
+  const router = useRouter();
+  const { user, refreshUser } = useAuth();
+
+  // Barrier: an already-connected member never stays on /inscription
+  useEffect(() => {
+    if (user) {
+      router.replace(user.isAdmin ? "/admin" : "/carte-talents");
+    }
+  }, [user, router]);
 
   const [role, setRole] = useState<"BOTH" | "TALENT" | "RECRUITER">("BOTH");
   const [roleManuallyChosen, setRoleManuallyChosen] = useState(false);

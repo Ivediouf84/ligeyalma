@@ -59,7 +59,7 @@ interface ProfileProposalItem {
 }
 
 export default function ProfilPage() {
-  const { user, refreshUser } = useAuth();
+  const { user, isAuthenticated, loading: authLoading, refreshUser } = useAuth();
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const photo1InputRef = useRef<HTMLInputElement | null>(null);
   const photo2InputRef = useRef<HTMLInputElement | null>(null);
@@ -403,6 +403,15 @@ export default function ProfilPage() {
     await refreshUser();
     setSavedMsg("Profil, photos et réalisations enregistrés avec succès !");
   };
+
+  if (authLoading || (isAuthenticated && !user)) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-4">
+        <div className="h-24 rounded-3xl bg-white/80 animate-pulse" />
+        <div className="h-44 rounded-3xl bg-white/80 animate-pulse" />
+      </div>
+    );
+  }
 
   if (!user) {
     return (

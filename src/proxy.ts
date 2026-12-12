@@ -35,6 +35,12 @@ export function proxy(req: NextRequest) {
       res.headers.set("Vary", "Cookie");
       return res;
     }
+
+    // Prevent CDN/browser from caching protected pages across auth states
+    const res = NextResponse.next();
+    res.headers.set("Cache-Control", "private, no-store");
+    res.headers.set("Vary", "Cookie");
+    return res;
   }
 
   return NextResponse.next();

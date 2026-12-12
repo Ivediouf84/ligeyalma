@@ -72,6 +72,7 @@ export type PushPermState = "default" | "granted" | "denied" | "unsupported";
 
 interface AuthContextValue {
   user: AuthUser | null;
+  isAuthenticated: boolean;
   loading: boolean;
   unreadMessages: number;
   pendingProposals: number;
@@ -86,6 +87,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,
+  isAuthenticated: false,
   loading: true,
   unreadMessages: 0,
   pendingProposals: 0,
@@ -159,10 +161,51 @@ async function registerWebPushSubscription() {
 }
 
 const BASE_DOC_TITLE = "Ligéyalma — Connecter • Trouver • Réussir | Tous les métiers au Sénégal";
+const AUTH_SNAPSHOT_KEY = "ligeyalma_user_snapshot_v1";
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+function readCachedUserSnapshot(): AuthUser | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AUTH_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthUser;
+    if (parsed && typeof parsed.id === "string" && typeof parsed.fullName === "string") {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeCachedUserSnapshot(u: AuthUser | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (!u) {
+      window.localStorage.removeItem(AUTH_SNAPSHOT_KEY);
+      return;
+    }
+    const slim: AuthUser = {
+      ...u,
+      // Avoid storing huge base64 avatars in localStorage if > 120KB
+      avatarUrl: u.avatarUrl && u.avatarUrl.length <= 120_000 ? u.avatarUrl : null,
+    };
+    window.localStorage.setItem(AUTH_SNAPSHOT_KEY, JSON.stringify(slim));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function AuthProvider({
+  children,
+  initialAuthenticated = false,
+}: {
+  children: React.ReactNode;
+  initialAuthenticated?: boolean;
+}) {
+  const [hasServerSession, setHasServerSession] = useState(initialAuthenticated);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialAuthenticated);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [pendingProposals, setPendingProposals] = useState(0);
   const [favoritesCount, setFavoritesCount] = useState(0);
@@ -173,6 +216,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const lastNotifiedMsgIdRef = useRef<string | null>(null);
   const initialUnreadPollDoneRef = useRef(false);
 
+  // Immediately hydrate cached user profile at t=0ms ONLY when server confirmed a valid session cookie
+  useEffect(() => {
+    if (initialAuthenticated) {
+      const snap = readCachedUserSnapshot();
+      if (snap) setUser(snap);
+    } else {
+      writeCachedUserSnapshot(null);
+    }
+  }, [initialAuthenticated]);
+
   const refreshUser = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
@@ -180,7 +233,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const data = await res.json();
-      setUser(data.user || null);
+      const nextUser: AuthUser | null = data.user || null;
+      setUser(nextUser);
+      setHasServerSession(Boolean(nextUser));
+      writeCachedUserSnapshot(nextUser);
       setUnreadMessages(data.unreadMessages || 0);
       setPendingProposals(data.pendingProposals || 0);
       setFavoritesCount(data.favoritesCount || 0);
@@ -391,6 +447,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await fetch("/api/auth/logout", { method: "POST" });
     syncAppBadge(0);
+    writeCachedUserSnapshot(null);
+    setHasServerSession(false);
     setUser(null);
     setUnreadMessages(0);
     setPendingProposals(0);
@@ -398,10 +456,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setQuota(null);
   }, []);
 
+  const isAuthenticated = Boolean(user) || hasServerSession;
+
   return (
     <AuthContext.Provider
       value={{
         user,
+        isAuthenticated,
         loading,
         unreadMessages,
         pendingProposals,

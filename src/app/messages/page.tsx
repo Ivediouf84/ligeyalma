@@ -84,6 +84,8 @@ function MessagesContent() {
   const urlPeerId = searchParams.get("peerId");
   const {
     user,
+    isAuthenticated,
+    loading: authLoading,
     quota,
     unreadMessages,
     notificationPermission,
@@ -474,6 +476,16 @@ function MessagesContent() {
         c.lastMessage.toLowerCase().includes(q)
     );
   }, [conversations, listFilter]);
+
+  if (authLoading || (isAuthenticated && !user)) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-3">
+        <div className="h-20 rounded-3xl bg-white/80 animate-pulse" />
+        <div className="h-20 rounded-3xl bg-white/80 animate-pulse" />
+        <div className="h-20 rounded-3xl bg-white/80 animate-pulse" />
+      </div>
+    );
+  }
 
   if (!user) {
     return (

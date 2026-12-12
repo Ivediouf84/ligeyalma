@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogIn, Sparkles, Eye, EyeOff, KeyRound } from "lucide-react";
@@ -9,7 +9,14 @@ import { useAuth } from "@/components/AuthContext";
 
 export default function ConnexionPage() {
   const router = useRouter();
-  const { refreshUser, loginDemo } = useAuth();
+  const { user, refreshUser, loginDemo } = useAuth();
+
+  // Barrier: an already-connected member is immediately sent back inside the app
+  useEffect(() => {
+    if (user) {
+      router.replace(user.isAdmin ? "/admin" : "/carte-talents");
+    }
+  }, [user, router]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);

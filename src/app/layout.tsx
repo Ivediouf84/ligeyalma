@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import Script from "next/script";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "leaflet/dist/leaflet.css";
@@ -7,6 +8,7 @@ import { AuthProvider } from "@/components/AuthContext";
 import { AppShell } from "@/components/AppShell";
 import { InstallAppGate } from "@/components/InstallAppGate";
 import { AppSplash } from "@/components/AppSplash";
+import { verifyToken } from "@/lib/auth";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -40,11 +42,24 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Fast cryptographic cookie verification (0.05ms, zero DB hit):
+  // establishes an immediate server-side barrier between connected vs guest users at t=0ms!
+  let initialAuthenticated = false;
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get("ligeyalma_session")?.value;
+    if (token && verifyToken(token)) {
+      initialAuthenticated = true;
+    }
+  } catch {
+    initialAuthenticated = false;
+  }
+
   return (
     <html lang="fr" className={plusJakarta.variable}>
       <body className="font-sans antialiased">
@@ -63,7 +78,7 @@ export default function RootLayout({
             }
           `}
         </Script>
-        <AuthProvider>
+        <AuthProvider initialAuthenticated={initialAuthenticated}>
           <AppSplash />
           <InstallAppGate />
           <AppShell>{children}</AppShell>

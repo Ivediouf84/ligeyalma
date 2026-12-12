@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser, renewSessionCookieIfNeeded } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { clearSessionCookie, getCurrentUser, renewSessionCookieIfNeeded } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserQuotaStatus } from "@/lib/quotas";
 import { isAllowedAdminUser } from "@/lib/admin-guard";
@@ -8,13 +9,21 @@ export async function GET() {
   try {
     const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json({
-        user: null,
-        unreadMessages: 0,
-        pendingProposals: 0,
-        favoritesCount: 0,
-        quota: null,
-      });
+      // If a stale/invalid/suspended session cookie was present, clear it so the client never loops
+      const cookieStore = await cookies();
+      if (cookieStore.get("ligeyalma_session")?.value) {
+        await clearSessionCookie();
+      }
+      return NextResponse.json(
+        {
+          user: null,
+          unreadMessages: 0,
+          pendingProposals: 0,
+          favoritesCount: 0,
+          quota: null,
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
     }
 
     // Sliding session renewal: keeps user logged in indefinitely until explicit logout button click

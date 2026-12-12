@@ -35,6 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const {
     user,
+    isAuthenticated,
     loading: authLoading,
     unreadMessages,
     pendingProposals,
@@ -116,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
+    if (!isAuthenticated) {
       router.push("/inscription");
       return;
     }
@@ -167,7 +168,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Right Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <Link
-              href={user ? "/offres?publier=1" : "/inscription"}
+              href={isAuthenticated ? "/offres?publier=1" : "/inscription"}
               prefetch={false}
               className="btn-modern btn-gold hidden xl:inline-flex items-center gap-1.5 rounded-full text-xs font-extrabold px-4 py-2 whitespace-nowrap"
             >
@@ -175,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>Publier un besoin</span>
             </Link>
 
-            {user && (() => {
+            {isAuthenticated && (() => {
               const totalAlerts = unreadMessages + pendingProposals;
               const bellHref = unreadMessages > 0 ? "/messages" : pendingProposals > 0 ? "/offres" : "/messages";
               return (
@@ -232,6 +233,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       : "Gratuit"}
                   </p>
                 </div>
+              </Link>
+            ) : isAuthenticated ? (
+              <Link
+                href="/profil"
+                prefetch={false}
+                className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full bg-emerald-50/80 border border-brand-200/60"
+                aria-label="Mon profil"
+              >
+                <span className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-emerald-200/80 animate-pulse" />
+                <span className="hidden sm:block h-3 w-20 rounded bg-emerald-200/80 animate-pulse" />
               </Link>
             ) : (
               <div className="flex items-center gap-1.5">
@@ -290,7 +301,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 item.href === "/"
                   ? pathname === "/"
                   : pathname.startsWith(item.href);
-              const targetHref = !user && item.href !== "/" ? "/inscription" : item.href;
+              const targetHref = !isAuthenticated && item.href !== "/" ? "/inscription" : item.href;
 
               return (
                 <Link
@@ -368,7 +379,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            {user ? (
+            {isAuthenticated ? (
               <button
                 onClick={async () => {
                   await logout();
@@ -480,7 +491,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             const Icon = tab.icon;
             const isActive =
               tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
-            const targetHref = !user && tab.href !== "/" ? "/inscription" : tab.href;
+            const targetHref = !isAuthenticated && tab.href !== "/" ? "/inscription" : tab.href;
             return (
               <Link
                 key={tab.href}

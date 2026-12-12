@@ -22,7 +22,7 @@ interface FavItem {
 }
 
 export default function FavorisPage() {
-  const { user, refreshUser } = useAuth();
+  const { user, isAuthenticated, loading: authLoading, refreshUser } = useAuth();
   const [favorites, setFavorites] = useState<FavItem[]>([]);
   const [loading, setLoading] = useState(true);
   const userId = user?.id ?? null;
@@ -63,6 +63,15 @@ export default function FavorisPage() {
       setFavorites(snapshot);
     }
   };
+
+  if (authLoading || (isAuthenticated && !user)) {
+    return (
+      <div className="space-y-4">
+        <div className="h-20 rounded-2xl bg-white/80 animate-pulse" />
+        <div className="h-40 rounded-2xl bg-white/80 animate-pulse" />
+      </div>
+    );
+  }
 
   if (!user) {
     return (
