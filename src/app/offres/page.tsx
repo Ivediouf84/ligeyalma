@@ -16,17 +16,18 @@ import {
   X,
   ArrowLeft,
   MessageSquare,
+  MessageCircle,
   Megaphone,
   ClipboardList,
-  ChevronRight,
   ImagePlus,
   Trash2,
   Pencil,
-  Flag,
   CheckCheck,
   RotateCcw,
   Check,
   Heart,
+  Share2,
+  ExternalLink,
 } from "lucide-react";
 import {
   JOB_CATEGORIES,
@@ -39,14 +40,7 @@ import { compressImageToDataUrl } from "@/lib/image-compress";
 import { useAuth } from "@/components/AuthContext";
 
 const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024; // 1,5 Mo strict maximum
-
-const REPORT_REASONS = [
-  "Arnaque / Demande d'argent suspecte",
-  "Fausse offre ou contenu trompeur",
-  "Spam / Publicité abusive",
-  "Propos injurieux ou illégaux",
-  "Autre",
-];
+const APP_HOME_SHARE_URL = "https://ligeyalma.netlify.app/";
 
 interface ProposalItem {
   id: string;
@@ -145,13 +139,6 @@ function OffresContent() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingStatusId, setTogglingStatusId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-
-  // Report listing modal state (Logic #4)
-  const [reportTarget, setReportTarget] = useState<RequestItem | null>(null);
-  const [reportReasons, setReportReasons] = useState<string[]>([]);
-  const [reportDetails, setReportDetails] = useState("");
-  const [reporting, setReporting] = useState(false);
-  const [reportError, setReportError] = useState<string | null>(null);
 
   // Full Detail View state (null = show List, string = show Detail with Back button)
   const [detailId, setDetailId] = useState<string | null>(initialSelected);
@@ -363,12 +350,32 @@ function OffresContent() {
     }
   };
 
-  const openReportModal = (e: React.MouseEvent, item: RequestItem) => {
+  // Partage direct vers WhatsApp pointant sur la page d'accueil de l'application (prêt à s'inscrire)
+  const handleShareWhatsApp = (e: React.MouseEvent, item: RequestItem) => {
     e.stopPropagation();
-    setReportTarget(item);
-    setReportReasons([]);
-    setReportDetails("");
-    setReportError(null);
+    const isOffre = normalizeKind(item.kind) === "OFFRE";
+    const label = isOffre ? "OFFRE" : "BESOIN";
+    const excerpt =
+      item.description.length > 140
+        ? `${item.description.slice(0, 137)}...`
+        : item.description;
+    const budgetText =
+      item.budgetMax > 0
+        ? `${formatFCFA(item.budgetMin)} – ${formatFCFA(item.budgetMax)}`
+        : "À négocier";
+    const msg = [
+      `🟢 *${label} sur Ligéyalma Sénégal*`,
+      `📌 *${item.title}*`,
+      `📍 ${item.city}, ${item.neighborhood}`,
+      `💰 ${budgetText}`,
+      ``,
+      excerpt,
+      ``,
+      `👉 Inscris-toi gratuitement sur Ligéyalma pour voir l'annonce, contacter l'auteur ou trouver des clients près de chez toi :`,
+      APP_HOME_SHARE_URL,
+    ].join("\n");
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   // Instant optimistic J'aime toggle on Offers & Needs
@@ -420,41 +427,6 @@ function OffresContent() {
           r.id === item.id ? { ...r, likedByMe: prevLiked, likesCount: prevCount } : r
         )
       );
-    }
-  };
-
-  const handleConfirmReport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reportTarget) return;
-    if (reportReasons.length === 0) {
-      setReportError("Veuillez cocher au moins une raison.");
-      return;
-    }
-    setReporting(true);
-    setReportError(null);
-    try {
-      const res = await fetch("/api/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requestId: reportTarget.id,
-          reasons: reportReasons,
-          details: reportDetails.trim(),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setReportError(data.error || "Erreur lors de l'envoi du signalement.");
-        return;
-      }
-      setReportTarget(null);
-      setFeedback(
-        data.message || "Signalement envoyé à l'administrateur Ligéyalma. Merci !"
-      );
-    } catch {
-      setReportError("Erreur réseau lors du signalement.");
-    } finally {
-      setReporting(false);
     }
   };
 
@@ -963,39 +935,34 @@ function OffresContent() {
                     type="button"
                     disabled={togglingStatusId === selectedRequest.id}
                     onClick={(e) => handleToggleStatus(e, selectedRequest)}
-                    className={`btn-modern inline-flex items-center gap-1.5 rounded-xl border font-extrabold text-xs px-3 py-2 ${
-                      selectedRequest.status === "CLOSED"
-                        ? "bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-brand-800"
-                        : "bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-900"
-                    }`}
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a] font-extrabold text-xs px-3 py-2"
                   >
-                    {selectedRequest.status === "CLOSED" ? (
-                      <>
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>Réouvrir</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCheck className="h-3.5 w-3.5" />
-                        <span>Marquer terminé</span>
-                      </>
-                    )}
+                    <span className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#149644] text-white shrink-0">
+                      {selectedRequest.status === "CLOSED" ? (
+                        <RotateCcw className="h-2.5 w-2.5" />
+                      ) : (
+                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      )}
+                    </span>
+                    <span>
+                      {selectedRequest.status === "CLOSED" ? "Réouvrir" : "Terminé"}
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={(e) => openEditForm(selectedRequest, e)}
-                    className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 font-extrabold text-xs px-3 py-2"
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-2xl bg-white hover:bg-emerald-50 border-[1.5px] border-[#0b6b2e] text-[#0b5d2a] font-extrabold text-xs px-3 py-2"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-3.5 w-3.5 text-[#0b6b2e]" />
                     <span>Modifier</span>
                   </button>
                   <button
                     type="button"
                     disabled={deletingId === selectedRequest.id}
                     onClick={(e) => handleDeleteRequest(e, selectedRequest)}
-                    className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs px-3 py-2"
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-2xl bg-[#fdecef] hover:bg-[#fbd5dc] text-[#b91c3c] font-extrabold text-xs px-3 py-2"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5 text-[#b91c3c]" />
                     <span>
                       {deletingId === selectedRequest.id ? "Suppression..." : "Supprimer"}
                     </span>
@@ -1003,37 +970,36 @@ function OffresContent() {
                 </>
               )}
               {user && (
-                <button
-                  type="button"
-                  onClick={(e) => handleToggleLike(e, selectedRequest)}
-                  className={`btn-modern inline-flex items-center gap-1.5 rounded-xl border font-extrabold text-xs px-3.5 py-2 ${
-                    selectedRequest.likedByMe
-                      ? "bg-rose-50 border-rose-300 text-rose-600 shadow-xs"
-                      : "bg-white hover:bg-rose-50 border-slate-200 hover:border-rose-200 text-slate-700 hover:text-rose-600"
-                  }`}
-                  title={selectedRequest.likedByMe ? "Retirer mon J'aime" : "Aimer cette publication"}
-                >
-                  <Heart
-                    className={`h-4 w-4 transition-transform ${
-                      selectedRequest.likedByMe ? "fill-rose-500 text-rose-500 scale-110" : ""
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleLike(e, selectedRequest)}
+                    className={`btn-modern inline-flex items-center gap-1.5 rounded-2xl font-extrabold text-xs px-3.5 py-2 ${
+                      selectedRequest.likedByMe
+                        ? "bg-[#fdecef] text-[#b91c3c]"
+                        : "bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a]"
                     }`}
-                  />
-                  <span>J&apos;aime</span>
-                  <span className="rounded-full bg-rose-100/80 text-rose-700 px-1.5 py-0.5 text-[10px] font-extrabold leading-none">
-                    {selectedRequest.likesCount ?? 0}
-                  </span>
-                </button>
-              )}
-              {user && user.id !== selectedRequest.authorId && (
-                <button
-                  type="button"
-                  onClick={(e) => openReportModal(e, selectedRequest)}
-                  className="btn-modern inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs px-3 py-2"
-                  title="Signaler une publication abusive ou suspecte"
-                >
-                  <Flag className="h-3.5 w-3.5" />
-                  <span>Signaler</span>
-                </button>
+                    title={selectedRequest.likedByMe ? "Retirer mon J'aime" : "Aimer cette publication"}
+                  >
+                    <Heart
+                      className={`h-3.5 w-3.5 ${
+                        selectedRequest.likedByMe
+                          ? "fill-[#b91c3c] text-[#b91c3c]"
+                          : "fill-[#0b6b2e] text-[#0b6b2e]"
+                      }`}
+                    />
+                    <span>J&apos;aime {selectedRequest.likesCount ?? 0}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => handleShareWhatsApp(e, selectedRequest)}
+                    className="btn-modern inline-flex items-center gap-1.5 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a] font-extrabold text-xs px-3.5 py-2"
+                    title="Partager sur WhatsApp"
+                  >
+                    <Share2 className="h-3.5 w-3.5 text-[#0b6b2e]" />
+                    <span>Partager</span>
+                  </button>
+                </>
               )}
               <span
                 className={`rounded-full px-3 py-1 text-xs font-extrabold ${
@@ -1559,237 +1525,141 @@ function OffresContent() {
                       )}
                     </div>
 
-                    {/* 5. EN BAS DE L'IMAGE : 2 lignes de très beaux petits boutons brillants avec CHACUN SON NOM */}
-                    <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
-                      {/* Ligne 1 (haut) : 4 boutons compacts avec chacun son nom (J'aime, Signaler, Contacter, Lire) */}
-                      <div className="flex items-center gap-1 w-full">
-                        <button
-                          type="button"
-                          onClick={(e) => handleToggleLike(e, req)}
-                          className={`btn-modern inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 shrink-0 ${
-                            req.likedByMe
-                              ? "btn-coral"
-                              : "border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-600"
-                          }`}
-                          title={req.likedByMe ? "Retirer mon J'aime" : "Aimer cette publication"}
-                        >
-                          <Heart
-                            className={`h-3 w-3 shrink-0 ${
-                              req.likedByMe ? "fill-white text-white" : "text-rose-500"
+                    {/* 5. EN BAS DE L'IMAGE : Design exact de la maquette (Ligne 1: Contacter / Ouvrir / J'aime / Partager — Ligne 2: Terminé / Modifier / Supprimer) */}
+                    {(() => {
+                      const canContact =
+                        Boolean(user) &&
+                        user?.id !== req.authorId &&
+                        req.status !== "CLOSED" &&
+                        req.status !== "COMPLETED";
+                      const canManage =
+                        Boolean(user) && (user?.id === req.authorId || Boolean(user?.isAdmin));
+
+                      return (
+                        <div className="pt-2.5 space-y-2.5">
+                          {/* Ligne 1 : 4 boutons (ou 3 si propre publication / clôturée) */}
+                          <div
+                            className={`grid gap-1.5 w-full ${
+                              canContact ? "grid-cols-4" : "grid-cols-3"
                             }`}
-                          />
-                          <span>J&apos;aime</span>
-                          <span className="font-black">{req.likesCount ?? 0}</span>
-                        </button>
-
-                        {user?.id !== req.authorId && (
-                          <button
-                            type="button"
-                            onClick={(e) => openReportModal(e, req)}
-                            className="btn-modern inline-flex items-center justify-center gap-0.5 rounded-xl border border-amber-200/90 bg-amber-50/80 hover:bg-amber-100 text-amber-900 font-extrabold text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-1.5 shrink-0"
-                            title="Signaler cette publication"
                           >
-                            <Flag className="h-3 w-3 text-amber-600 shrink-0" />
-                            <span>Signaler</span>
-                          </button>
-                        )}
-
-                        {user?.id !== req.authorId &&
-                          req.status !== "CLOSED" &&
-                          req.status !== "COMPLETED" && (
-                            <Link
-                              href={`/messages?peerId=${req.authorId}`}
-                              prefetch={false}
-                              onClick={(e) => e.stopPropagation()}
-                              className="btn-modern btn-primary flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 whitespace-nowrap"
-                            >
-                              <MessageSquare className="h-3 w-3 shrink-0" />
-                              <span className="truncate">Contacter</span>
-                            </Link>
-                          )}
-
-                        <span className="btn-modern btn-glass inline-flex items-center justify-center gap-0.5 rounded-xl font-extrabold text-[10px] sm:text-[11px] px-2 py-1.5 shrink-0 ml-auto">
-                          <span>Lire</span>
-                          <ChevronRight className="h-3 w-3 shrink-0" />
-                        </span>
-                      </div>
-
-                      {/* Ligne 2 (bas) : 3 très beaux petits boutons brillants avec chacun son nom (Terminé, Modifier, Supprimer) */}
-                      {user && (user.id === req.authorId || user.isAdmin) && (
-                        <div className="grid grid-cols-3 gap-1.5 w-full">
-                          <button
-                            type="button"
-                            disabled={togglingStatusId === req.id}
-                            onClick={(e) => handleToggleStatus(e, req)}
-                            className={`btn-modern inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] px-1.5 py-1.5 truncate ${
-                              req.status === "CLOSED" ? "btn-primary" : "btn-gold"
-                            }`}
-                            title={
-                              req.status === "CLOSED"
-                                ? "Réouvrir cette publication"
-                                : "Marquer comme Terminé / Pourvu"
-                            }
-                          >
-                            {req.status === "CLOSED" ? (
-                              <>
-                                <RotateCcw className="h-3 w-3 shrink-0" />
-                                <span className="truncate">Réouvrir</span>
-                              </>
-                            ) : (
-                              <>
-                                <CheckCheck className="h-3 w-3 shrink-0" />
-                                <span className="truncate">Terminé</span>
-                              </>
+                            {canContact && (
+                              <Link
+                                href={`/messages?peerId=${req.authorId}`}
+                                prefetch={false}
+                                onClick={(e) => e.stopPropagation()}
+                                className="btn-modern inline-flex items-center justify-center gap-1 rounded-2xl bg-[#0b6b2e] hover:bg-[#095926] text-white font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-2.5 shadow-[0_6px_14px_-5px_rgba(11,107,46,0.5),inset_0_1px_0_rgba(255,255,255,0.22)] min-w-0"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                                <span className="truncate">Contacter</span>
+                              </Link>
                             )}
-                          </button>
 
-                          <button
-                            type="button"
-                            onClick={(e) => openEditForm(req, e)}
-                            className="btn-modern btn-ocean inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] px-1.5 py-1.5 truncate"
-                            title="Modifier la publication"
-                          >
-                            <Pencil className="h-3 w-3 shrink-0" />
-                            <span className="truncate">Modifier</span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openDetail(req);
+                              }}
+                              className="btn-modern inline-flex items-center justify-center gap-1 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a] font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-2.5 min-w-0"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#0b6b2e] shrink-0" />
+                              <span className="truncate">Ouvrir</span>
+                            </button>
 
-                          <button
-                            type="button"
-                            disabled={deletingId === req.id}
-                            onClick={(e) => handleDeleteRequest(e, req)}
-                            className="btn-modern btn-coral inline-flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] px-1.5 py-1.5 truncate"
-                            title="Supprimer la publication"
-                          >
-                            <Trash2 className="h-3 w-3 shrink-0" />
-                            <span className="truncate">
-                              {deletingId === req.id ? "..." : "Supprimer"}
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleLike(e, req)}
+                              className={`btn-modern flex flex-col items-center justify-center gap-0.5 rounded-2xl font-extrabold text-[10px] sm:text-xs px-1.5 py-1.5 leading-tight min-w-0 ${
+                                req.likedByMe
+                                  ? "bg-[#fdecef] hover:bg-[#fbd5dc] text-[#b91c3c]"
+                                  : "bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a]"
+                              }`}
+                              title={req.likedByMe ? "Retirer mon J'aime" : "Aimer cette publication"}
+                            >
+                              <Heart
+                                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 ${
+                                  req.likedByMe
+                                    ? "fill-[#b91c3c] text-[#b91c3c]"
+                                    : "fill-[#0b6b2e] text-[#0b6b2e]"
+                                }`}
+                              />
+                              <span className="truncate">J&apos;aime {req.likesCount ?? 0}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={(e) => handleShareWhatsApp(e, req)}
+                              className="btn-modern flex flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a] font-extrabold text-[10px] sm:text-xs px-1.5 py-1.5 leading-tight min-w-0"
+                              title="Partager sur WhatsApp"
+                            >
+                              <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#0b6b2e] shrink-0" />
+                              <span className="truncate">Partager</span>
+                            </button>
+                          </div>
+
+                          {/* Fine ligne séparatrice + Ligne 2 : UNIQUEMENT pour l'auteur ou l'Administrateur */}
+                          {canManage && (
+                            <>
+                              <div className="border-t border-slate-200/80" />
+                              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 w-full">
+                                <button
+                                  type="button"
+                                  disabled={togglingStatusId === req.id}
+                                  onClick={(e) => handleToggleStatus(e, req)}
+                                  className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#e5faec] hover:bg-[#d5f5e0] text-[#0b5d2a] font-extrabold text-[10px] sm:text-xs px-2 py-2 min-w-0"
+                                  title={
+                                    req.status === "CLOSED"
+                                      ? "Réouvrir cette publication"
+                                      : "Marquer comme Terminé / Pourvu"
+                                  }
+                                >
+                                  <span className="flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-[#149644] text-white shrink-0">
+                                    {req.status === "CLOSED" ? (
+                                      <RotateCcw className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                                    ) : (
+                                      <Check className="h-2.5 w-2.5 sm:h-3 sm:w-3 stroke-[3]" />
+                                    )}
+                                  </span>
+                                  <span className="truncate">
+                                    {req.status === "CLOSED" ? "Réouvrir" : "Terminé"}
+                                  </span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => openEditForm(req, e)}
+                                  className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-white hover:bg-emerald-50 border-[1.5px] border-[#0b6b2e] text-[#0b5d2a] font-extrabold text-[10px] sm:text-xs px-2 py-2 min-w-0"
+                                  title="Modifier la publication"
+                                >
+                                  <Pencil className="h-3.5 w-3.5 text-[#0b6b2e] shrink-0" />
+                                  <span className="truncate">Modifier</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={deletingId === req.id}
+                                  onClick={(e) => handleDeleteRequest(e, req)}
+                                  className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#fdecef] hover:bg-[#fbd5dc] text-[#b91c3c] font-extrabold text-[10px] sm:text-xs px-2 py-2 min-w-0"
+                                  title="Supprimer la publication"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 text-[#b91c3c] shrink-0" />
+                                  <span className="truncate">
+                                    {deletingId === req.id ? "..." : "Supprimer"}
+                                  </span>
+                                </button>
+                              </div>
+                            </>
+                          )}
                         </div>
-                      )}
-                    </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
             </div>
           )}
         </>
-      )}
-
-      {/* Modal Signaler une publication abusive (Logic #4) */}
-      {reportTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setReportTarget(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-4 animate-fade-in-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <div className="h-10 w-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
-                  <Flag className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-base font-extrabold text-slate-900">
-                    Signaler cette publication
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
-                    {reportTarget.title}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReportTarget(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {reportError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
-                {reportError}
-              </div>
-            )}
-
-            <form onSubmit={handleConfirmReport} className="space-y-3.5">
-              <div className="space-y-2">
-                {REPORT_REASONS.map((reason) => {
-                  const checked = reportReasons.includes(reason);
-                  return (
-                    <label
-                      key={reason}
-                      onClick={() =>
-                        setReportReasons((prev) =>
-                          prev.includes(reason)
-                            ? prev.filter((r) => r !== reason)
-                            : [...prev, reason]
-                        )
-                      }
-                      className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 cursor-pointer transition select-none text-xs font-bold ${
-                        checked
-                          ? "bg-rose-50 border-rose-400 text-rose-900"
-                          : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => {}}
-                        className="sr-only"
-                      />
-                      <span
-                        className={`h-4.5 w-4.5 rounded-md border-2 flex items-center justify-center shrink-0 ${
-                          checked
-                            ? "bg-rose-600 border-rose-600 text-white"
-                            : "bg-white border-slate-300"
-                        }`}
-                      >
-                        {checked && <Check className="h-3 w-3 stroke-[3]" />}
-                      </span>
-                      <span>{reason}</span>
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Détails <span className="font-normal text-slate-400">(facultatif)</span>
-                </label>
-                <textarea
-                  rows={2}
-                  maxLength={400}
-                  value={reportDetails}
-                  onChange={(e) => setReportDetails(e.target.value)}
-                  placeholder="Expliquez brièvement le problème pour aider l'administrateur..."
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-rose-400 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setReportTarget(null)}
-                  className="btn-modern rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={reporting || reportReasons.length === 0}
-                  className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-extrabold text-xs px-4 py-2.5 shadow-sm"
-                >
-                  <Flag className="h-3.5 w-3.5" />
-                  <span>{reporting ? "Envoi..." : "Envoyer le signalement"}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
     </div>
   );

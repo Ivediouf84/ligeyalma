@@ -63,6 +63,13 @@ const adminPatchSchema = z.discriminatedUnion("type", [
       status: z.enum(["OPEN", "RESOLVED", "DISMISSED"]),
     }),
   }),
+  z.object({
+    type: z.literal("userReport"),
+    id: z.string().min(1).max(64),
+    data: z.object({
+      status: z.enum(["OPEN", "RESOLVED", "DISMISSED"]),
+    }),
+  }),
 ]);
 
 export async function GET() {
@@ -82,6 +89,7 @@ export async function GET() {
       payments,
       passwordResetCodes,
       reports,
+      userReports,
       totalMessages,
       totalProposals,
       totalReviews,
@@ -159,6 +167,24 @@ export async function GET() {
             },
           })
           .catch(() => []),
+        prisma.userReport
+          .findMany({
+            orderBy: { createdAt: "desc" },
+            take: 100,
+            include: {
+              reporter: { select: { id: true, fullName: true, phone: true } },
+              reportedUser: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  phone: true,
+                  city: true,
+                  isSuspended: true,
+                },
+              },
+            },
+          })
+          .catch(() => []),
         prisma.message.count(),
         prisma.proposal.count(),
         prisma.review.count(),
@@ -231,6 +257,7 @@ export async function GET() {
         payments,
         passwordResetCodes,
         reports,
+        userReports,
       },
       { headers: { "Cache-Control": "private, no-store" } }
     );
@@ -349,6 +376,15 @@ export async function PATCH(req: Request) {
       });
       console.info("[ADMIN_AUDIT]", { actor: admin.id, action: "UPDATE_REPORT", targetId: body.id, status: body.data.status });
       return NextResponse.json({ report: updated });
+    }
+
+    if (body.type === "userReport") {
+      const updated = await prisma.userReport.update({
+        where: { id: body.id },
+        data: { status: body.data.status },
+      });
+      console.info("[ADMIN_AUDIT]", { actor: admin.id, action: "UPDATE_USER_REPORT", targetId: body.id, status: body.data.status });
+      return NextResponse.json({ userReport: updated });
     }
 
     return NextResponse.json({ error: "Action admin invalide" }, { status: 400 });

@@ -14,12 +14,25 @@ import {
   Clock,
   ShieldCheck,
   ArrowLeft,
+  Flag,
+  X,
+  Check,
+  MessageCircle,
 } from "lucide-react";
 import { formatFCFA } from "@/lib/senegal";
 import { useAuth } from "@/components/AuthContext";
 import { AvailabilityToggle } from "@/components/AvailabilityToggle";
 import { CredibilityBar } from "@/components/CredibilityBar";
 import { computeProfileCredibility } from "@/lib/credibility";
+
+const PROFILE_REPORT_REASONS = [
+  "Arnaque / Demande d'argent suspecte",
+  "Faux profil / Usurpation d'identité",
+  "Harcèlement ou comportement abusif",
+  "Propos injurieux ou inappropriés",
+  "Spam / Publicité abusive",
+  "Autre",
+];
 
 interface ProfileData {
   id: string;
@@ -88,6 +101,14 @@ export default function UserProfileDetailPage() {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Profile report modal state
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportReasons, setReportReasons] = useState<string[]>([]);
+  const [reportDetails, setReportDetails] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportSuccess, setReportSuccess] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     if (!id) return;
     const res = await fetch(`/api/users/${id}`, { cache: "no-store" });
@@ -101,6 +122,44 @@ export default function UserProfileDetailPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const handleConfirmProfileReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+    if (reportReasons.length === 0) {
+      setReportError("Veuillez cocher au moins une raison.");
+      return;
+    }
+    setReporting(true);
+    setReportError(null);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetUserId: profile.id,
+          reasons: reportReasons,
+          details: reportDetails.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setReportError(data.error || "Erreur lors du signalement du profil.");
+        return;
+      }
+      setShowReportModal(false);
+      setReportReasons([]);
+      setReportDetails("");
+      setReportSuccess(
+        data.message ||
+          "Signalement transmis à l'administrateur Ligéyalma. Merci pour votre vigilance."
+      );
+    } catch {
+      setReportError("Erreur réseau lors de l'envoi du signalement.");
+    } finally {
+      setReporting(false);
+    }
+  };
 
   if (loading) {
     return <div className="h-64 rounded-2xl bg-white animate-pulse" />;
@@ -261,19 +320,45 @@ export default function UserProfileDetailPage() {
               </div>
             </div>
 
-            {user?.id !== profile.id && (
-              <div className="flex items-center justify-center sm:justify-end w-full md:w-auto">
+            {user && user.id !== profile.id && (
+              <div className="flex items-center justify-center sm:justify-end gap-2 w-full md:w-auto">
                 <Link
                   href={`/messages?peerId=${profile.id}`}
                   prefetch={false}
-                  className="btn-modern btn-primary inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-6 py-3 w-full sm:w-auto"
+                  className="btn-modern flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0b6b2e] hover:bg-[#095926] text-white font-extrabold text-xs sm:text-sm px-5 py-3 shadow-[0_6px_14px_-5px_rgba(11,107,46,0.5),inset_0_1px_0_rgba(255,255,255,0.22)]"
                 >
-                  <Send className="h-4 w-4" />
+                  <MessageCircle className="h-4 w-4 shrink-0" />
                   <span>Contacter</span>
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportError(null);
+                    setReportReasons([]);
+                    setReportDetails("");
+                    setShowReportModal(true);
+                  }}
+                  className="btn-modern inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#fdecef] hover:bg-[#fbd5dc] text-[#b91c3c] font-extrabold text-xs sm:text-sm px-4 py-3 shrink-0"
+                  title={`Signaler le profil de ${profile.fullName}`}
+                >
+                  <Flag className="h-4 w-4 text-[#b91c3c] shrink-0" />
+                  <span>Signaler</span>
+                </button>
               </div>
             )}
           </div>
+          {reportSuccess && (
+            <div className="mt-4 rounded-2xl bg-emerald-50 border border-brand-200 px-4 py-2.5 text-xs font-bold text-brand-900 flex items-center justify-between gap-2">
+              <span>{reportSuccess}</span>
+              <button
+                type="button"
+                onClick={() => setReportSuccess(null)}
+                className="text-brand-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -492,6 +577,122 @@ export default function UserProfileDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Modal Signaler ce profil */}
+      {showReportModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowReportModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 border border-slate-200 shadow-2xl space-y-4 animate-fade-in-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <div className="h-10 w-10 rounded-xl bg-[#fdecef] text-[#b91c3c] flex items-center justify-center shrink-0">
+                  <Flag className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Signaler {profile.fullName}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Cochez la ou les raisons du signalement :
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReportModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {reportError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+                {reportError}
+              </div>
+            )}
+
+            <form onSubmit={handleConfirmProfileReport} className="space-y-3.5">
+              <div className="space-y-2">
+                {PROFILE_REPORT_REASONS.map((reason) => {
+                  const checked = reportReasons.includes(reason);
+                  return (
+                    <label
+                      key={reason}
+                      onClick={() =>
+                        setReportReasons((prev) =>
+                          prev.includes(reason)
+                            ? prev.filter((r) => r !== reason)
+                            : [...prev, reason]
+                        )
+                      }
+                      className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 cursor-pointer transition select-none text-xs font-bold ${
+                        checked
+                          ? "bg-rose-50 border-rose-400 text-rose-900"
+                          : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {}}
+                        className="sr-only"
+                      />
+                      <span
+                        className={`h-4.5 w-4.5 rounded-md border-2 flex items-center justify-center shrink-0 ${
+                          checked
+                            ? "bg-rose-600 border-rose-600 text-white"
+                            : "bg-white border-slate-300"
+                        }`}
+                      >
+                        {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                      </span>
+                      <span>{reason}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Précision <span className="font-normal text-slate-400">(facultatif)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={400}
+                  value={reportDetails}
+                  onChange={(e) => setReportDetails(e.target.value)}
+                  placeholder="Expliquez brièvement le problème pour aider l'administrateur..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-rose-400 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(false)}
+                  className="btn-modern rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={reporting || reportReasons.length === 0}
+                  className="btn-modern inline-flex items-center gap-1.5 rounded-xl bg-[#b91c3c] hover:bg-rose-700 disabled:opacity-50 text-white font-extrabold text-xs px-4 py-2.5 shadow-sm"
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  <span>{reporting ? "Envoi..." : "Envoyer le signalement"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

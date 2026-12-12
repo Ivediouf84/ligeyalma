@@ -27,6 +27,7 @@ ALTER TABLE public."UserBlock"         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."PushSubscription"  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."ListingReport"     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."ListingLike"       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."UserReport"        ENABLE ROW LEVEL SECURITY;
 
 -- 2. Défense en profondeur : révoquer les droits PostgREST des rôles publics
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;

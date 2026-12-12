@@ -49,6 +49,8 @@ model User {
   pushSubscriptions  PushSubscription[]  @relation("UserPushSubscriptions")
   listingReports     ListingReport[]     @relation("UserListingReports")
   listingLikes       ListingLike[]       @relation("UserListingLikes")
+  userReportsGiven   UserReport[]        @relation("UserReportsGiven")
+  userReportsReceived UserReport[]       @relation("UserReportsReceived")
 }
 
 model TalentProfile {
@@ -266,4 +268,19 @@ model ListingLike {
 
   @@unique([requestId, userId])
   @@index([requestId])
+}
+
+model UserReport {
+  id             String   @id @default(cuid())
+  reportedUserId String
+  reportedUser   User     @relation("UserReportsReceived", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reporterId     String
+  reporter       User     @relation("UserReportsGiven", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason         String
+  details        String   @default("")
+  status         String   @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  createdAt      DateTime @default(now())
+
+  @@unique([reportedUserId, reporterId])
+  @@index([status, createdAt])
 }
