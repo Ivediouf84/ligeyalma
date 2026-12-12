@@ -169,9 +169,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Right Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <Link
-              href={isAuthenticated ? "/offres?publier=1" : "/inscription"}
+              href={isAuthenticated ? "/offres?publier=besoin" : "/inscription"}
               prefetch={false}
-              className="btn-modern btn-gold hidden xl:inline-flex items-center gap-1.5 rounded-full text-xs font-extrabold px-4 py-2 whitespace-nowrap"
+              className="btn-modern btn-gold btn-outline-ink btn-sheen hidden xl:inline-flex items-center gap-1.5 rounded-full text-xs font-extrabold px-4 py-2 whitespace-nowrap"
             >
               <PlusCircle className="h-4 w-4" />
               <span>Publier un besoin</span>
@@ -260,14 +260,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 <Link
                   href="/connexion"
-                  className="btn-modern btn-dark inline-flex items-center gap-1 sm:gap-1.5 rounded-full text-[11px] sm:text-xs font-extrabold px-3 sm:px-4 py-1.5 sm:py-2 whitespace-nowrap"
+                  className="btn-modern btn-dark btn-sheen inline-flex items-center gap-1 sm:gap-1.5 rounded-full text-[11px] sm:text-xs font-extrabold px-3 sm:px-4 py-1.5 sm:py-2 whitespace-nowrap"
                 >
                   <LogIn className="hidden sm:inline h-3.5 w-3.5 text-emerald-300" />
                   <span>Connexion</span>
                 </Link>
                 <Link
                   href="/inscription"
-                  className="btn-modern btn-primary inline-flex items-center gap-1 sm:gap-1.5 rounded-full text-[11px] sm:text-xs font-extrabold px-3 sm:px-4 py-1.5 sm:py-2 whitespace-nowrap"
+                  className="btn-modern btn-primary btn-sheen inline-flex items-center gap-1 sm:gap-1.5 rounded-full text-[11px] sm:text-xs font-extrabold px-3 sm:px-4 py-1.5 sm:py-2 whitespace-nowrap"
                 >
                   <UserPlus className="hidden sm:inline h-3.5 w-3.5" />
                   <span>Inscription</span>
@@ -363,7 +363,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   href="/abonnement"
                   onClick={() => setMobileOpen(false)}
-                  className="btn-modern btn-gold block w-full text-center rounded-xl font-extrabold text-[11px] py-2"
+                  className="btn-modern btn-gold btn-sheen block w-full text-center rounded-xl font-extrabold text-[11px] py-2"
                 >
                   Débloquer l&apos;illimité →
                 </Link>

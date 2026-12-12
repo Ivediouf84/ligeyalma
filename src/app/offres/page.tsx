@@ -589,7 +589,7 @@ function OffresContent() {
           <button
             type="button"
             onClick={() => openPublishForm("OFFRE")}
-            className="btn-modern btn-gold inline-flex items-center justify-center gap-1.5 rounded-2xl font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-3 whitespace-nowrap"
+            className="btn-modern btn-gold btn-outline-ink btn-sheen inline-flex items-center justify-center gap-1.5 rounded-2xl font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-3 whitespace-nowrap"
           >
             <Megaphone className="h-4 w-4 shrink-0" />
             <span>Publier une offre</span>
@@ -597,9 +597,9 @@ function OffresContent() {
           <button
             type="button"
             onClick={() => openPublishForm("BESOIN")}
-            className="btn-modern btn-glass inline-flex items-center justify-center gap-1.5 rounded-2xl font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-3 whitespace-nowrap"
+            className="btn-modern btn-glass btn-outline-ink btn-sheen inline-flex items-center justify-center gap-1.5 rounded-2xl font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-3 whitespace-nowrap"
           >
-            <PlusCircle className="h-4 w-4 text-brand-600 shrink-0" />
+            <PlusCircle className="h-4 w-4 text-brand-700 shrink-0" />
             <span>Publier un besoin</span>
           </button>
         </div>
@@ -1360,26 +1360,20 @@ function OffresContent() {
         </div>
       ) : (
         <>
-          {/* Onglets séparés : OFFRES vs BESOINS — boutons brillants et bien visibles */}
+          {/* Onglets séparés : OFFRES vs BESOINS — couleurs spécifiques animées + ligne noire légère */}
           <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-white/95 p-2 border border-emerald-900/10 shadow-card">
             <button
               type="button"
               onClick={() => setActiveTab("OFFRE")}
-              className={`btn-modern flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs sm:text-sm font-extrabold ${
+              className={`btn-modern btn-tab-offre flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs sm:text-sm font-extrabold ${
                 activeTab === "OFFRE"
-                  ? "btn-gold"
-                  : "bg-slate-50 text-slate-600 hover:bg-amber-50 hover:text-amber-900 border border-slate-200/80"
+                  ? "ring-2 ring-slate-900/20 scale-[1.01]"
+                  : "opacity-80 hover:opacity-100"
               }`}
             >
               <Megaphone className="h-4 w-4 shrink-0" />
               <span>Offres</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
-                  activeTab === "OFFRE"
-                    ? "bg-slate-950/15 text-slate-950"
-                    : "bg-slate-200 text-slate-700"
-                }`}
-              >
+              <span className="rounded-full bg-slate-950/15 text-slate-950 px-2 py-0.5 text-[11px] font-extrabold">
                 {offresList.length}
               </span>
             </button>
@@ -1387,21 +1381,15 @@ function OffresContent() {
             <button
               type="button"
               onClick={() => setActiveTab("BESOIN")}
-              className={`btn-modern flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs sm:text-sm font-extrabold ${
+              className={`btn-modern btn-tab-besoin flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs sm:text-sm font-extrabold ${
                 activeTab === "BESOIN"
-                  ? "btn-primary"
-                  : "bg-slate-50 text-slate-600 hover:bg-emerald-50 hover:text-brand-800 border border-slate-200/80"
+                  ? "ring-2 ring-slate-900/20 scale-[1.01]"
+                  : "opacity-80 hover:opacity-100"
               }`}
             >
               <ClipboardList className="h-4 w-4 shrink-0" />
               <span>Besoins</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
-                  activeTab === "BESOIN"
-                    ? "bg-white/25 text-white"
-                    : "bg-slate-200 text-slate-700"
-                }`}
-              >
+              <span className="rounded-full bg-white/25 text-white px-2 py-0.5 text-[11px] font-extrabold">
                 {besoinsList.length}
               </span>
             </button>
@@ -1606,7 +1594,7 @@ function OffresContent() {
                                 href={`/messages?peerId=${req.authorId}`}
                                 prefetch={false}
                                 onClick={(e) => e.stopPropagation()}
-                                className="btn-modern shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1 rounded-2xl bg-[#0b6b2e] hover:bg-[#095926] text-white font-extrabold text-[11px] sm:text-xs px-2.5 sm:px-3.5 py-2.5 shadow-[0_6px_14px_-5px_rgba(11,107,46,0.5),inset_0_1px_0_rgba(255,255,255,0.22)]"
+                                className="btn-modern btn-sheen shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1 rounded-2xl bg-[#0b6b2e] hover:bg-[#095926] text-white font-extrabold text-[11px] sm:text-xs px-2.5 sm:px-3.5 py-2.5 shadow-[0_6px_14px_-5px_rgba(11,107,46,0.5),inset_0_1px_0_rgba(255,255,255,0.22)]"
                               >
                                 <MessageCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                                 <span>Contacter</span>

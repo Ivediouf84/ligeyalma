@@ -393,7 +393,7 @@ export function MapExplorer({ mode }: MapExplorerProps) {
           <button
             type="button"
             onClick={() => fetchResults()}
-            className="btn-modern btn-primary flex-1 min-w-[145px] inline-flex items-center justify-center gap-1.5 rounded-xl font-extrabold text-[11px] sm:text-xs py-2 px-3"
+            className="btn-modern btn-primary btn-sheen flex-1 min-w-[145px] inline-flex items-center justify-center gap-1.5 rounded-xl font-extrabold text-[11px] sm:text-xs py-2 px-3"
           >
             <Search className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">Rechercher autour de moi</span>
@@ -427,8 +427,8 @@ export function MapExplorer({ mode }: MapExplorerProps) {
           </div>
 
           <Link
-            href="/offres"
-            className="btn-modern btn-gold inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap shrink-0"
+            href="/offres?tab=OFFRE"
+            className="btn-modern btn-tab-offre inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap shrink-0"
           >
             <Briefcase className="h-3 w-3 shrink-0" />
             <span>Offres</span>

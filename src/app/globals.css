@@ -23,35 +23,143 @@ body {
 }
 
 /* ============================================================================
-   LIGÉYALMA PREMIUM DESIGN SYSTEM — Eye-catching buttons & elevated surfaces
+   LIGÉYALMA PREMIUM ANIMATED BUTTON SYSTEM
    ============================================================================ */
 
-/* Base tactile spring transition for all interactive buttons */
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes btnSheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  28%,
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+@keyframes pulseRingGold {
+  0%,
+  100% {
+    box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.55),
+      0 0 0 0 rgba(245, 158, 11, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
+  50% {
+    box-shadow: 0 12px 28px -5px rgba(249, 115, 22, 0.72),
+      0 0 0 5px rgba(245, 158, 11, 0),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+}
+
+@keyframes pulseRingEmerald {
+  0%,
+  100% {
+    box-shadow: 0 8px 20px -6px rgba(13, 148, 136, 0.52),
+      0 0 0 0 rgba(16, 185, 129, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  50% {
+    box-shadow: 0 12px 28px -5px rgba(16, 185, 129, 0.7),
+      0 0 0 5px rgba(16, 185, 129, 0),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+}
+
+@keyframes subtleFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+/* Base animated spring tactile transition for ALL buttons */
 .btn-modern {
   position: relative;
-  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms ease,
-    background 200ms ease,
+  overflow: hidden;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    background 220ms ease,
     border-color 180ms ease,
     filter 180ms ease,
     opacity 150ms ease;
 }
 .btn-modern:hover:not(:disabled) {
-  transform: translateY(-1.5px);
-  filter: brightness(1.04);
+  transform: translateY(-2px) scale(1.015);
+  filter: brightness(1.05);
 }
 .btn-modern:active:not(:disabled) {
-  transform: translateY(0) scale(0.96);
+  transform: translateY(0) scale(0.95);
 }
 
-/* Primary Emerald Glossy Button (vibrant green gradient + soft top sheen + green glow) */
-.btn-primary {
-  background: linear-gradient(135deg, #16b853 0%, #149644 55%, #0c7834 100%);
+/* Luminous automatic sheen sweep across primary & CTA buttons */
+.btn-sheen::after,
+.btn-primary::after,
+.btn-gold::after,
+.btn-tab-offre::after,
+.btn-tab-besoin::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  animation: btnSheenSweep 4.2s ease-in-out infinite;
+}
+
+/* Light black outline requested for Offres / Besoins / Publier Offre / Publier Besoin */
+.btn-outline-ink {
+  border: 1.5px solid rgba(15, 23, 42, 0.78) !important;
+}
+
+/* Specific animated color for OFFRES (vibrant sunlit amber-orange gradient + light black outline) */
+.btn-tab-offre {
+  background: linear-gradient(120deg, #f59e0b 0%, #fbbf24 35%, #f97316 70%, #f59e0b 100%);
+  background-size: 220% 220%;
+  color: #0f172a;
+  border: 1.5px solid rgba(15, 23, 42, 0.78);
+  animation: gradientShift 4.5s ease infinite, pulseRingGold 3.2s ease-in-out infinite;
+}
+
+/* Specific animated color for BESOINS (vibrant emerald-turquoise gradient + light black outline) */
+.btn-tab-besoin {
+  background: linear-gradient(120deg, #0d9488 0%, #10b981 38%, #16a34a 72%, #0ea5e9 100%);
+  background-size: 220% 220%;
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1.5px solid rgba(15, 23, 42, 0.78);
+  animation: gradientShift 4.5s ease infinite, pulseRingEmerald 3.2s ease-in-out infinite;
+}
+
+/* Primary Emerald Glossy Button (vibrant animated green gradient + sheen) */
+.btn-primary {
+  background: linear-gradient(135deg, #16b853 0%, #149644 50%, #0c7834 100%);
+  background-size: 180% 180%;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow: 0 8px 20px -6px rgba(16, 150, 68, 0.55),
     0 2px 6px -1px rgba(6, 55, 28, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  animation: gradientShift 6s ease infinite;
 }
 .btn-primary:hover:not(:disabled) {
   box-shadow: 0 12px 26px -6px rgba(16, 150, 68, 0.68),
@@ -59,26 +167,28 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
-/* Luminous Senegal Gold Button (high visibility CTA for Offres / Matching / Boost) */
+/* Luminous Senegal Gold Button */
 .btn-gold {
   background: linear-gradient(135deg, #fde047 0%, #fbbf24 50%, #f59e0b 100%);
+  background-size: 180% 180%;
   color: #111827;
   border: 1px solid rgba(255, 255, 255, 0.55);
   box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.55),
     0 2px 6px -1px rgba(120, 53, 15, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  animation: gradientShift 5.5s ease infinite;
 }
 .btn-gold:hover:not(:disabled) {
-  box-shadow: 0 12px 26px -6px rgba(245, 158, 11, 0.7),
+  box-shadow: 0 12px 26px -6px rgba(245, 158, 11, 0.72),
     0 4px 10px -2px rgba(120, 53, 15, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
-/* Deep Forest Chic Button (secondary high-contrast CTA) */
+/* Deep Forest Chic Button */
 .btn-dark {
   background: linear-gradient(135deg, #0b3d20 0%, #062514 100%);
   color: #ffffff;
-  border: 1px solid rgba(52, 211, 153, 0.28);
+  border: 1px solid rgba(52, 211, 153, 0.32);
   box-shadow: 0 8px 18px -6px rgba(6, 37, 20, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
@@ -91,17 +201,17 @@ body {
 .btn-glass {
   background: linear-gradient(180deg, #ffffff 0%, #f4fbf7 100%);
   color: #0b5d2a;
-  border: 1px solid rgba(22, 163, 74, 0.22);
+  border: 1px solid rgba(22, 163, 74, 0.25);
   box-shadow: 0 6px 16px -6px rgba(6, 55, 28, 0.22),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 .btn-glass:hover:not(:disabled) {
   background: #ffffff;
-  border-color: rgba(22, 163, 74, 0.45);
-  box-shadow: 0 10px 22px -6px rgba(22, 163, 74, 0.32);
+  border-color: rgba(22, 163, 74, 0.48);
+  box-shadow: 0 10px 22px -6px rgba(22, 163, 74, 0.34);
 }
 
-/* Ocean Blue Action Button (Modifier / Info) */
+/* Ocean Blue Action Button */
 .btn-ocean {
   background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
   color: #ffffff;
@@ -110,13 +220,17 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
-/* Vibrant Coral / Rose Button (J'aime actif / Supprimer / Bloquer) */
+/* Vibrant Coral / Rose Button */
 .btn-coral {
   background: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.28);
   box-shadow: 0 6px 14px -5px rgba(225, 29, 72, 0.48),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.animate-float-slow {
+  animation: subtleFloat 3.6s ease-in-out infinite;
 }
 
 /* Elevated Premium Card */
@@ -130,7 +244,7 @@ body {
     border-color 200ms ease;
 }
 .card-premium:hover {
-  border-color: rgba(22, 163, 74, 0.32);
+  border-color: rgba(22, 163, 74, 0.34);
   box-shadow: 0 18px 36px -14px rgba(6, 55, 28, 0.18),
     0 4px 12px -4px rgba(22, 163, 74, 0.12);
 }
@@ -153,7 +267,22 @@ body {
   }
 }
 .animate-fade-in-up {
-  animation: fadeInUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeInUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-sheen::after,
+  .btn-primary::after,
+  .btn-gold::after,
+  .btn-tab-offre::after,
+  .btn-tab-besoin::after,
+  .btn-tab-offre,
+  .btn-tab-besoin,
+  .btn-primary,
+  .btn-gold,
+  .animate-float-slow {
+    animation: none !important;
+  }
 }
 
 /* Safe bottom padding on notched phones for bottom nav bar */
