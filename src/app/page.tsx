@@ -90,9 +90,9 @@ export default async function DashboardHomePage() {
   const gateHref = (target: string) => (isAuthenticated ? target : "/inscription");
 
   return (
-    <div className="space-y-5 sm:space-y-6 animate-fade-in-up">
-      {/* HERO BANNER — Irresistible Senegal Emerald Showcase */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#031d0e] via-[#095326] to-[#16a34a] p-5 sm:p-8 text-white shadow-[0_24px_54px_-18px_rgba(4,45,21,0.62)] border border-emerald-300/30">
+    <div className="space-y-2.5 sm:space-y-5 animate-fade-in-up">
+      {/* HERO BANNER — Ultra-compact & punchy on mobile so the 4 KPI cards appear above the fold */}
+      <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#031d0e] via-[#095326] to-[#16a34a] p-3 sm:p-6 text-white shadow-[0_20px_45px_-18px_rgba(4,45,21,0.62)] border border-emerald-300/30">
         <div
           aria-hidden="true"
           className="hero-pattern pointer-events-none absolute inset-0 opacity-55"
@@ -106,99 +106,93 @@ export default async function DashboardHomePage() {
           className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-amber-300/25 blur-3xl"
         />
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
           {/* Left Hero Column */}
-          <div className="lg:col-span-8 space-y-4">
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md border border-white/30 px-3.5 py-1 text-[11px] sm:text-xs font-extrabold text-emerald-50 shadow-xs">
-                <span className="h-2 w-2 rounded-full bg-amber-300 animate-ping shrink-0" />
+          <div className="lg:col-span-8 space-y-2 sm:space-y-3">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/30 px-2.5 sm:px-3 py-0.5 text-[10px] sm:text-xs font-extrabold text-emerald-50 shadow-xs">
+                <span className="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-amber-300 animate-ping shrink-0" />
                 <span>
                   {isAuthenticated
-                    ? `Bon retour ${firstName} • 14 régions en direct`
+                    ? `Bon retour ${firstName} • 14 régions`
                     : `N°1 au Sénégal • 14 régions • ${TOTAL_TRADES_COUNT} métiers`}
                 </span>
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/45 px-2.5 py-1 text-[10px] sm:text-[11px] font-extrabold text-amber-200">
-                <Zap className="h-3 w-3 shrink-0" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/45 px-2 py-0.5 text-[10px] font-extrabold text-amber-200">
+                <Zap className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0" />
                 <span>0 % commission</span>
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-[1.15] text-center sm:text-left drop-shadow-xs">
+            <h1 className="text-[17px] sm:text-3xl font-black tracking-tight leading-tight text-center sm:text-left drop-shadow-xs">
               {isAuthenticated ? (
                 <>
-                  Votre prochaine mission ou le bon pro vous attend sur{" "}
-                  <span className="text-amber-300">Ligéyalma</span>
+                  Un travail ou le bon pro près de vous{" "}
+                  <span className="text-amber-300">en 1 clic !</span>
                 </>
               ) : (
                 <>
-                  Trouvez du travail ou le pro idéal près de chez vous{" "}
-                  <span className="text-amber-300 underline decoration-amber-300/50 underline-offset-4">
-                    en 30 secondes
+                  Trouvez un travail ou un pro près de vous{" "}
+                  <span className="text-amber-300 underline decoration-amber-300/60 underline-offset-4">
+                    en 1 clic !
                   </span>
                 </>
               )}
             </h1>
 
-            <p className="text-xs sm:text-sm md:text-base text-emerald-50/95 leading-relaxed text-center sm:text-left max-w-2xl">
-              {isAuthenticated
-                ? "Explorez la carte GPS autour de vous (200 m à 700 km), répondez aux offres & besoins du jour et discutez ou appelez directement sans intermédiaire."
-                : "Artisans, techniciens, freelances, particuliers et entreprises : activez votre GPS, publiez vos offres & besoins avec photos et décrochez des clients partout au Sénégal — gratuitement."}
-            </p>
-
             {/* Primary Visitor Conversion Bar */}
             {!isAuthenticated && (
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2.5">
                 <Link
                   href="/inscription"
-                  className="btn-modern btn-gold btn-outline-ink btn-sheen inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-5 sm:px-6 py-3.5"
+                  className="btn-modern btn-gold btn-outline-ink btn-sheen inline-flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2.5 sm:px-5 py-2 sm:py-3 whitespace-nowrap"
                 >
-                  <UserPlus className="h-4 w-4 shrink-0" />
-                  <span>Créer mon compte gratuit</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" />
+                  <UserPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                  <span>Compte gratuit</span>
+                  <ArrowRight className="hidden sm:inline h-4 w-4 shrink-0" />
                 </Link>
                 <Link
                   href="/connexion"
-                  className="btn-modern btn-glass btn-sheen inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-4 sm:px-5 py-3.5"
+                  className="btn-modern btn-glass btn-sheen inline-flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2.5 sm:px-5 py-2 sm:py-3 whitespace-nowrap"
                 >
-                  <LogIn className="h-4 w-4 text-brand-700 shrink-0" />
+                  <LogIn className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-brand-700 shrink-0" />
                   <span>Se connecter</span>
                 </Link>
               </div>
             )}
 
-            {/* 4 Main Action Buttons — Animated & Light Black Outlined for Offres / Besoins */}
-            <div className="pt-1 max-w-2xl mx-auto sm:mx-0">
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            {/* 4 Main Action Buttons — Compact & Animated, Light Black Outlined for Offres / Besoins */}
+            <div className="max-w-2xl mx-auto sm:mx-0">
+              <div className="grid grid-cols-2 gap-1.5 sm:gap-2.5">
                 <Link
                   href={gateHref("/carte-talents")}
                   prefetch={false}
-                  className="btn-modern btn-glass btn-sheen flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-3 sm:px-4 py-3 text-center"
+                  className="btn-modern btn-glass btn-sheen flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2 sm:px-4 py-2 sm:py-2.5 text-center"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-brand-700 shrink-0">
-                    <MapPin className="h-3.5 w-3.5" />
+                  <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md sm:rounded-lg bg-emerald-100 text-brand-700 shrink-0">
+                    <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   </span>
-                  <span className="leading-tight">Carte des Talents</span>
+                  <span className="leading-tight truncate">Carte Talents</span>
                 </Link>
 
                 <Link
                   href={gateHref("/carte-recruteurs")}
                   prefetch={false}
-                  className="btn-modern btn-dark btn-sheen flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-3 sm:px-4 py-3 text-center"
+                  className="btn-modern btn-dark btn-sheen flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2 sm:px-4 py-2 sm:py-2.5 text-center"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/25 text-emerald-300 shrink-0">
-                    <Handshake className="h-3.5 w-3.5" />
+                  <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md sm:rounded-lg bg-emerald-500/25 text-emerald-300 shrink-0">
+                    <Handshake className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   </span>
-                  <span className="leading-tight">Carte Recruteurs</span>
+                  <span className="leading-tight truncate">Carte Recruteurs</span>
                 </Link>
 
                 <Link
                   href={gateHref("/offres?tab=OFFRE")}
                   prefetch={false}
-                  className="btn-modern btn-tab-offre flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-3 sm:px-4 py-3 text-center"
+                  className="btn-modern btn-tab-offre flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2 sm:px-4 py-2 sm:py-2.5 text-center"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-950/15 text-slate-950 shrink-0">
-                    <Megaphone className="h-3.5 w-3.5" />
+                  <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md sm:rounded-lg bg-slate-950/15 text-slate-950 shrink-0">
+                    <Megaphone className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   </span>
                   <span className="leading-tight">Offres</span>
                 </Link>
@@ -206,46 +200,46 @@ export default async function DashboardHomePage() {
                 <Link
                   href={gateHref("/offres?tab=BESOIN")}
                   prefetch={false}
-                  className="btn-modern btn-tab-besoin flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl font-extrabold text-xs sm:text-sm px-3 sm:px-4 py-3 text-center"
+                  className="btn-modern btn-tab-besoin flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2 sm:px-4 py-2 sm:py-2.5 text-center"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/20 text-white shrink-0">
-                    <ClipboardList className="h-3.5 w-3.5" />
+                  <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md sm:rounded-lg bg-white/20 text-white shrink-0">
+                    <ClipboardList className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   </span>
                   <span className="leading-tight">Besoins</span>
                 </Link>
               </div>
 
-              {/* Publish & AI Matching Strip — Light Black Border on Publier une offre / Publier un besoin */}
-              <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {/* Publish & AI Matching Strip — Compact 1 single row on mobile */}
+              <div className="mt-1.5 sm:mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
                 <Link
                   href={gateHref("/offres?publier=offre")}
                   prefetch={false}
-                  className="btn-modern btn-gold btn-outline-ink btn-sheen flex items-center justify-center gap-1.5 rounded-xl font-extrabold text-xs px-3 py-2.5 text-center"
+                  className="btn-modern btn-gold btn-outline-ink btn-sheen flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-1.5 sm:py-2 text-center whitespace-nowrap"
                 >
-                  <Megaphone className="h-3.5 w-3.5 shrink-0" />
-                  <span>Publier une offre</span>
+                  <Megaphone className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                  <span>Publier offre</span>
                 </Link>
                 <Link
                   href={gateHref("/offres?publier=besoin")}
                   prefetch={false}
-                  className="btn-modern btn-glass btn-outline-ink btn-sheen flex items-center justify-center gap-1.5 rounded-xl font-extrabold text-xs px-3 py-2.5 text-center"
+                  className="btn-modern btn-glass btn-outline-ink btn-sheen flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-1.5 sm:py-2 text-center whitespace-nowrap"
                 >
-                  <ClipboardList className="h-3.5 w-3.5 text-brand-700 shrink-0" />
-                  <span>Publier un besoin</span>
+                  <ClipboardList className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-700 shrink-0" />
+                  <span>Publier besoin</span>
                 </Link>
                 <Link
                   href={gateHref("/matching")}
                   prefetch={false}
-                  className="btn-modern btn-primary btn-sheen flex items-center justify-center gap-1.5 rounded-xl font-extrabold text-xs px-3 py-2.5 text-center"
+                  className="btn-modern btn-primary btn-sheen flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-1.5 sm:py-2 text-center whitespace-nowrap"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                  <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-300 shrink-0" />
                   <span>Matching IA</span>
                 </Link>
               </div>
             </div>
 
-            {/* Trust Micro-Pills */}
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1.5 pt-1 text-[11px] sm:text-xs font-semibold text-emerald-100/95">
+            {/* Trust Micro-Pills (desktop/tablet only to keep mobile ultra-compact) */}
+            <div className="hidden sm:flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-emerald-100/95">
               <span className="inline-flex items-center gap-1">
                 <Compass className="h-3.5 w-3.5 text-amber-300" />
                 GPS de 200 m à 700 km
@@ -267,7 +261,7 @@ export default async function DashboardHomePage() {
 
           {/* Right Hero Column — Visual Highlight Showcase Card (Desktop & Tablet) */}
           <div className="hidden lg:block lg:col-span-4">
-            <div className="animate-float-slow rounded-3xl bg-white/12 backdrop-blur-md border border-white/25 p-5 shadow-2xl space-y-3.5">
+            <div className="animate-float-slow rounded-3xl bg-white/12 backdrop-blur-md border border-white/25 p-4 shadow-2xl space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 border border-emerald-200/35 px-2.5 py-1 text-[11px] font-extrabold text-emerald-100">
                   <span className="h-2 w-2 rounded-full bg-emerald-300 animate-pulse" />
@@ -276,10 +270,10 @@ export default async function DashboardHomePage() {
                 <Award className="h-5 w-5 text-amber-300" />
               </div>
 
-              <div className="space-y-2.5">
-                <div className="rounded-2xl bg-white/15 border border-white/20 p-3 flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-slate-950 font-black shrink-0 shadow-xs">
-                    <MapPin className="h-4.5 w-4.5" />
+              <div className="space-y-2">
+                <div className="rounded-2xl bg-white/15 border border-white/20 p-2.5 flex items-center gap-3">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-400 text-slate-950 font-black shrink-0 shadow-xs">
+                    <MapPin className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-white">Localisation GPS précise</p>
@@ -289,9 +283,9 @@ export default async function DashboardHomePage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-white/15 border border-white/20 p-3 flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400 text-slate-950 font-black shrink-0 shadow-xs">
-                    <Heart className="h-4.5 w-4.5" />
+                <div className="rounded-2xl bg-white/15 border border-white/20 p-2.5 flex items-center gap-3">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-400 text-slate-950 font-black shrink-0 shadow-xs">
+                    <Heart className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-white">Offres &amp; Besoins en direct</p>
@@ -301,9 +295,9 @@ export default async function DashboardHomePage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-white/15 border border-white/20 p-3 flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-400 text-slate-950 font-black shrink-0 shadow-xs">
-                    <ShieldCheck className="h-4.5 w-4.5" />
+                <div className="rounded-2xl bg-white/15 border border-white/20 p-2.5 flex items-center gap-3">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-400 text-slate-950 font-black shrink-0 shadow-xs">
+                    <ShieldCheck className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-white">Gratuit pour démarrer</p>
@@ -318,26 +312,26 @@ export default async function DashboardHomePage() {
         </div>
       </section>
 
-      {/* KPI CARDS — VISIBLES UNIQUEMENT AUX UTILISATEURS INSCRITS / CONNECTÉS */}
+      {/* KPI CARDS — VISIBLES UNIQUEMENT AUX UTILISATEURS INSCRITS / CONNECTÉS (4 cartes compactes visibles dès l'ouverture mobile) */}
       {isAuthenticated && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           <Link
             href="/carte-talents"
             prefetch={false}
-            className="card-premium group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-emerald-50/80 p-3.5 sm:p-4"
+            className="card-premium group relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-br from-white via-white to-emerald-50/80 p-2.5 sm:p-4"
           >
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <Users className="h-4 w-4 sm:h-5 sm:w-5" />
+            <div className="flex items-center justify-between gap-1">
+              <span className="h-7 w-7 sm:h-10 sm:w-10 rounded-lg sm:rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                <Users className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
               </span>
-              <span className="rounded-full bg-emerald-100/90 text-brand-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
+              <span className="rounded-full bg-emerald-100/90 text-brand-800 text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
                 En ligne
               </span>
             </div>
-            <p className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">
+            <p className="mt-1.5 sm:mt-3 text-lg sm:text-2xl font-extrabold text-slate-900 leading-none">
               {talentsCount}
             </p>
-            <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
+            <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-semibold text-slate-600 leading-tight truncate">
               Travailleurs &amp; artisans
             </p>
           </Link>
@@ -345,20 +339,20 @@ export default async function DashboardHomePage() {
           <Link
             href="/carte-recruteurs"
             prefetch={false}
-            className="card-premium group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-teal-50/80 p-3.5 sm:p-4"
+            className="card-premium group relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-br from-white via-white to-teal-50/80 p-2.5 sm:p-4"
           >
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <Handshake className="h-4 w-4 sm:h-5 sm:w-5" />
+            <div className="flex items-center justify-between gap-1">
+              <span className="h-7 w-7 sm:h-10 sm:w-10 rounded-lg sm:rounded-xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                <Handshake className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
               </span>
-              <span className="rounded-full bg-teal-100/90 text-teal-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
+              <span className="rounded-full bg-teal-100/90 text-teal-800 text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
                 Actifs
               </span>
             </div>
-            <p className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">
+            <p className="mt-1.5 sm:mt-3 text-lg sm:text-2xl font-extrabold text-slate-900 leading-none">
               {recruitersCount}
             </p>
-            <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
+            <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-semibold text-slate-600 leading-tight truncate">
               Recruteurs &amp; clients
             </p>
           </Link>
@@ -366,20 +360,20 @@ export default async function DashboardHomePage() {
           <Link
             href="/offres"
             prefetch={false}
-            className="card-premium group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-amber-50/80 p-3.5 sm:p-4"
+            className="card-premium group relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-br from-white via-white to-amber-50/80 p-2.5 sm:p-4"
           >
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <Briefcase className="h-4 w-4 sm:h-5 sm:w-5" />
+            <div className="flex items-center justify-between gap-1">
+              <span className="h-7 w-7 sm:h-10 sm:w-10 rounded-lg sm:rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                <Briefcase className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
               </span>
-              <span className="rounded-full bg-amber-100/90 text-amber-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
+              <span className="rounded-full bg-amber-100/90 text-amber-800 text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
                 Ouverts
               </span>
             </div>
-            <p className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">
+            <p className="mt-1.5 sm:mt-3 text-lg sm:text-2xl font-extrabold text-slate-900 leading-none">
               {openRequestsCount}
             </p>
-            <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
+            <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-semibold text-slate-600 leading-tight truncate">
               Offres &amp; besoins
             </p>
           </Link>
@@ -387,20 +381,20 @@ export default async function DashboardHomePage() {
           <Link
             href="/carte-talents"
             prefetch={false}
-            className="card-premium group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-sky-50/80 p-3.5 sm:p-4"
+            className="card-premium group relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-br from-white via-white to-sky-50/80 p-2.5 sm:p-4"
           >
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <MapPin className="h-4 w-4 sm:h-5 sm:w-5" />
+            <div className="flex items-center justify-between gap-1">
+              <span className="h-7 w-7 sm:h-10 sm:w-10 rounded-lg sm:rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-xs flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                <MapPin className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
               </span>
-              <span className="rounded-full bg-sky-100/90 text-sky-800 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 whitespace-nowrap">
+              <span className="rounded-full bg-sky-100/90 text-sky-800 text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
                 Sénégal
               </span>
             </div>
-            <p className="mt-2.5 sm:mt-3 text-base sm:text-xl font-extrabold text-slate-900 leading-none whitespace-nowrap">
+            <p className="mt-1.5 sm:mt-3 text-base sm:text-xl font-extrabold text-slate-900 leading-none whitespace-nowrap">
               14 Régions
             </p>
-            <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug">
+            <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-semibold text-slate-600 leading-tight truncate">
               {TOTAL_TRADES_COUNT} métiers couverts
             </p>
           </Link>
