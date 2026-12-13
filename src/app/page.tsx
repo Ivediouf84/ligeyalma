@@ -230,10 +230,10 @@ export default async function DashboardHomePage() {
                 <Link
                   href={gateHref("/matching")}
                   prefetch={false}
-                  className="btn-modern btn-primary btn-sheen flex items-center justify-center gap-2 rounded-xl font-extrabold text-xs sm:text-sm px-3.5 py-2.5 text-center"
+                  className="btn-modern btn-primary btn-sheen flex items-center justify-center gap-2 rounded-xl font-extrabold text-xs sm:text-[13px] px-3 py-2.5 text-center leading-tight"
                 >
                   <Sparkles className="h-4 w-4 text-amber-300 shrink-0" />
-                  <span>Matching IA</span>
+                  <span>Matching IA / Cherche un ouvrier</span>
                 </Link>
               </div>
             </div>
