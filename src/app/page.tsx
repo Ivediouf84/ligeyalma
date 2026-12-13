@@ -161,16 +161,16 @@ export default async function DashboardHomePage() {
               </div>
             )}
 
-            {/* 4 Main Action Buttons — Compact & Animated, Light Black Outlined for Offres / Besoins */}
+            {/* 4 Main Action Buttons — Larger & Animated, Light Black Outlined for Offres / Besoins */}
             <div className="max-w-2xl mx-auto sm:mx-0">
-              <div className="grid grid-cols-2 gap-1.5 sm:gap-2.5">
+              <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                 <Link
                   href={gateHref("/carte-talents")}
                   prefetch={false}
-                  className="btn-modern btn-glass btn-sheen flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2 sm:px-4 py-2 sm:py-2.5 text-center"
+                  className="btn-modern btn-glass btn-sheen flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl font-extrabold text-xs sm:text-sm px-2.5 sm:px-4 py-2.5 sm:py-3 text-center"
                 >
-                  <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md sm:rounded-lg bg-emerald-100 text-brand-700 shrink-0">
-                    <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-brand-700 shrink-0">
+                    <MapPin className="h-3.5 w-3.5" />
                   </span>
                   <span className="leading-tight truncate">Carte Talents</span>
                 </Link>
@@ -178,10 +178,10 @@ export default async function DashboardHomePage() {
                 <Link
                   href={gateHref("/carte-recruteurs")}
                   prefetch={false}
-                  className="btn-modern btn-dark btn-sheen flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2 sm:px-4 py-2 sm:py-2.5 text-center"
+                  className="btn-modern btn-dark btn-sheen flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl font-extrabold text-xs sm:text-sm px-2.5 sm:px-4 py-2.5 sm:py-3 text-center"
                 >
-                  <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md sm:rounded-lg bg-emerald-500/25 text-emerald-300 shrink-0">
-                    <Handshake className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/25 text-emerald-300 shrink-0">
+                    <Handshake className="h-3.5 w-3.5" />
                   </span>
                   <span className="leading-tight truncate">Carte Recruteurs</span>
                 </Link>
@@ -189,10 +189,10 @@ export default async function DashboardHomePage() {
                 <Link
                   href={gateHref("/offres?tab=OFFRE")}
                   prefetch={false}
-                  className="btn-modern btn-tab-offre flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2 sm:px-4 py-2 sm:py-2.5 text-center"
+                  className="btn-modern btn-tab-offre flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl font-extrabold text-xs sm:text-sm px-2.5 sm:px-4 py-2.5 sm:py-3 text-center"
                 >
-                  <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md sm:rounded-lg bg-slate-950/15 text-slate-950 shrink-0">
-                    <Megaphone className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-950/15 text-slate-950 shrink-0">
+                    <Megaphone className="h-3.5 w-3.5" />
                   </span>
                   <span className="leading-tight">Offres</span>
                 </Link>
@@ -200,39 +200,39 @@ export default async function DashboardHomePage() {
                 <Link
                   href={gateHref("/offres?tab=BESOIN")}
                   prefetch={false}
-                  className="btn-modern btn-tab-besoin flex items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl font-extrabold text-[11px] sm:text-sm px-2 sm:px-4 py-2 sm:py-2.5 text-center"
+                  className="btn-modern btn-tab-besoin flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl font-extrabold text-xs sm:text-sm px-2.5 sm:px-4 py-2.5 sm:py-3 text-center"
                 >
-                  <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md sm:rounded-lg bg-white/20 text-white shrink-0">
-                    <ClipboardList className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/20 text-white shrink-0">
+                    <ClipboardList className="h-3.5 w-3.5" />
                   </span>
                   <span className="leading-tight">Besoins</span>
                 </Link>
               </div>
 
-              {/* Publish & AI Matching Strip — Compact 1 single row on mobile */}
-              <div className="mt-1.5 sm:mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
+              {/* Last 3 Buttons — Stacked Vertically on mobile, larger & comfortable to tap */}
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <Link
                   href={gateHref("/offres?publier=offre")}
                   prefetch={false}
-                  className="btn-modern btn-gold btn-outline-ink btn-sheen flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-1.5 sm:py-2 text-center whitespace-nowrap"
+                  className="btn-modern btn-gold btn-outline-ink btn-sheen flex items-center justify-center gap-2 rounded-xl font-extrabold text-xs sm:text-sm px-3.5 py-2.5 text-center"
                 >
-                  <Megaphone className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                  <span>Publier offre</span>
+                  <Megaphone className="h-4 w-4 shrink-0" />
+                  <span>Publier une offre</span>
                 </Link>
                 <Link
                   href={gateHref("/offres?publier=besoin")}
                   prefetch={false}
-                  className="btn-modern btn-glass btn-outline-ink btn-sheen flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-1.5 sm:py-2 text-center whitespace-nowrap"
+                  className="btn-modern btn-glass btn-outline-ink btn-sheen flex items-center justify-center gap-2 rounded-xl font-extrabold text-xs sm:text-sm px-3.5 py-2.5 text-center"
                 >
-                  <ClipboardList className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-brand-700 shrink-0" />
-                  <span>Publier besoin</span>
+                  <ClipboardList className="h-4 w-4 text-brand-700 shrink-0" />
+                  <span>Publier un besoin</span>
                 </Link>
                 <Link
                   href={gateHref("/matching")}
                   prefetch={false}
-                  className="btn-modern btn-primary btn-sheen flex items-center justify-center gap-1 rounded-xl font-extrabold text-[10px] sm:text-xs px-1.5 sm:px-3 py-1.5 sm:py-2 text-center whitespace-nowrap"
+                  className="btn-modern btn-primary btn-sheen flex items-center justify-center gap-2 rounded-xl font-extrabold text-xs sm:text-sm px-3.5 py-2.5 text-center"
                 >
-                  <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-300 shrink-0" />
+                  <Sparkles className="h-4 w-4 text-amber-300 shrink-0" />
                   <span>Matching IA</span>
                 </Link>
               </div>
