@@ -85,9 +85,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const navItems = [
-    { href: "/", label: "Tableau de bord", icon: LayoutDashboard },
-    { href: "/carte-talents", label: "Carte des talents", icon: MapPin },
-    { href: "/carte-recruteurs", label: "Carte des recruteurs", icon: Handshake },
+    { href: "/", label: "Accueil", icon: LayoutDashboard },
+    { href: "/carte-talents", label: "Carte talents", icon: MapPin },
+    { href: "/carte-recruteurs", label: "Carte recruteurs", icon: Handshake },
     {
       href: "/offres",
       label: "Offres & Besoins",
@@ -106,17 +106,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       href: "/favoris",
-      label: "Mes favoris",
+      label: "Favoris",
       icon: Heart,
       badge: favoritesCount > 0 ? favoritesCount : undefined,
       badgeGreen: true,
     },
     ...(!authLoading && !user?.isAdmin
-      ? [{ href: "/abonnement", label: "Abonnement Pro", icon: Crown }]
+      ? [{ href: "/abonnement", label: "Abonnement", icon: Crown }]
       : []),
     { href: "/profil", label: "Mon profil", icon: UserCircle },
     ...(user?.isAdmin
-      ? [{ href: "/admin", label: "Administration", icon: ShieldCheck }]
+      ? [{ href: "/admin", label: "Admin", icon: ShieldCheck }]
       : []),
   ];
 
@@ -294,12 +294,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Sidebar matching Ligéyalma mockups */}
         <aside
-          className={`fixed lg:sticky top-14 sm:top-16 left-0 z-30 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] w-60 shrink-0 bg-gradient-to-b from-[#062514] via-[#052011] to-[#03150b] text-white flex flex-col justify-between transition-transform duration-200 overflow-y-auto ${
+          className={`fixed lg:sticky top-14 sm:top-16 left-0 z-30 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] w-56 shrink-0 bg-gradient-to-b from-[#062514] via-[#052011] to-[#03150b] text-white flex flex-col justify-between transition-transform duration-200 overflow-y-auto pb-16 lg:pb-0 ${
             mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
           }`}
         >
-          <div className="p-3 space-y-1">
-            <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-emerald-300/60">
+          <div className="p-2.5 space-y-0.5">
+            <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300/60">
               Navigation Sénégal
             </div>
             {navItems.map((item) => {
@@ -316,19 +316,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={targetHref}
                   prefetch={false}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
                     isActive
                       ? "bg-gradient-to-r from-[#16a34a] to-[#22c55e] text-white font-semibold shadow-glow"
-                      : "text-emerald-100/80 hover:bg-[#0c3a20] hover:text-white"
+                      : "text-emerald-100/85 hover:bg-[#0c3a20] hover:text-white"
                   }`}
                 >
-                  <span className="flex items-center gap-3">
-                    <Icon className="h-4.5 w-4.5 shrink-0" />
-                    <span>{item.label}</span>
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
                   </span>
                   {item.badge !== undefined && (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                         item.badgeGreen
                           ? "bg-emerald-500/30 text-emerald-200"
                           : "bg-red-500 text-white"
@@ -342,15 +342,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </div>
 
-          {/* Bottom Sidebar Footer */}
-          <div className="p-3 space-y-3 border-t border-emerald-900/60">
+          {/* Bottom Sidebar Footer — Déconnexion visible en premier sans être masqué sur mobile */}
+          <div className="p-2.5 space-y-2 border-t border-emerald-900/60">
+            {isAuthenticated ? (
+              <button
+                onClick={async () => {
+                  setMobileOpen(false);
+                  await logout();
+                  window.location.assign("/");
+                }}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-rose-400/35 bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-100 transition"
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                <span>Déconnexion</span>
+              </button>
+            ) : (
+              <Link
+                href="/inscription"
+                onClick={() => setMobileOpen(false)}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-semibold text-white transition"
+              >
+                <PlusCircle className="h-4 w-4 shrink-0" />
+                <span>Créer mon compte</span>
+              </Link>
+            )}
+
             {user && quota && !quota.isPaid ? (
-              <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 p-3 space-y-2">
-                <div className="flex items-center justify-between text-xs font-extrabold text-amber-200">
+              <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-extrabold text-amber-200">
                   <span>Plan Gratuit</span>
                   <span>0 FCFA</span>
                 </div>
-                <div className="space-y-1 text-[11px] text-emerald-100/90">
+                <div className="space-y-0.5 text-[10px] text-emerald-100/90">
                   <div className="flex justify-between">
                     <span>Messages</span>
                     <strong>{quota.usage.messages}/{quota.limits.messages}</strong>
@@ -367,45 +390,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   href="/abonnement"
                   onClick={() => setMobileOpen(false)}
-                  className="btn-modern btn-gold btn-sheen block w-full text-center rounded-xl font-extrabold text-[11px] py-2"
+                  className="btn-modern btn-gold btn-sheen block w-full text-center rounded-xl font-extrabold text-[11px] py-1.5"
                 >
                   Débloquer l&apos;illimité →
                 </Link>
               </div>
             ) : (
-              <div className="rounded-xl bg-gradient-to-br from-emerald-900/70 to-emerald-950/90 border border-emerald-700/40 p-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
-                  <HelpCircle className="h-4 w-4" />
+              <div className="rounded-xl bg-gradient-to-br from-emerald-900/70 to-emerald-950/90 border border-emerald-700/40 p-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+                  <HelpCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>Ensemble pour l&apos;emploi</span>
                 </div>
-                <p className="mt-1 text-[11px] text-emerald-100/75 leading-relaxed">
+                <p className="mt-1 text-[10px] text-emerald-100/75 leading-relaxed">
                   {user?.isAdmin
                     ? "Mode Administrateur Ligéyalma Sénégal — Contrôle total activé."
                     : "Gratuit : 3 pubs/mois • Plan 1 000 F : 10 pubs/mois • Entreprise 5 000 F : illimité."}
                 </p>
               </div>
-            )}
-
-            {isAuthenticated ? (
-              <button
-                onClick={async () => {
-                  await logout();
-                  window.location.assign("/");
-                }}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-emerald-700/60 text-xs font-semibold text-emerald-100 hover:bg-emerald-900/60 transition"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Se déconnecter</span>
-              </button>
-            ) : (
-              <Link
-                href="/inscription"
-                onClick={() => setMobileOpen(false)}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-semibold text-white transition"
-              >
-                <PlusCircle className="h-4 w-4" />
-                <span>Créer mon compte</span>
-              </Link>
             )}
           </div>
         </aside>
