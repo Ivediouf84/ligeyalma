@@ -294,12 +294,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Sidebar matching Ligéyalma mockups */}
         <aside
-          className={`fixed lg:sticky top-14 sm:top-16 left-0 z-30 h-[calc(100vh-3.5rem)] sm:h-[calc(100vh-4rem)] w-56 shrink-0 bg-gradient-to-b from-[#062514] via-[#052011] to-[#03150b] text-white flex flex-col justify-between transition-transform duration-200 overflow-y-auto pb-16 lg:pb-0 ${
+          className={`fixed lg:sticky top-14 bottom-14 lg:top-16 lg:bottom-0 lg:h-[calc(100vh-4rem)] left-0 z-30 w-52 sm:w-56 shrink-0 bg-gradient-to-b from-[#062514] via-[#052011] to-[#03150b] text-white flex flex-col justify-between transition-transform duration-200 overflow-y-auto ${
             mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
           }`}
         >
-          <div className="p-2.5 space-y-0.5">
-            <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300/60">
+          <div className="p-2 sm:p-2.5 space-y-0.5">
+            <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300/60">
               Navigation Sénégal
             </div>
             {navItems.map((item) => {
@@ -316,14 +316,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={targetHref}
                   prefetch={false}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
+                  className={`flex items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium transition-all ${
                     isActive
                       ? "bg-gradient-to-r from-[#16a34a] to-[#22c55e] text-white font-semibold shadow-glow"
                       : "text-emerald-100/85 hover:bg-[#0c3a20] hover:text-white"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon className="h-4 w-4 shrink-0" />
+                  <span className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.badge !== undefined && (
@@ -340,33 +340,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+
+            {/* Déconnexion placée directement sous la liste sur mobile & desktop pour être toujours visible */}
+            <div className="pt-1.5 mt-1.5 border-t border-emerald-800/60">
+              {isAuthenticated ? (
+                <button
+                  onClick={async () => {
+                    setMobileOpen(false);
+                    await logout();
+                    window.location.assign("/");
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-2.5 py-1.5 sm:py-2 rounded-xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-[11px] sm:text-xs font-bold text-rose-100 transition"
+                >
+                  <LogOut className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                  <span>Déconnexion</span>
+                </button>
+              ) : (
+                <Link
+                  href="/inscription"
+                  onClick={() => setMobileOpen(false)}
+                  className="w-full flex items-center justify-center gap-2 px-2.5 py-1.5 sm:py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-[11px] sm:text-xs font-semibold text-white transition"
+                >
+                  <PlusCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                  <span>Créer mon compte</span>
+                </Link>
+              )}
+            </div>
           </div>
 
-          {/* Bottom Sidebar Footer — Déconnexion visible en premier sans être masqué sur mobile */}
-          <div className="p-2.5 space-y-2 border-t border-emerald-900/60">
-            {isAuthenticated ? (
-              <button
-                onClick={async () => {
-                  setMobileOpen(false);
-                  await logout();
-                  window.location.assign("/");
-                }}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-rose-400/35 bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-100 transition"
-              >
-                <LogOut className="h-4 w-4 shrink-0" />
-                <span>Déconnexion</span>
-              </button>
-            ) : (
-              <Link
-                href="/inscription"
-                onClick={() => setMobileOpen(false)}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-semibold text-white transition"
-              >
-                <PlusCircle className="h-4 w-4 shrink-0" />
-                <span>Créer mon compte</span>
-              </Link>
-            )}
-
+          {/* Bottom Sidebar Footer */}
+          <div className="p-2 sm:p-2.5 border-t border-emerald-900/60">
             {user && quota && !quota.isPaid ? (
               <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-extrabold text-amber-200">
