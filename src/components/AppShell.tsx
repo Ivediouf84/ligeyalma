@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   Megaphone,
   AlertTriangle,
+  Award,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
 import { AppFooter } from "./AppFooter";
@@ -97,6 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ? pendingProposals + unreadLikes + unreadDomainListings
           : undefined,
     },
+    { href: "/talent-du-jour", label: "Talent du Jour", icon: Award },
     { href: "/matching", label: "Matching IA", icon: Sparkles },
     {
       href: "/messages",
@@ -316,7 +318,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={targetHref}
                   prefetch={false}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-[15px] leading-snug font-semibold transition-all ${
+                  className={`flex items-center justify-between gap-2 px-3 py-1 sm:py-1.5 rounded-xl text-[15px] leading-snug font-semibold transition-all ${
                     isActive
                       ? "bg-gradient-to-r from-[#16a34a] to-[#22c55e] text-white font-bold shadow-glow"
                       : "text-emerald-100/90 hover:bg-[#0c3a20] hover:text-white"
