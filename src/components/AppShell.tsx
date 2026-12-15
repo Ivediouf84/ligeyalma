@@ -294,7 +294,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Sidebar matching Ligéyalma mockups */}
         <aside
-          className={`fixed lg:sticky top-14 bottom-14 lg:top-16 lg:bottom-0 lg:h-[calc(100vh-4rem)] left-0 z-30 w-60 shrink-0 bg-gradient-to-b from-[#062514] via-[#052011] to-[#03150b] text-white flex flex-col justify-between transition-transform duration-200 overflow-y-auto ${
+          className={`fixed lg:sticky top-14 bottom-14 lg:top-16 lg:bottom-0 lg:h-[calc(100vh-4rem)] left-0 z-30 w-64 shrink-0 bg-gradient-to-b from-[#062514] via-[#052011] to-[#03150b] text-white flex flex-col justify-between transition-transform duration-200 overflow-y-auto ${
             mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
           }`}
         >
@@ -316,19 +316,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={targetHref}
                   prefetch={false}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-[13px] sm:text-sm leading-tight font-medium transition-all ${
+                  className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-[15px] leading-snug font-semibold transition-all ${
                     isActive
-                      ? "bg-gradient-to-r from-[#16a34a] to-[#22c55e] text-white font-semibold shadow-glow"
+                      ? "bg-gradient-to-r from-[#16a34a] to-[#22c55e] text-white font-bold shadow-glow"
                       : "text-emerald-100/90 hover:bg-[#0c3a20] hover:text-white"
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-4.5 w-4.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.badge !== undefined && (
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
                         item.badgeGreen
                           ? "bg-emerald-500/30 text-emerald-200"
                           : "bg-red-500 text-white"
@@ -350,18 +350,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     await logout();
                     window.location.assign("/");
                   }}
-                  className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-[13px] sm:text-sm font-bold text-rose-100 transition"
+                  className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-[15px] font-bold text-rose-100 transition"
                 >
-                  <LogOut className="h-4 w-4 shrink-0" />
+                  <LogOut className="h-4.5 w-4.5 shrink-0" />
                   <span>Déconnexion</span>
                 </button>
               ) : (
                 <Link
                   href="/inscription"
                   onClick={() => setMobileOpen(false)}
-                  className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-[13px] sm:text-sm font-semibold text-white transition"
+                  className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-[15px] font-bold text-white transition"
                 >
-                  <PlusCircle className="h-4 w-4 shrink-0" />
+                  <PlusCircle className="h-4.5 w-4.5 shrink-0" />
                   <span>Créer mon compte</span>
                 </Link>
               )}
