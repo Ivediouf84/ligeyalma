@@ -201,10 +201,10 @@ function MessagesContent() {
     loadChat(false, false);
   }, [loadChat]);
 
-  // Fast live polling: 5s lightweight threadOnly poll inside a chat, 10s on interlocutors list
+  // Live polling: 7s lightweight threadOnly poll inside a chat, 15s on interlocutors list (only when visible)
   useEffect(() => {
     if (!userId) return;
-    const intervalMs = selectedPeerId ? 5_000 : 10_000;
+    const intervalMs = selectedPeerId ? 7_000 : 15_000;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         loadChat(true, false);

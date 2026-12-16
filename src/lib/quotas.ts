@@ -88,21 +88,12 @@ export interface QuotaStatus {
 
 export async function getUserQuotaStatus(
   userId: string,
-  plan: string
+  plan: string,
+  isAdmin = false
 ): Promise<QuotaStatus> {
-  const startOfMonth = getStartOfCurrentMonth();
-  const [settings, messages, publicationsThisMonth, proposals, favorites] = await Promise.all([
-    getAppSettings(),
-    prisma.message.count({ where: { senderId: userId } }),
-    prisma.serviceRequest.count({
-      where: { authorId: userId, createdAt: { gte: startOfMonth } },
-    }),
-    prisma.proposal.count({ where: { talentId: userId } }),
-    prisma.favorite.count({ where: { userId } }),
-  ]);
-
-  const paid = isPaidPlan(plan);
-  const pubLimit = getMonthlyPublicationLimit(plan, settings.freeMaxPublications);
+  const settings = await getAppSettings();
+  const paid = isPaidPlan(plan) || Boolean(isAdmin);
+  const pubLimit = getMonthlyPublicationLimit(plan, settings.freeMaxPublications, isAdmin);
 
   const limits = {
     messages: settings.freeMaxMessages,
@@ -111,16 +102,41 @@ export async function getUserQuotaStatus(
     favorites: settings.freeMaxFavorites,
   };
 
+  // Unlimited plans & Admins never display usage counters — skip 4 Prisma count queries
+  if (paid) {
+    return {
+      isPaid: true,
+      limits,
+      usage: { messages: 0, publications: 0, proposals: 0, favorites: 0 },
+      remaining: {
+        messages: null,
+        publications: null,
+        proposals: null,
+        favorites: null,
+      },
+    };
+  }
+
+  const startOfMonth = getStartOfCurrentMonth();
+  const [messages, publicationsThisMonth, proposals, favorites] = await Promise.all([
+    prisma.message.count({ where: { senderId: userId } }),
+    prisma.serviceRequest.count({
+      where: { authorId: userId, createdAt: { gte: startOfMonth } },
+    }),
+    prisma.proposal.count({ where: { talentId: userId } }),
+    prisma.favorite.count({ where: { userId } }),
+  ]);
+
   return {
-    isPaid: paid,
+    isPaid: false,
     limits,
     usage: { messages, publications: publicationsThisMonth, proposals, favorites },
     remaining: {
-      messages: paid ? null : Math.max(0, limits.messages - messages),
+      messages: Math.max(0, limits.messages - messages),
       publications:
         pubLimit === null ? null : Math.max(0, pubLimit - publicationsThisMonth),
-      proposals: paid ? null : Math.max(0, limits.proposals - proposals),
-      favorites: paid ? null : Math.max(0, limits.favorites - favorites),
+      proposals: Math.max(0, limits.proposals - proposals),
+      favorites: Math.max(0, limits.favorites - favorites),
     },
   };
 }

@@ -8,8 +8,9 @@ export async function GET() {
       { settings },
       {
         headers: {
-          // Shift /api/settings traffic from 10GB Origin quota to 100GB CDN quota
-          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+          // Shift /api/settings traffic to Netlify durable CDN cache while preserving 60s freshness
+          "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300",
+          "Netlify-CDN-Cache-Control": "public, durable, max-age=60, stale-while-revalidate=300",
         },
       }
     );

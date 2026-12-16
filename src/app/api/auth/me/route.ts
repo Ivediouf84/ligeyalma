@@ -32,6 +32,7 @@ export async function GET() {
     // (Note: getCurrentUser() already updates lastSeenAt non-blocking at most once per minute)
     await renewSessionCookieIfNeeded(user.id);
 
+    const strictIsAdmin = isAllowedAdminUser(user);
     const [
       unreadMessages,
       pendingProposals,
@@ -67,11 +68,10 @@ export async function GET() {
         })
         .catch(() => 0),
       prisma.favorite.count({ where: { userId: user.id } }),
-      getUserQuotaStatus(user.id, user.plan),
+      getUserQuotaStatus(user.id, user.plan, strictIsAdmin),
     ]);
 
     const { passwordHash: _, ...safeUser } = user;
-    const strictIsAdmin = isAllowedAdminUser(user);
     return NextResponse.json({
       user: { ...safeUser, isAdmin: strictIsAdmin },
       unreadMessages,

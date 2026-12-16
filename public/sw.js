@@ -1,11 +1,22 @@
 // Ligéyalma PWA Service Worker — native installability + Web Push notifications + App Icon Badge
-// Never caches /api/* or authenticated HTML pages so auth & profile data stay 100% live.
-const CACHE_NAME = "ligeyalma-static-v4";
+// Uses Cache-First for immutable static icons/bundles to minimize Netlify Web Requests & Bandwidth,
+// while NEVER caching /api/* or HTML pages so auth & live data stay 100% real-time.
+const CACHE_NAME = "ligeyalma-static-v5";
 const PRECACHE_URLS = [
   "/icons/icon-192.png?v=3",
-  "/icons/icon-512.png?v=3",
+  "/logo-ligeyalma.jpg?v=3",
   "/manifest.webmanifest",
 ];
+
+function isCacheFirstStaticAsset(url) {
+  const p = url.pathname;
+  return (
+    p.startsWith("/_next/static/") ||
+    p.startsWith("/icons/") ||
+    p === "/logo-ligeyalma.jpg" ||
+    p === "/manifest.webmanifest"
+  );
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -33,12 +44,33 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // Never intercept API calls or cross-origin requests (OSM tiles, etc.)
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+  // Never intercept API calls, downloads, or cross-origin requests (OSM tiles, etc.)
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/download/")
+  ) {
     return;
   }
 
-  // Real network-first handler satisfying Chrome/Android PWA installability criteria
+  // Cache-First for static immutable assets (cuts repeated Netlify CDN requests & bandwidth)
+  if (isCacheFirstStaticAsset(url)) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((networkRes) => {
+          if (networkRes && networkRes.ok) {
+            const copy = networkRes.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return networkRes;
+        });
+      })
+    );
+    return;
+  }
+
+  // Network-first for HTML navigations (only falls back to cache when offline)
   event.respondWith(fetch(req).catch(() => caches.match(req)));
 });
 

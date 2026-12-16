@@ -124,6 +124,8 @@ function OffresContent() {
     initialTabParam === "OFFRE" || initialPublier === "offre" ? "OFFRE" : "BESOIN"
   );
   const [requests, setRequests] = useState<RequestItem[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [limit, setLimit] = useState(initialSelected || initialEditId ? 150 : 40);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("Tous les domaines");
   const [locationId, setLocationId] = useState(SENEGAL_LOCATIONS[0]?.id || "");
@@ -174,6 +176,7 @@ function OffresContent() {
           lng: String(loc.lng),
           radiusKm: String(radiusKm),
           category,
+          limit: String(limit),
           markLikesRead: "1",
         });
         if (q.trim()) params.set("q", q.trim());
@@ -186,6 +189,7 @@ function OffresContent() {
         const data = await res.json();
         const list: RequestItem[] = data.requests || [];
         setRequests(list);
+        setHasMore(Boolean(data.hasMore));
         if (unreadLikesRef.current > 0 || unreadDomainRef.current > 0) {
           refreshUserRef.current();
         }
@@ -205,7 +209,7 @@ function OffresContent() {
         }
       }
     },
-    [locationId, radiusKm, category, q, initialSelected]
+    [locationId, radiusKm, category, q, limit, initialSelected]
   );
 
   useEffect(() => {
@@ -1441,7 +1445,7 @@ function OffresContent() {
           </div>
 
           {/* Liste des Offres ou des Besoins */}
-          {loading ? (
+          {loading && requests.length === 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {[1, 2, 3, 4].map((n) => (
                 <div key={n} className="h-44 rounded-2xl bg-white animate-pulse" />
@@ -1470,7 +1474,8 @@ function OffresContent() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {currentList.map((req) => {
                 const isOffre = normalizeKind(req.kind) === "OFFRE";
                 return (
@@ -1738,6 +1743,19 @@ function OffresContent() {
                 );
               })}
             </div>
+            {hasMore && (
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setLimit((prev) => Math.min(150, prev + 40))}
+                  className="btn-modern btn-glass btn-outline-ink rounded-full px-5 py-2.5 text-xs sm:text-sm font-extrabold disabled:opacity-60"
+                >
+                  {loading ? "Chargement..." : "Charger plus d'annonces"}
+                </button>
+              </div>
+            )}
+            </>
           )}
         </>
       )}

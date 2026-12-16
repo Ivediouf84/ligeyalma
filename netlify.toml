@@ -1,6 +1,9 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
   command = "npm run build"
   publish = ".next"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':!*.md' ':!.gitignore' ':!tsconfig.tsbuildinfo' ':!playstore-pack' ':!promo-visuels'"
 
 [build.environment]
   NODE_VERSION = "22"

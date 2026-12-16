@@ -222,6 +222,8 @@ export function AuthProvider({
   const lastNotifiedMsgIdRef = useRef<string | null>(null);
   const lastNotifiedDomainIdRef = useRef<string | null>(null);
   const initialUnreadPollDoneRef = useRef(false);
+  const lastUnreadPollAtRef = useRef(0);
+  const lastPingAtRef = useRef(0);
 
   // Immediately hydrate cached user profile at t=0ms ONLY when server confirmed a valid session cookie
   useEffect(() => {
@@ -250,6 +252,14 @@ export function AuthProvider({
       setUnreadDomainListings(data.unreadDomainListings || 0);
       setFavoritesCount(data.favoritesCount || 0);
       setQuota(data.quota || null);
+      if (nextUser) {
+        // /api/auth/me already ran getCurrentUser() (updates lastSeenAt) & loaded unread counts
+        lastPingAtRef.current = Date.now();
+        lastUnreadPollAtRef.current = Date.now();
+        if (!(data.unreadMessages || 0) && !(data.unreadDomainListings || 0)) {
+          initialUnreadPollDoneRef.current = true;
+        }
+      }
     } catch {
       // Do not clear an already-active user session on transient network failure
     } finally {
@@ -307,7 +317,7 @@ export function AuthProvider({
     }
   }, []);
 
-  // Live unread messages polling every 15s (updates Bell, Messages badge, App Icon badge & triggers notification)
+  // Live unread polling every 45s ONLY while tab is visible (background/closed gets Web Push!)
   useEffect(() => {
     if (!user?.id) {
       initialUnreadPollDoneRef.current = false;
@@ -316,8 +326,12 @@ export function AuthProvider({
       return;
     }
 
-    const pollUnread = async () => {
+    const pollUnread = async (force = false) => {
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (!force && now - lastUnreadPollAtRef.current < 3_000) return;
+      lastUnreadPollAtRef.current = now;
       try {
         const res = await fetch("/api/notifications/unread", { cache: "no-store" });
         if (!res.ok) return;
@@ -428,35 +442,36 @@ export function AuthProvider({
       }
     };
 
-    pollUnread();
-    const timer = window.setInterval(pollUnread, 15_000);
+    const timer = window.setInterval(() => pollUnread(false), 45_000);
     const onWake = () => {
       if (document.visibilityState === "visible") {
-        pollUnread();
+        pollUnread(false);
       }
     };
     document.addEventListener("visibilitychange", onWake);
-    window.addEventListener("focus", pollUnread);
+    window.addEventListener("focus", onWake);
 
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onWake);
-      window.removeEventListener("focus", pollUnread);
+      window.removeEventListener("focus", onWake);
     };
   }, [user?.id]);
 
-  // Live presence heartbeat: stays GREEN whenever phone/browser connection is active,
-  // NEVER wiped by screen lock or switching apps (only goes offline on explicit logout or inactivity)
+  // Live presence heartbeat every 5 min (well inside 30 min window), deduplicated against auth/me
   useEffect(() => {
     if (!user?.id) return;
 
     const sendOnlinePing = () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastPingAtRef.current < 60_000) return;
+      lastPingAtRef.current = now;
       fetch("/api/auth/ping", { method: "POST", keepalive: true }).catch(() => {});
     };
 
-    sendOnlinePing();
-    const interval = window.setInterval(sendOnlinePing, 120_000);
+    const interval = window.setInterval(sendOnlinePing, 300_000);
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {

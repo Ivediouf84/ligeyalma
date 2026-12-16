@@ -11,3 +11,4 @@ prisma/dev.db-journal
 *.log
 promo-visuels/
 playstore-pack/
+tsconfig.tsbuildinfo

@@ -35,6 +35,12 @@ export async function GET(req: Request) {
     const radiusKm = parseFiniteFloat(searchParams.get("radiusKm"), 500, 0.1, 1000);
     const mine = searchParams.get("mine") === "1";
     const markLikesRead = searchParams.get("markLikesRead") === "1";
+    const rawLimit = parseInt(searchParams.get("limit") || "", 10);
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(10, Math.min(150, rawLimit))
+      : mine
+      ? 100
+      : 40;
 
     const currentUser = await getCurrentUser();
     if (!currentUser) {
@@ -69,64 +75,89 @@ export async function GET(req: Request) {
       });
     }
 
-    const [requests, allLikes] = await Promise.all([
-      prisma.serviceRequest.findMany({
-        where: mine && currentUser
-          ? { authorId: currentUser.id }
-          : { author: { isSuspended: false } },
-        orderBy: { createdAt: "desc" },
-        take: 150,
-        include: {
-          author: {
-            select: {
-              id: true,
-              fullName: true,
-              avatarUrl: true,
-              city: true,
-              neighborhood: true,
-              isOnline: true,
-              lastSeenAt: true,
-              isVerified: true,
-              recruiterProfile: { select: { companyName: true, companyType: true } },
-            },
-          },
-          _count: { select: { proposals: true } },
-          proposals: {
-            include: {
-              talent: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  avatarUrl: true,
-                  city: true,
-                  neighborhood: true,
-                  isVerified: true,
-                  talentProfile: { select: { title: true, ratingAvg: true } },
-                },
-              },
-            },
+    const whereClause: Record<string, unknown> = mine
+      ? { authorId: currentUser.id }
+      : { author: { isSuspended: false } };
+
+    if (kind === "OFFRE" || kind === "BESOIN") {
+      whereClause.kind = kind;
+    }
+    if (category && category !== "Tous les domaines" && category !== "Tous les métiers") {
+      whereClause.category = category;
+    }
+    if (q) {
+      whereClause.OR = [
+        { title: { contains: q, mode: "insensitive" } },
+        { description: { contains: q, mode: "insensitive" } },
+        { category: { contains: q, mode: "insensitive" } },
+        { city: { contains: q, mode: "insensitive" } },
+        { neighborhood: { contains: q, mode: "insensitive" } },
+      ];
+    }
+
+    const rawRequests = await prisma.serviceRequest.findMany({
+      where: whereClause,
+      orderBy: { createdAt: "desc" },
+      take: limit + 1,
+      include: {
+        author: {
+          select: {
+            id: true,
+            fullName: true,
+            avatarUrl: true,
+            city: true,
+            neighborhood: true,
+            isOnline: true,
+            lastSeenAt: true,
+            isVerified: true,
+            recruiterProfile: { select: { companyName: true, companyType: true } },
           },
         },
-      }),
-      prisma.listingLike
-        .findMany({
-          orderBy: { createdAt: "desc" },
-          take: 1000,
-          select: {
-            requestId: true,
-            userId: true,
-            user: {
+        _count: { select: { proposals: true } },
+        proposals: {
+          include: {
+            talent: {
               select: {
                 id: true,
                 fullName: true,
                 avatarUrl: true,
                 city: true,
+                neighborhood: true,
+                isVerified: true,
+                talentProfile: { select: { title: true, ratingAvg: true } },
               },
             },
           },
-        })
-        .catch(() => []),
-    ]);
+        },
+      },
+    });
+
+    const hasMore = rawRequests.length > limit;
+    const requests = hasMore ? rawRequests.slice(0, limit) : rawRequests;
+    const requestIds = requests.map((r) => r.id);
+
+    const allLikes =
+      requestIds.length > 0
+        ? await prisma.listingLike
+            .findMany({
+              where: { requestId: { in: requestIds } },
+              orderBy: { createdAt: "desc" },
+              take: 1000,
+              select: {
+                requestId: true,
+                userId: true,
+                user: {
+                  select: {
+                    id: true,
+                    fullName: true,
+                    avatarUrl: true,
+                    city: true,
+                  },
+                },
+              },
+            })
+            .catch(() => [])
+        : [];
 
     const likersByRequest = new Map<
       string,
@@ -188,7 +219,7 @@ export async function GET(req: Request) {
       : "public, s-maxage=30, stale-while-revalidate=120";
 
     return NextResponse.json(
-      { requests: items },
+      { requests: items, hasMore },
       { headers: { "Cache-Control": cacheHeader, Vary: "Cookie" } }
     );
   } catch (error) {

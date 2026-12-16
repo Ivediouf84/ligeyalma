@@ -40,7 +40,7 @@ export function AppSplash() {
     >
       <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-full bg-white p-1.5 shadow-2xl ring-4 ring-emerald-300/40">
         <img
-          src="/icons/icon-512.png?v=3"
+          src="/icons/icon-192.png?v=3"
           alt="Ligéyalma"
           className="h-full w-full rounded-full object-cover"
         />
