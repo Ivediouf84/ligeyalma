@@ -73,7 +73,9 @@ const RECRUITER_KEYWORDS = [
 // Build flat normalized set of operational / artisan / freelance trades
 const ALL_TRADES_NORMALIZED: string[] = TRADE_DOMAINS.flatMap((d) =>
   d.trades.map((t) => normalizeText(t))
-).filter((t) => !t.includes("recruteur") && !t.includes("assistant(e) rh"));
+).filter(
+  (t) => !t.includes("recruteur") && !t.includes("assistant rh") && !t.includes("assistant(e) rh")
+);
 
 /**
  * Formule de séparation automatique Recruteur vs Talent à partir du métier d'inscription

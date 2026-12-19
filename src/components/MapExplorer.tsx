@@ -24,8 +24,9 @@ import {
   SlidersHorizontal,
   X,
   Info,
+  ChevronDown,
 } from "lucide-react";
-import { ALL_TRADES, TRADE_DOMAINS, TOTAL_TRADES_COUNT } from "@/lib/trades";
+import { ALL_TRADES, TOTAL_TRADES_COUNT, normalizeSearchText } from "@/lib/trades";
 import { RADIUS_OPTIONS, formatFCFA } from "@/lib/senegal";
 import { formatDistanceKm, formatRadiusLabel } from "@/lib/geo";
 import type { MapItem } from "./SenegalMap";
@@ -74,6 +75,9 @@ export function MapExplorer({ mode }: MapExplorerProps) {
   const [autoListNotice, setAutoListNotice] = useState(false);
 
   const [items, setItems] = useState<MapItem[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const pickerRef = useRef<HTMLDivElement | null>(null);
   const [stats, setStats] = useState({
     total: 0,
     onlineCount: 0,
@@ -92,6 +96,24 @@ export function MapExplorer({ mode }: MapExplorerProps) {
   useEffect(() => {
     setSearchText(initialQ);
   }, [initialQ]);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPickerOpen(false);
+    };
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [pickerOpen]);
 
   const radiusKm = RADIUS_OPTIONS[radiusIndex]?.value ?? 700;
 
@@ -468,56 +490,198 @@ export function MapExplorer({ mode }: MapExplorerProps) {
             )}
           </div>
 
-          {/* Liste déroulante alphabétique (A -> Z) avec taille réduite */}
-          {isTalents ? (
-            <div className="relative flex items-center min-w-0">
-              <Briefcase className="absolute left-2 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
-              <select
-                aria-label="Choisir un métier par ordre alphabétique"
-                value={selectedTrade}
-                onChange={(e) => setSelectedTrade(e.target.value)}
-                className="w-full rounded-lg sm:rounded-xl border border-slate-200 bg-slate-50/80 pl-7 pr-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
-              >
-                <option value="Tous les métiers">
-                  Choisir un métier (A → Z • {TOTAL_TRADES_COUNT})
-                </option>
-                <optgroup label="── Métiers au Sénégal (Ordre alphabétique A → Z) ──">
-                  {ALL_TRADES.map((t) => (
-                    <option key={t} value={t} className="text-[11px]">
-                      {t}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="── Par domaine (Ordre alphabétique A → Z) ──">
-                  {TRADE_DOMAINS.map((dom) => (
-                    <option key={dom.id} value={`DOMAIN::${dom.name}`} className="text-[11px]">
-                      Domaine : {dom.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </div>
-          ) : (
-            <div className="relative flex items-center min-w-0">
-              <Building2 className="absolute left-2 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
-              <select
-                aria-label="Choisir un recruteur par ordre alphabétique"
-                value={selectedRecruiterId}
-                onChange={(e) => setSelectedRecruiterId(e.target.value)}
-                className="w-full rounded-lg sm:rounded-xl border border-slate-200 bg-slate-50/80 pl-7 pr-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
-              >
-                <option value="">
-                  Choisir un recruteur (A → Z • {recruiterDirectory.length})
-                </option>
-                {recruiterDirectory.map((r) => (
-                  <option key={r.id} value={r.id} className="text-[11px]">
-                    {r.label}
-                    {!r.isOnline ? " (GPS off)" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          {/* Liste déroulante personnalisée (A -> Z), petite taille de texte + petit rond où l'on coche */}
+          <div ref={pickerRef} className="relative min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setPickerOpen((o) => !o);
+                setPickerQuery("");
+              }}
+              aria-expanded={pickerOpen}
+              aria-label={
+                isTalents
+                  ? "Choisir un métier par ordre alphabétique"
+                  : "Choisir un recruteur par ordre alphabétique"
+              }
+              className="w-full flex items-center justify-between gap-1.5 rounded-lg sm:rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-white pl-2.5 pr-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-800 focus:border-brand-500 focus:outline-none transition min-w-0"
+            >
+              <span className="flex items-center gap-1.5 min-w-0 truncate">
+                {isTalents ? (
+                  <Briefcase className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                ) : (
+                  <Building2 className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                )}
+                <span className="truncate">
+                  {isTalents
+                    ? selectedTrade === "Tous les métiers"
+                      ? `Choisir un métier (A → Z • ${TOTAL_TRADES_COUNT})`
+                      : selectedTrade
+                    : selectedRecruiterId
+                    ? recruiterDirectory.find((r) => r.id === selectedRecruiterId)?.label ||
+                      "Recruteur sélectionné"
+                    : `Choisir un recruteur (A → Z • ${recruiterDirectory.length})`}
+                </span>
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-slate-500 shrink-0 transition-transform ${
+                  pickerOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {pickerOpen && (
+              <div className="absolute left-0 right-0 top-full mt-1 z-[460] rounded-xl bg-white border border-emerald-200 shadow-2xl overflow-hidden flex flex-col max-h-64">
+                <div className="p-1.5 border-b border-slate-100 bg-emerald-50/40 flex items-center gap-1.5">
+                  <Search className="h-3 w-3 text-slate-400 shrink-0 ml-1" />
+                  <input
+                    type="text"
+                    value={pickerQuery}
+                    onChange={(e) => setPickerQuery(e.target.value)}
+                    placeholder={isTalents ? "Filtrer un métier..." : "Filtrer un recruteur..."}
+                    className="w-full bg-transparent text-[11px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                    autoFocus
+                  />
+                  {pickerQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setPickerQuery("")}
+                      className="text-slate-400 hover:text-slate-600 p-0.5"
+                      aria-label="Effacer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="overflow-y-auto divide-y divide-slate-100/70">
+                  {isTalents ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedTrade("Tous les métiers");
+                          setPickerOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left hover:bg-emerald-50/70 transition"
+                      >
+                        <span className="text-[11px] font-bold text-brand-700 truncate">
+                          Tous les métiers ({TOTAL_TRADES_COUNT})
+                        </span>
+                        <span
+                          className={`h-3 w-3 rounded-full border flex items-center justify-center shrink-0 ${
+                            selectedTrade === "Tous les métiers"
+                              ? "border-brand-600 bg-brand-600"
+                              : "border-slate-300 bg-white"
+                          }`}
+                        >
+                          {selectedTrade === "Tous les métiers" && (
+                            <span className="h-1 w-1 rounded-full bg-white" />
+                          )}
+                        </span>
+                      </button>
+
+                      {ALL_TRADES.filter(
+                        (t) =>
+                          !pickerQuery.trim() ||
+                          normalizeSearchText(t).includes(normalizeSearchText(pickerQuery))
+                      ).map((t) => {
+                        const checked = selectedTrade === t;
+                        return (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => {
+                              setSelectedTrade(t);
+                              setPickerOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left transition ${
+                              checked ? "bg-emerald-50" : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <span className="text-[11px] font-medium text-slate-800 leading-tight truncate">
+                              {t}
+                            </span>
+                            <span
+                              className={`h-3 w-3 rounded-full border flex items-center justify-center shrink-0 ${
+                                checked
+                                  ? "border-brand-600 bg-brand-600"
+                                  : "border-slate-300 bg-white"
+                              }`}
+                            >
+                              {checked && <span className="h-1 w-1 rounded-full bg-white" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedRecruiterId("");
+                          setPickerOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left hover:bg-emerald-50/70 transition"
+                      >
+                        <span className="text-[11px] font-bold text-brand-700 truncate">
+                          Tous les recruteurs ({recruiterDirectory.length})
+                        </span>
+                        <span
+                          className={`h-3 w-3 rounded-full border flex items-center justify-center shrink-0 ${
+                            !selectedRecruiterId
+                              ? "border-brand-600 bg-brand-600"
+                              : "border-slate-300 bg-white"
+                          }`}
+                        >
+                          {!selectedRecruiterId && (
+                            <span className="h-1 w-1 rounded-full bg-white" />
+                          )}
+                        </span>
+                      </button>
+
+                      {recruiterDirectory
+                        .filter(
+                          (r) =>
+                            !pickerQuery.trim() ||
+                            normalizeSearchText(r.label).includes(normalizeSearchText(pickerQuery))
+                        )
+                        .map((r) => {
+                          const checked = selectedRecruiterId === r.id;
+                          return (
+                            <button
+                              key={r.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedRecruiterId(r.id);
+                                setPickerOpen(false);
+                              }}
+                              className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left transition ${
+                                checked ? "bg-emerald-50" : "hover:bg-slate-50"
+                              }`}
+                            >
+                              <span className="text-[11px] font-medium text-slate-800 leading-tight truncate">
+                                {r.label}
+                              </span>
+                              <span
+                                className={`h-3 w-3 rounded-full border flex items-center justify-center shrink-0 ${
+                                  checked
+                                    ? "border-brand-600 bg-brand-600"
+                                    : "border-slate-300 bg-white"
+                                }`}
+                              >
+                                {checked && <span className="h-1 w-1 rounded-full bg-white" />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* 4. Bouton principal compact + bascule Carte / Liste / Offres rapprochés */}
@@ -588,28 +752,30 @@ export function MapExplorer({ mode }: MapExplorerProps) {
         </div>
       </div>
 
-      {/* Alerte automatique si résultats trouvés hors GPS ou sur la liste */}
-      {(autoListNotice || (viewMode === "map" && stats.offGpsCount > 0 && items.length > 0)) && (
-        <div className="rounded-xl bg-amber-50 border border-amber-300/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950 shadow-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <Info className="h-4 w-4 text-amber-600 shrink-0" />
-            <span className="font-bold leading-snug">
-              {autoListNotice
-                ? `${items.length} personne(s) trouvée(s) (GPS non activé sur ces profils) — affichées automatiquement sur la liste pour les contacter.`
-                : `${stats.offGpsCount} profil(s) trouvé(s) n'ont pas activé leur GPS — visibles sur la liste pour les contacter.`}
-            </span>
+      {/* Alerte affichée UNIQUEMENT lorsqu'une recherche active trouve des profils recherchés sans GPS */}
+      {(searchText.trim() ||
+        (isTalents ? selectedTrade !== "Tous les métiers" : Boolean(selectedRecruiterId))) &&
+        (autoListNotice || (viewMode === "map" && stats.offGpsCount > 0 && items.length > 0)) && (
+          <div className="rounded-xl bg-amber-50 border border-amber-300/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950 shadow-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Info className="h-4 w-4 text-amber-600 shrink-0" />
+              <span className="font-bold leading-snug text-[11px] sm:text-xs">
+                {autoListNotice
+                  ? `${items.length} personne(s) recherchée(s) trouvée(s) sans GPS actif — affichées sur la liste pour les contacter.`
+                  : `${stats.offGpsCount} profil(s) recherché(s) sans GPS actif — visibles sur la liste pour les contacter.`}
+              </span>
+            </div>
+            {viewMode === "map" && (
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className="btn-modern btn-primary rounded-lg px-3 py-1 text-[11px] font-extrabold shrink-0"
+              >
+                Voir la liste ({items.length})
+              </button>
+            )}
           </div>
-          {viewMode === "map" && (
-            <button
-              type="button"
-              onClick={() => setViewMode("list")}
-              className="btn-modern btn-primary rounded-lg px-3 py-1 text-[11px] font-extrabold shrink-0"
-            >
-              Voir la liste ({items.length})
-            </button>
-          )}
-        </div>
-      )}
+        )}
 
       {/* Main Split View: Map (Left) + Live Results Panel (Right) */}
       {viewMode === "map" ? (

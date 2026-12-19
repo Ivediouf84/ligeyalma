@@ -94,7 +94,7 @@ export async function GET(req: Request) {
             role: { in: ["TALENT", "BOTH"] },
             talentProfile: { isNot: null },
             isSuspended: false,
-            ...(hasSearchFilter ? {} : bbox),
+            ...(hasSearchFilter ? {} : { isOnline: true, ...bbox }),
           },
           take: hasSearchFilter ? 500 : 300,
           select: {
@@ -174,7 +174,8 @@ export async function GET(req: Request) {
         });
 
       if (!hasSearchFilter) {
-        items = items.filter((item) => item.inRadius);
+        // Par défaut (sans recherche active), afficher UNIQUEMENT les personnes avec GPS activé dans le rayon
+        items = items.filter((item) => item.isOnline && item.inRadius);
       }
 
       if (hasCategoryFilter) {
@@ -251,7 +252,7 @@ export async function GET(req: Request) {
             role: { in: ["RECRUITER", "BOTH"] },
             recruiterProfile: { isNot: null },
             isSuspended: false,
-            ...(hasSearchFilter ? {} : bbox),
+            ...(hasSearchFilter ? {} : { isOnline: true, ...bbox }),
           },
           take: hasSearchFilter ? 500 : 300,
           select: {
@@ -346,7 +347,8 @@ export async function GET(req: Request) {
         });
 
       if (!hasSearchFilter) {
-        items = items.filter((item) => item.inRadius);
+        // Par défaut (sans recherche active), afficher UNIQUEMENT les personnes avec GPS activé dans le rayon
+        items = items.filter((item) => item.isOnline && item.inRadius);
       }
 
       if (recruiterId) {
