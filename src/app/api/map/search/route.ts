@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { haversineDistanceKm } from "@/lib/geo";
 import { roundPublicCoord } from "@/lib/security";
 import { isUserConnected } from "@/lib/presence";
+import { normalizeSearchText } from "@/lib/trades";
 
 function parseFiniteFloat(raw: string | null, fallback: number, min: number, max: number): number {
   const n = parseFloat(raw || "");
@@ -22,6 +23,24 @@ function buildBoundingBox(lat: number, lng: number, radiusKm: number) {
   };
 }
 
+function matchesSearchTokens(fields: (string | null | undefined)[], rawQuery: string): boolean {
+  const normQuery = normalizeSearchText(rawQuery);
+  if (!normQuery) return true;
+  const haystack = normalizeSearchText(fields.filter(Boolean).join(" "));
+  if (!haystack) return false;
+  if (haystack.includes(normQuery)) return true;
+
+  const tokens = normQuery.split(" ").filter(Boolean);
+  return tokens.every((tok) => {
+    if (haystack.includes(tok)) return true;
+    // Handle French plural trailing 's' / 'x' (e.g. "deboucheurs" -> "deboucheur")
+    if (tok.length >= 4 && (tok.endsWith("s") || tok.endsWith("x"))) {
+      return haystack.includes(tok.slice(0, -1));
+    }
+    return false;
+  });
+}
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -29,12 +48,12 @@ export async function GET(req: Request) {
     const lat = parseFiniteFloat(searchParams.get("lat"), 14.6928, -90, 90);
     const lng = parseFiniteFloat(searchParams.get("lng"), -17.4467, -180, 180);
     const radiusKm = parseFiniteFloat(searchParams.get("radiusKm"), 20, 0.1, 1000);
-    const q = (searchParams.get("q") || "").trim().slice(0, 100).toLowerCase();
-    const category = (searchParams.get("category") || "").slice(0, 120);
+    const q = (searchParams.get("q") || "").trim().slice(0, 100);
+    const category = (searchParams.get("category") || "").trim().slice(0, 120);
     const trade = (searchParams.get("trade") || searchParams.get("skill") || "")
       .trim()
-      .slice(0, 100)
-      .toLowerCase();
+      .slice(0, 100);
+    const recruiterId = (searchParams.get("recruiterId") || "").trim().slice(0, 64);
     const companyType = (searchParams.get("companyType") || "").slice(0, 80);
     const sort = searchParams.get("sort") || "distance";
 
@@ -45,7 +64,23 @@ export async function GET(req: Request) {
         { status: 401, headers: { "Cache-Control": "private, no-store" } }
       );
     }
-    const bbox = buildBoundingBox(lat, lng, radiusKm);
+
+    const hasTradeFilter = Boolean(
+      trade &&
+        normalizeSearchText(trade) !== "tous les metiers" &&
+        normalizeSearchText(trade) !== "toutes competences"
+    );
+    const hasCategoryFilter = Boolean(
+      category && category !== "Tous les domaines" && category !== "Tous les métiers"
+    );
+    const hasCompanyTypeFilter = Boolean(companyType && companyType !== "Tous les types");
+    const hasSearchFilter = Boolean(
+      q || hasTradeFilter || hasCategoryFilter || recruiterId || hasCompanyTypeFilter
+    );
+
+    // When a specific trade, recruiter, or text query is searched, search across all Senegal
+    // so people who didn't turn on GPS or sit outside a small radius are STILL found for the list!
+    const bbox = hasSearchFilter ? {} : buildBoundingBox(lat, lng, radiusKm);
     const favPromise = prisma.favorite.findMany({
       where: { userId: currentUser.id },
       select: { targetId: true },
@@ -59,9 +94,9 @@ export async function GET(req: Request) {
             role: { in: ["TALENT", "BOTH"] },
             talentProfile: { isNot: null },
             isSuspended: false,
-            ...bbox,
+            ...(hasSearchFilter ? {} : bbox),
           },
-          take: 300,
+          take: hasSearchFilter ? 500 : 300,
           select: {
             id: true,
             fullName: true,
@@ -103,12 +138,12 @@ export async function GET(req: Request) {
         .map((u) => {
           const tp = u.talentProfile!;
           const distanceKm = haversineDistanceKm(lat, lng, u.lat, u.lng);
+          const inRadius = distanceKm <= radiusKm;
           return {
             id: u.id,
             mode: "talent" as const,
             fullName: u.fullName,
             avatarUrl: u.avatarUrl,
-            // Privacy Fix (H-03): never expose raw phone or exact home GPS to unauthenticated scrapers
             phone: currentUser ? u.phone : null,
             region: u.region,
             department: u.department,
@@ -133,52 +168,64 @@ export async function GET(req: Request) {
             ratingCount: tp.ratingCount,
             paymentMethods: tp.paymentMethods.split(",").map((s) => s.trim()),
             distanceKm,
+            inRadius,
             isFavorite: favoriteSet.has(u.id),
           };
-        })
-        .filter((item) => item.distanceKm <= radiusKm);
+        });
 
-      if (category && category !== "Tous les domaines" && category !== "Tous les métiers") {
+      if (!hasSearchFilter) {
+        items = items.filter((item) => item.inRadius);
+      }
+
+      if (hasCategoryFilter) {
         items = items.filter((item) => item.category === category);
       }
-      if (trade && trade !== "tous les métiers" && trade !== "toutes compétences") {
-        items = items.filter(
-          (item) =>
-            item.title.toLowerCase().includes(trade) ||
-            item.skills.some((s) => s.toLowerCase().includes(trade))
+      if (hasTradeFilter) {
+        items = items.filter((item) =>
+          matchesSearchTokens([item.title, ...item.skills, item.category], trade)
         );
       }
       if (q) {
-        items = items.filter(
-          (item) =>
-            item.fullName.toLowerCase().includes(q) ||
-            item.title.toLowerCase().includes(q) ||
-            item.category.toLowerCase().includes(q) ||
-            item.region.toLowerCase().includes(q) ||
-            item.city.toLowerCase().includes(q) ||
-            item.neighborhood.toLowerCase().includes(q) ||
-            item.skills.some((s) => s.toLowerCase().includes(q))
+        items = items.filter((item) =>
+          matchesSearchTokens(
+            [
+              item.fullName,
+              item.title,
+              item.category,
+              item.region,
+              item.city,
+              item.neighborhood,
+              ...item.skills,
+            ],
+            q
+          )
         );
       }
 
-      if (sort === "rating") {
-        items.sort((a, b) => b.ratingAvg - a.ratingAvg || a.distanceKm - b.distanceKm);
-      } else if (sort === "rate_asc") {
-        items.sort((a, b) => a.hourlyRate - b.hourlyRate);
-      } else {
-        items.sort((a, b) => a.distanceKm - b.distanceKm);
-      }
+      items.sort((a, b) => {
+        if (hasSearchFilter) {
+          // Prioritize GPS-active nearby matches first, then off-GPS / outer matches in the list
+          const aScore = (a.isOnline && a.inRadius ? 2 : a.isOnline ? 1 : 0);
+          const bScore = (b.isOnline && b.inRadius ? 2 : b.isOnline ? 1 : 0);
+          if (aScore !== bScore) return bScore - aScore;
+        }
+        if (sort === "rating") {
+          return b.ratingAvg - a.ratingAvg || a.distanceKm - b.distanceKm;
+        }
+        if (sort === "rate_asc") {
+          return a.hourlyRate - b.hourlyRate;
+        }
+        return a.distanceKm - b.distanceKm;
+      });
 
       const gpsActiveCount = items.filter((i) => i.isOnline).length;
+      const gpsActiveOnMapCount = items.filter((i) => i.isOnline && i.inRadius).length;
+      const offGpsCount = items.filter((i) => !i.isOnline || !i.inRadius).length;
       const connectedCount = items.filter((i) => i.isConnected).length;
       const avgRating =
         items.length > 0
           ? Math.round((items.reduce((s, i) => s + i.ratingAvg, 0) / items.length) * 10) / 10
           : 4.8;
-
-      const cacheHeader = currentUser
-        ? "private, no-store"
-        : "public, s-maxage=30, stale-while-revalidate=120";
 
       return NextResponse.json(
         {
@@ -187,24 +234,26 @@ export async function GET(req: Request) {
             total: items.length,
             onlineCount: gpsActiveCount,
             gpsActiveCount,
+            gpsActiveOnMapCount,
+            offGpsCount,
             connectedCount,
             avgRating,
             responseRate: 98,
           },
         },
-        { headers: { "Cache-Control": cacheHeader, Vary: "Cookie" } }
+        { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } }
       );
     } else {
-      const [favs, users] = await Promise.all([
+      const [favs, users, directoryUsers] = await Promise.all([
         favPromise,
         prisma.user.findMany({
           where: {
             role: { in: ["RECRUITER", "BOTH"] },
             recruiterProfile: { isNot: null },
             isSuspended: false,
-            ...bbox,
+            ...(hasSearchFilter ? {} : bbox),
           },
-          take: 300,
+          take: hasSearchFilter ? 500 : 300,
           select: {
             id: true,
             fullName: true,
@@ -224,14 +273,47 @@ export async function GET(req: Request) {
             serviceRequests: { where: { status: "OPEN" }, select: { id: true, title: true } },
           },
         }),
+        prisma.user.findMany({
+          where: {
+            role: { in: ["RECRUITER", "BOTH"] },
+            recruiterProfile: { isNot: null },
+            isSuspended: false,
+          },
+          take: 500,
+          select: {
+            id: true,
+            fullName: true,
+            city: true,
+            isOnline: true,
+            recruiterProfile: { select: { companyName: true, sector: true } },
+          },
+        }),
       ]);
       const favoriteSet = new Set(favs.map((f) => f.targetId));
+
+      const recruiterDirectory = directoryUsers
+        .map((r) => {
+          const comp = r.recruiterProfile?.companyName?.trim() || "";
+          const showComp =
+            comp && comp.toLowerCase() !== r.fullName.trim().toLowerCase();
+          return {
+            id: r.id,
+            fullName: r.fullName,
+            companyName: comp,
+            label: showComp ? `${r.fullName} — ${comp}` : r.fullName,
+            city: r.city,
+            sector: r.recruiterProfile?.sector || "",
+            isOnline: r.isOnline,
+          };
+        })
+        .sort((a, b) => a.label.localeCompare(b.label, "fr", { sensitivity: "base" }));
 
       let items = users
         .filter((u) => u.recruiterProfile)
         .map((u) => {
           const rp = u.recruiterProfile!;
           const distanceKm = haversineDistanceKm(lat, lng, u.lat, u.lng);
+          const inRadius = distanceKm <= radiusKm;
           return {
             id: u.id,
             mode: "recruiter" as const,
@@ -258,68 +340,83 @@ export async function GET(req: Request) {
             ratingAvg: rp.ratingAvg,
             ratingCount: rp.ratingCount,
             distanceKm,
+            inRadius,
             isFavorite: favoriteSet.has(u.id),
           };
-        })
-        .filter((item) => item.distanceKm <= radiusKm);
+        });
 
-      if (category && category !== "Tous les domaines" && category !== "Tous les métiers") {
+      if (!hasSearchFilter) {
+        items = items.filter((item) => item.inRadius);
+      }
+
+      if (recruiterId) {
+        items = items.filter((item) => item.id === recruiterId);
+      }
+      if (hasCategoryFilter) {
         items = items.filter((item) => item.sector === category);
       }
-      if (trade && trade !== "tous les métiers" && trade !== "toutes compétences") {
-        items = items.filter(
-          (item) =>
-            item.sector.toLowerCase().includes(trade) ||
-            item.description.toLowerCase().includes(trade) ||
-            item.companyName.toLowerCase().includes(trade)
+      if (hasTradeFilter) {
+        items = items.filter((item) =>
+          matchesSearchTokens([item.sector, item.description, item.companyName], trade)
         );
       }
-      if (companyType && companyType !== "Tous les types") {
+      if (hasCompanyTypeFilter) {
         items = items.filter((item) => item.companyType === companyType);
       }
       if (q) {
-        items = items.filter(
-          (item) =>
-            item.fullName.toLowerCase().includes(q) ||
-            item.companyName.toLowerCase().includes(q) ||
-            item.sector.toLowerCase().includes(q) ||
-            item.region.toLowerCase().includes(q) ||
-            item.city.toLowerCase().includes(q) ||
-            item.neighborhood.toLowerCase().includes(q) ||
-            item.description.toLowerCase().includes(q)
+        items = items.filter((item) =>
+          matchesSearchTokens(
+            [
+              item.fullName,
+              item.companyName,
+              item.sector,
+              item.region,
+              item.city,
+              item.neighborhood,
+              item.description,
+            ],
+            q
+          )
         );
       }
 
-      if (sort === "rating") {
-        items.sort((a, b) => b.ratingAvg - a.ratingAvg || a.distanceKm - b.distanceKm);
-      } else {
-        items.sort((a, b) => a.distanceKm - b.distanceKm);
-      }
+      items.sort((a, b) => {
+        if (hasSearchFilter) {
+          const aScore = a.isOnline && a.inRadius ? 2 : a.isOnline ? 1 : 0;
+          const bScore = b.isOnline && b.inRadius ? 2 : b.isOnline ? 1 : 0;
+          if (aScore !== bScore) return bScore - aScore;
+        }
+        if (sort === "rating") {
+          return b.ratingAvg - a.ratingAvg || a.distanceKm - b.distanceKm;
+        }
+        return a.distanceKm - b.distanceKm;
+      });
 
       const gpsActiveCount = items.filter((i) => i.isOnline).length;
+      const gpsActiveOnMapCount = items.filter((i) => i.isOnline && i.inRadius).length;
+      const offGpsCount = items.filter((i) => !i.isOnline || !i.inRadius).length;
       const connectedCount = items.filter((i) => i.isConnected).length;
       const avgRating =
         items.length > 0
           ? Math.round((items.reduce((s, i) => s + i.ratingAvg, 0) / items.length) * 10) / 10
           : 4.7;
 
-      const cacheHeader = currentUser
-        ? "private, no-store"
-        : "public, s-maxage=30, stale-while-revalidate=120";
-
       return NextResponse.json(
         {
           items,
+          recruiterDirectory,
           stats: {
             total: items.length,
             onlineCount: gpsActiveCount,
             gpsActiveCount,
+            gpsActiveOnMapCount,
+            offGpsCount,
             connectedCount,
             avgRating,
             responseRate: 98,
           },
         },
-        { headers: { "Cache-Control": cacheHeader, Vary: "Cookie" } }
+        { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } }
       );
     }
   } catch (error) {

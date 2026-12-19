@@ -50,6 +50,7 @@ export interface MapItem {
   ratingAvg: number;
   ratingCount: number;
   distanceKm: number;
+  inRadius?: boolean;
   isFavorite: boolean;
 }
 
@@ -199,18 +200,20 @@ export default function SenegalMap({
     }
   }, [centerLat, centerLng, radiusKm]);
 
-  // Render profile pins
+  // Render profile pins ONLY for members who activated GPS (isOnline) and fall inside radius
   useEffect(() => {
     const layer = markersLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
 
-    items.forEach((item) => {
-      const isSelected = item.id === selectedId;
-      const marker = L.marker([item.lat, item.lng], {
-        icon: createPinIcon(mode, isSelected, item.isOnline),
-        zIndexOffset: isSelected ? 1000 : 100,
-      });
+    items
+      .filter((item) => item.isOnline && item.inRadius !== false)
+      .forEach((item) => {
+        const isSelected = item.id === selectedId;
+        const marker = L.marker([item.lat, item.lng], {
+          icon: createPinIcon(mode, isSelected, item.isOnline),
+          zIndexOffset: isSelected ? 1000 : 100,
+        });
 
       marker.on("click", (e) => {
         L.DomEvent.stopPropagation(e);
@@ -221,10 +224,12 @@ export default function SenegalMap({
     });
   }, [items, selectedId, mode, onSelect]);
 
-  // Pan smoothly to selected marker
+  // Pan smoothly to selected marker only if it has an active GPS pin on the map
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selectedItem) return;
+    if (!map || !selectedItem || !selectedItem.isOnline || selectedItem.inRadius === false) {
+      return;
+    }
     map.panTo([selectedItem.lat, selectedItem.lng], { animate: true, duration: 0.45 });
   }, [selectedItem]);
 

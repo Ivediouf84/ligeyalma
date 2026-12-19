@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -22,12 +22,24 @@ import {
   ArrowRight,
   Clock,
   SlidersHorizontal,
+  X,
+  Info,
 } from "lucide-react";
-import { TRADE_DOMAINS, TOTAL_TRADES_COUNT } from "@/lib/trades";
+import { ALL_TRADES, TRADE_DOMAINS, TOTAL_TRADES_COUNT } from "@/lib/trades";
 import { RADIUS_OPTIONS, formatFCFA } from "@/lib/senegal";
 import { formatDistanceKm, formatRadiusLabel } from "@/lib/geo";
 import type { MapItem } from "./SenegalMap";
 import { useAuth } from "./AuthContext";
+
+interface RecruiterDirEntry {
+  id: string;
+  fullName: string;
+  companyName: string;
+  label: string;
+  city: string;
+  sector: string;
+  isOnline: boolean;
+}
 
 const SenegalMap = dynamic(() => import("./SenegalMap"), {
   ssr: false,
@@ -49,19 +61,25 @@ export function MapExplorer({ mode }: MapExplorerProps) {
 
   // Starts automatically from the user's current GPS position (200 m -> 700 km covering all Senegal)
   const [gpsStatus, setGpsStatus] = useState<"locating" | "active" | "fallback">("locating");
+  const [searchText, setSearchText] = useState(initialQ);
   const [selectedTrade, setSelectedTrade] = useState("Tous les métiers");
+  const [selectedRecruiterId, setSelectedRecruiterId] = useState("");
+  const [recruiterDirectory, setRecruiterDirectory] = useState<RecruiterDirEntry[]>([]);
   const [radiusIndex, setRadiusIndex] = useState(RADIUS_OPTIONS.length - 1); // 700 km (Tout le Sénégal)
 
   const [centerLat, setCenterLat] = useState(14.6928);
   const [centerLng, setCenterLng] = useState(-17.4467);
   const [sort, setSort] = useState("distance");
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
+  const [autoListNotice, setAutoListNotice] = useState(false);
 
   const [items, setItems] = useState<MapItem[]>([]);
   const [stats, setStats] = useState({
     total: 0,
     onlineCount: 0,
     gpsActiveCount: 0,
+    gpsActiveOnMapCount: 0,
+    offGpsCount: 0,
     connectedCount: 0,
     avgRating: 4.8,
     responseRate: 98,
@@ -69,6 +87,11 @@ export function MapExplorer({ mode }: MapExplorerProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [locating, setLocating] = useState(false);
+  const lastAutoSwitchSigRef = useRef<string>("");
+
+  useEffect(() => {
+    setSearchText(initialQ);
+  }, [initialQ]);
 
   const radiusKm = RADIUS_OPTIONS[radiusIndex]?.value ?? 700;
 
@@ -124,15 +147,19 @@ export function MapExplorer({ mode }: MapExplorerProps) {
         radiusKm: String(radiusKm),
         sort,
       });
-      if (initialQ.trim()) params.set("q", initialQ.trim());
+      const cleanQ = searchText.trim();
+      if (cleanQ) params.set("q", cleanQ);
 
-      if (selectedTrade !== "Tous les métiers") {
-        // Check if selected value is a domain prefix ("DOMAIN::...") or a specific trade
+      if (mode === "talents" && selectedTrade !== "Tous les métiers") {
         if (selectedTrade.startsWith("DOMAIN::")) {
           params.set("category", selectedTrade.replace("DOMAIN::", ""));
         } else {
           params.set("trade", selectedTrade);
         }
+      }
+
+      if (mode === "recruiters" && selectedRecruiterId) {
+        params.set("recruiterId", selectedRecruiterId);
       }
 
       // Allow browser/CDN caching for anonymous map visitors; keep fresh for signed-in users
@@ -143,16 +170,53 @@ export function MapExplorer({ mode }: MapExplorerProps) {
       const data = await res.json();
       const list: MapItem[] = data.items || [];
       setItems(list);
+      if (Array.isArray(data.recruiterDirectory)) {
+        setRecruiterDirectory(data.recruiterDirectory);
+      }
+
+      const gpsOnMap =
+        typeof data.stats?.gpsActiveOnMapCount === "number"
+          ? data.stats.gpsActiveOnMapCount
+          : list.filter((i) => i.isOnline && i.inRadius !== false).length;
+      const offGps =
+        typeof data.stats?.offGpsCount === "number"
+          ? data.stats.offGpsCount
+          : list.filter((i) => !i.isOnline || i.inRadius === false).length;
+
       setStats(
         data.stats || {
           total: list.length,
           onlineCount: list.filter((i) => i.isOnline).length,
           gpsActiveCount: list.filter((i) => i.isOnline).length,
+          gpsActiveOnMapCount: gpsOnMap,
+          offGpsCount: offGps,
           connectedCount: list.filter((i) => i.isConnected).length,
           avgRating: 4.8,
           responseRate: 98,
         }
       );
+
+      // Si le métier ou recruteur recherché n'a pas activé son GPS (0 point sur la carte),
+      // basculer automatiquement sur la liste pour afficher les personnes trouvées à contacter !
+      const hasSearch = Boolean(
+        cleanQ ||
+          (mode === "talents" && selectedTrade !== "Tous les métiers") ||
+          (mode === "recruiters" && selectedRecruiterId)
+      );
+      const searchSig = `${mode}|${cleanQ}|${selectedTrade}|${selectedRecruiterId}`;
+      if (hasSearch && list.length > 0 && gpsOnMap === 0) {
+        setAutoListNotice(true);
+        if (lastAutoSwitchSigRef.current !== searchSig) {
+          lastAutoSwitchSigRef.current = searchSig;
+          setViewMode("list");
+        }
+      } else {
+        setAutoListNotice(false);
+        if (!hasSearch) {
+          lastAutoSwitchSigRef.current = "";
+        }
+      }
+
       setSelectedId((prev) => (prev && list.some((i) => i.id === prev) ? prev : list[0]?.id || null));
     } catch (e) {
       if ((e as { name?: string })?.name !== "AbortError") {
@@ -163,7 +227,17 @@ export function MapExplorer({ mode }: MapExplorerProps) {
         setLoading(false);
       }
     }
-  }, [mode, centerLat, centerLng, radiusKm, selectedTrade, initialQ, sort, isAuthenticated]);
+  }, [
+    mode,
+    centerLat,
+    centerLng,
+    radiusKm,
+    searchText,
+    selectedTrade,
+    selectedRecruiterId,
+    sort,
+    isAuthenticated,
+  ]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -303,9 +377,9 @@ export function MapExplorer({ mode }: MapExplorerProps) {
         </div>
       </div>
 
-      {/* Filtre GPS rapproché : 1. Position GPS + 2. Rayon côte à côte -> 3. Métier (171) -> 4. Bouton Rechercher compact */}
+      {/* Filtre GPS rapproché : 1. Position GPS + 2. Rayon -> 3. Écrire + Choisir (A → Z) -> 4. Actions */}
       <div className="rounded-xl sm:rounded-2xl bg-white p-2 sm:p-3 shadow-card border border-slate-200/80 space-y-1.5 sm:space-y-2">
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 items-center">
+        <div className="grid grid-cols-2 gap-1.5 items-center">
           {/* 1. Ma position actuelle (GPS activé) */}
           <button
             type="button"
@@ -359,33 +433,91 @@ export function MapExplorer({ mode }: MapExplorerProps) {
               ))}
             </select>
           </div>
+        </div>
 
-          {/* 3. Choix du métier sur les 171 — Rechercher autour de moi */}
-          <div className="col-span-2 md:col-span-1 relative flex items-center min-w-0">
-            <Briefcase className="absolute left-2 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
-            <select
-              aria-label="Rechercher autour de moi"
-              value={selectedTrade}
-              onChange={(e) => setSelectedTrade(e.target.value)}
-              className="w-full rounded-lg sm:rounded-xl border border-slate-200 bg-slate-50/80 pl-7 pr-2 py-1.5 text-[11px] sm:text-xs font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
-            >
-              <option value="Tous les métiers">
-                Rechercher autour de moi — {TOTAL_TRADES_COUNT} métiers
-              </option>
-              {TRADE_DOMAINS.map((dom) => (
-                <optgroup key={dom.id} label={`── ${dom.name} ──`}>
-                  <option value={`DOMAIN::${dom.name}`}>
-                    Tous — {dom.name}
-                  </option>
-                  {dom.trades.map((t) => (
-                    <option key={`${dom.id}-${t}`} value={t}>
+        {/* 3. Écrire librement + Choisir dans la liste alphabétique (taille réduite) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 items-center">
+          {/* Champ texte libre */}
+          <div className="relative flex items-center min-w-0">
+            <Search className="absolute left-2.5 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
+            <input
+              type="text"
+              aria-label={
+                isTalents
+                  ? "Écrire le nom du métier ou du talent recherché"
+                  : "Écrire le nom du recruteur ou de l'entreprise"
+              }
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder={
+                isTalents
+                  ? "Écrire un métier (taximan, thiak thiak, vendeuse...)"
+                  : "Écrire nom du recruteur, entreprise ou secteur..."
+              }
+              className="w-full rounded-lg sm:rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-7 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none"
+            />
+            {searchText && (
+              <button
+                type="button"
+                onClick={() => setSearchText("")}
+                aria-label="Effacer la recherche"
+                className="absolute right-2 p-0.5 rounded-full text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Liste déroulante alphabétique (A -> Z) avec taille réduite */}
+          {isTalents ? (
+            <div className="relative flex items-center min-w-0">
+              <Briefcase className="absolute left-2 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
+              <select
+                aria-label="Choisir un métier par ordre alphabétique"
+                value={selectedTrade}
+                onChange={(e) => setSelectedTrade(e.target.value)}
+                className="w-full rounded-lg sm:rounded-xl border border-slate-200 bg-slate-50/80 pl-7 pr-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
+              >
+                <option value="Tous les métiers">
+                  Choisir un métier (A → Z • {TOTAL_TRADES_COUNT})
+                </option>
+                <optgroup label="── Métiers au Sénégal (Ordre alphabétique A → Z) ──">
+                  {ALL_TRADES.map((t) => (
+                    <option key={t} value={t} className="text-[11px]">
                       {t}
                     </option>
                   ))}
                 </optgroup>
-              ))}
-            </select>
-          </div>
+                <optgroup label="── Par domaine (Ordre alphabétique A → Z) ──">
+                  {TRADE_DOMAINS.map((dom) => (
+                    <option key={dom.id} value={`DOMAIN::${dom.name}`} className="text-[11px]">
+                      Domaine : {dom.name}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </div>
+          ) : (
+            <div className="relative flex items-center min-w-0">
+              <Building2 className="absolute left-2 h-3.5 w-3.5 text-brand-600 pointer-events-none" />
+              <select
+                aria-label="Choisir un recruteur par ordre alphabétique"
+                value={selectedRecruiterId}
+                onChange={(e) => setSelectedRecruiterId(e.target.value)}
+                className="w-full rounded-lg sm:rounded-xl border border-slate-200 bg-slate-50/80 pl-7 pr-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none truncate"
+              >
+                <option value="">
+                  Choisir un recruteur (A → Z • {recruiterDirectory.length})
+                </option>
+                {recruiterDirectory.map((r) => (
+                  <option key={r.id} value={r.id} className="text-[11px]">
+                    {r.label}
+                    {!r.isOnline ? " (GPS off)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* 4. Bouton principal compact + bascule Carte / Liste / Offres rapprochés */}
@@ -456,6 +588,29 @@ export function MapExplorer({ mode }: MapExplorerProps) {
         </div>
       </div>
 
+      {/* Alerte automatique si résultats trouvés hors GPS ou sur la liste */}
+      {(autoListNotice || (viewMode === "map" && stats.offGpsCount > 0 && items.length > 0)) && (
+        <div className="rounded-xl bg-amber-50 border border-amber-300/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950 shadow-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <Info className="h-4 w-4 text-amber-600 shrink-0" />
+            <span className="font-bold leading-snug">
+              {autoListNotice
+                ? `${items.length} personne(s) trouvée(s) (GPS non activé sur ces profils) — affichées automatiquement sur la liste pour les contacter.`
+                : `${stats.offGpsCount} profil(s) trouvé(s) n'ont pas activé leur GPS — visibles sur la liste pour les contacter.`}
+            </span>
+          </div>
+          {viewMode === "map" && (
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className="btn-modern btn-primary rounded-lg px-3 py-1 text-[11px] font-extrabold shrink-0"
+            >
+              Voir la liste ({items.length})
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Main Split View: Map (Left) + Live Results Panel (Right) */}
       {viewMode === "map" ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
@@ -484,7 +639,7 @@ export function MapExplorer({ mode }: MapExplorerProps) {
               <div className="flex items-center gap-2">
                 <Users className="h-4.5 w-4.5 text-brand-600" />
                 <h2 className="text-sm font-extrabold text-slate-900">
-                  {isTalents ? `Résultats (${items.length})` : `Recruteurs en ligne`}
+                  {isTalents ? `Résultats (${items.length})` : `Recruteurs (${items.length})`}
                 </h2>
               </div>
 
@@ -582,8 +737,15 @@ export function MapExplorer({ mode }: MapExplorerProps) {
                             </span>
                           </div>
 
-                          <p className="text-xs font-semibold text-slate-700 truncate mt-0.5">
-                            {isTalents ? item.title : item.companyName}
+                          <p className="text-[10px] sm:text-[11px] font-bold text-brand-700 truncate mt-0.5 flex items-center gap-1.5">
+                            <span className="truncate">
+                              {isTalents ? item.title : item.companyName}
+                            </span>
+                            {!item.isOnline && (
+                              <span className="rounded-full bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 shrink-0">
+                                Sans GPS
+                              </span>
+                            )}
                           </p>
 
                           <div className="mt-1 flex items-center flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500">
@@ -656,6 +818,31 @@ export function MapExplorer({ mode }: MapExplorerProps) {
             </div>
           </div>
         </div>
+      ) : loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div key={n} className="h-44 rounded-2xl bg-white animate-pulse border border-slate-200/70" />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl bg-white p-8 text-center border border-slate-200/80 shadow-card space-y-3">
+          <MapPin className="h-10 w-10 text-slate-300 mx-auto" />
+          <p className="text-sm font-extrabold text-slate-800">
+            Aucun {isTalents ? "talent" : "recruteur"} trouvé pour cette recherche.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchText("");
+              setSelectedTrade("Tous les métiers");
+              setSelectedRecruiterId("");
+              setRadiusIndex(RADIUS_OPTIONS.length - 1);
+            }}
+            className="btn-modern btn-primary rounded-xl px-4 py-2 text-xs font-extrabold"
+          >
+            Réinitialiser les filtres
+          </button>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {items.map((item) => (
@@ -679,14 +866,23 @@ export function MapExplorer({ mode }: MapExplorerProps) {
                         }`}
                       />
                     </div>
-                    <div>
-                      <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-1">
-                        {item.fullName}
-                        {item.isVerified && <CheckCircle2 className="h-4 w-4 text-brand-600" />}
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-1 truncate">
+                        <span className="truncate">{item.fullName}</span>
+                        {item.isVerified && (
+                          <CheckCircle2 className="h-4 w-4 text-brand-600 shrink-0" />
+                        )}
                       </h3>
-                      <p className="text-xs font-semibold text-brand-700">
-                        {isTalents ? item.title : item.companyName}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <p className="text-[10px] sm:text-[11px] font-bold text-brand-700 truncate max-w-[200px]">
+                          {isTalents ? item.title : item.companyName}
+                        </p>
+                        {!item.isOnline && (
+                          <span className="rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-800 whitespace-nowrap">
+                            GPS non activé
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">
@@ -715,14 +911,15 @@ export function MapExplorer({ mode }: MapExplorerProps) {
                 <div className="flex gap-2">
                   <Link
                     href={`/utilisateurs/${item.id}`}
-                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    className="btn-modern btn-glass rounded-xl px-3 py-1.5 text-xs font-extrabold"
                   >
                     Profil
                   </Link>
                   <Link
                     href={`/messages?peerId=${item.id}`}
-                    className="rounded-xl bg-brand-600 hover:bg-brand-700 px-3 py-1.5 text-xs font-bold text-white"
+                    className="btn-modern btn-primary inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold"
                   >
+                    <MessageSquare className="h-3.5 w-3.5" />
                     Contacter
                   </Link>
                 </div>
