@@ -38,6 +38,7 @@ import {
 import { formatDistanceKm } from "@/lib/geo";
 import { compressImageToDataUrl } from "@/lib/image-compress";
 import { useAuth } from "@/components/AuthContext";
+import { ExternalLinksBar, LinkedText } from "@/components/LinkedText";
 
 const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024; // 1,5 Mo strict maximum
 const APP_HOME_SHARE_URL = "https://ligeyalma.netlify.app/";
@@ -831,11 +832,15 @@ function OffresContent() {
               onChange={(e) => setDescription(e.target.value)}
               placeholder={
                 createKind === "OFFRE"
-                  ? "Décrivez précisément votre offre, vos conditions, disponibilités ou compétences..."
-                  : "Décrivez précisément le travail attendu, les horaires souhaités et le lieu..."
+                  ? "Décrivez votre offre et collez vos liens si besoin (TikTok, Facebook, YouTube, site web...)"
+                  : "Décrivez votre besoin et collez vos liens si besoin (TikTok, Facebook, YouTube, site web...)"
               }
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
             />
+            <p className="mt-1 text-[11px] text-slate-500">
+              Astuce : les liens insérés (site web, Facebook, TikTok, YouTube, Instagram...)
+              deviennent automatiquement cliquables.
+            </p>
           </div>
 
           {/* Boxe d'ajout d'une seule image (< 1,5 Mo) */}
@@ -1128,18 +1133,19 @@ function OffresContent() {
                 </span>
               </div>
               <h2 className="mt-2.5 text-xl sm:text-2xl font-extrabold text-slate-900">
-                {selectedRequest.title}
+                <LinkedText text={selectedRequest.title} />
               </h2>
             </div>
 
-            {/* 3. Description complète AVANT l'image */}
-            <div>
+            {/* 3. Description complète AVANT l'image (liens cliquables) */}
+            <div className="space-y-2">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
                 Description complète
               </h3>
               <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                {selectedRequest.description}
+                <LinkedText text={selectedRequest.description} />
               </p>
+              <ExternalLinksBar text={`${selectedRequest.title}\n${selectedRequest.description}`} />
             </div>
 
             {/* 4. Image jointe (affichage intégral non rogné) APRÈS la description */}
@@ -1551,7 +1557,7 @@ function OffresContent() {
                       {/* 2. Nom de la pub (Titre) + Catégorie + Budget */}
                       <div>
                         <h3 className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-brand-700 transition leading-snug">
-                          {req.title}
+                          <LinkedText text={req.title} />
                         </h3>
                         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
                           <span className="font-extrabold text-brand-700">
@@ -1563,10 +1569,16 @@ function OffresContent() {
                         </div>
                       </div>
 
-                      {/* 3. Description AVANT l'image */}
-                      <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                        {req.description}
-                      </p>
+                      {/* 3. Description AVANT l'image (liens web & réseaux cliquables) */}
+                      <div className="space-y-1.5">
+                        <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                          <LinkedText text={req.description} />
+                        </p>
+                        <ExternalLinksBar
+                          text={`${req.title}\n${req.description}`}
+                          compact
+                        />
+                      </div>
 
                       {/* 4. Image intégrale (non rognée) APRÈS la description */}
                       {req.imageUrl && (
