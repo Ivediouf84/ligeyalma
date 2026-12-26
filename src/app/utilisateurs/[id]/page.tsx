@@ -46,6 +46,7 @@ interface ProfileData {
   isOnline: boolean;
   isConnected?: boolean;
   isVerified: boolean;
+  role?: string;
   plan: string;
   quotaExhausted?: boolean;
   talentProfile?: {
@@ -181,6 +182,7 @@ export default function UserProfileDetailPage() {
   const tp = profile.talentProfile;
   const rp = profile.recruiterProfile;
   const credibility = computeProfileCredibility({
+    role: profile.role,
     avatarUrl: profile.avatarUrl,
     phone: profile.phone,
     hasPhone: profile.hasPhone,
@@ -192,6 +194,9 @@ export default function UserProfileDetailPage() {
     achievements: tp?.achievements,
     portfolioImage1: tp?.portfolioImage1,
     portfolioImage2: tp?.portfolioImage2,
+    companyName: rp?.companyName,
+    sector: rp?.sector,
+    companyDescription: rp?.description,
     quotaExhausted: Boolean(profile.quotaExhausted),
   });
 

@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
       return NextResponse.json(
-        { error: "Inscrivez-vous ou connectez-vous pour utiliser le Matching IA." },
+        { error: "Inscrivez-vous ou connectez-vous pour utiliser Wuutal ligeykat." },
         { status: 401, headers: { "Cache-Control": "private, no-store" } }
       );
     }
@@ -25,16 +25,19 @@ export async function GET(req: Request) {
     const lat = parseFiniteFloat(searchParams.get("lat"), 14.6928, -90, 90);
     const lng = parseFiniteFloat(searchParams.get("lng"), -17.4467, -180, 180);
     const radiusKm = parseFiniteFloat(searchParams.get("radiusKm"), 700, 0.2, 700);
-    const maxRate = Math.round(parseFiniteFloat(searchParams.get("maxRate"), 50000, 0, 10_000_000));
+    const rawMaxRate = searchParams.get("maxRate");
+    const maxRate =
+      rawMaxRate !== null
+        ? Math.round(parseFiniteFloat(rawMaxRate, 10_000_000, 0, 10_000_000))
+        : null;
 
-    const effectiveRadius = Math.max(radiusKm, 25);
     const bbox =
       radiusKm >= 400
         ? {}
         : (() => {
-            const latDelta = effectiveRadius / 111.0 + 0.05;
+            const latDelta = radiusKm / 111.0 + 0.05;
             const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
-            const lngDelta = effectiveRadius / (111.0 * cosLat) + 0.05;
+            const lngDelta = radiusKm / (111.0 * cosLat) + 0.05;
             return {
               lat: { gte: lat - latDelta, lte: lat + latDelta },
               lng: { gte: lng - lngDelta, lte: lng + lngDelta },
@@ -104,18 +107,20 @@ export async function GET(req: Request) {
           reasons.push(`Métier exact : ${tp.category}`);
         }
 
-        const searchable = `${tp.title} ${tp.skills} ${tp.bio} ${tp.category}`.toLowerCase();
+        const searchable = `${tp.title} ${tp.skills} ${tp.bio} ${tp.category} ${u.city} ${u.neighborhood}`.toLowerCase();
         const matchedKeywords = keywords.filter((kw) => searchable.includes(kw));
         if (matchedKeywords.length > 0) {
-          score += Math.min(20, matchedKeywords.length * 10);
+          score += Math.min(35, matchedKeywords.length * 14);
           reasons.push(`Compétences liées : ${matchedKeywords.slice(0, 3).join(", ")}`);
+        } else if (keywords.length > 0) {
+          score -= 18;
         }
 
-        if (tp.hourlyRate <= maxRate) {
+        if (maxRate === null || tp.hourlyRate <= maxRate) {
           score += 6;
           reasons.push(
             tp.hourlyRate > 0
-              ? `Dans votre budget (${tp.hourlyRate.toLocaleString("fr-SN")} FCFA)`
+              ? `Tarif indicatif : ${tp.hourlyRate.toLocaleString("fr-SN")} FCFA`
               : "Tarif à négocier"
           );
         }
@@ -152,7 +157,7 @@ export async function GET(req: Request) {
           reasons: reasons.slice(0, 3),
         };
       })
-      .filter((m) => radiusKm >= 400 || m.distanceKm <= effectiveRadius)
+      .filter((m) => radiusKm >= 400 || m.distanceKm <= radiusKm)
       .sort((a, b) => b.matchScore - a.matchScore || a.distanceKm - b.distanceKm)
       .slice(0, 12);
 

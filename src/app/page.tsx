@@ -237,43 +237,43 @@ export default async function DashboardHomePage() {
                 <Link
                   href={gateHref("/matching")}
                   prefetch={false}
-                  className="btn-modern btn-wuutal btn-sheen flex items-center justify-between gap-2.5 px-4 py-3 text-left"
+                  className="btn-modern btn-wuutal btn-sheen flex items-center justify-between gap-2.5 px-4 py-3.5 text-left"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white/50 shrink-0">
-                      <Sparkles className="h-4.5 w-4.5" />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white/50 shrink-0">
+                      <Sparkles className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-black tracking-tight text-white leading-tight truncate">
+                      <p className="text-base sm:text-lg font-black tracking-tight text-white leading-tight">
                         Wuutal ligeykat
                       </p>
-                      <p className="text-[10px] font-semibold text-emerald-200 truncate">
+                      <p className="text-[11px] font-semibold text-emerald-200 truncate">
                         Trouver un travailleur autour
                       </p>
                     </div>
                   </div>
-                  <ArrowRight className="h-4 w-4 text-emerald-300 shrink-0" />
+                  <ArrowRight className="h-4.5 w-4.5 text-emerald-300 shrink-0" />
                 </Link>
 
                 <Link
                   href={gateHref("/wonel-sa-ligey")}
                   prefetch={false}
-                  className="btn-modern btn-wonel btn-sheen flex items-center justify-between gap-2.5 px-4 py-3 text-left"
+                  className="btn-modern btn-wonel btn-sheen flex items-center justify-between gap-2.5 px-4 py-3.5 text-left"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-950 text-emerald-400 ring-2 ring-emerald-500 shrink-0">
-                      <Radio className="h-4.5 w-4.5 animate-pulse" />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950 text-emerald-400 ring-2 ring-emerald-500 shrink-0">
+                      <Radio className="h-5 w-5 animate-pulse" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-black tracking-tight text-slate-950 leading-tight truncate">
+                      <p className="text-base sm:text-lg font-black tracking-tight text-slate-950 leading-tight">
                         Wonel sa ligey
                       </p>
-                      <p className="text-[10px] font-semibold text-slate-600 truncate">
+                      <p className="text-[11px] font-semibold text-slate-600 truncate">
                         GPS actif &amp; profil 100 %
                       </p>
                     </div>
                   </div>
-                  <ArrowRight className="h-4 w-4 text-brand-700 shrink-0" />
+                  <ArrowRight className="h-4.5 w-4.5 text-brand-700 shrink-0" />
                 </Link>
               </div>
             </div>

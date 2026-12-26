@@ -187,6 +187,7 @@ export default function ProfilPage() {
   const credibility = useMemo(
     () =>
       computeProfileCredibility({
+        role: user?.role,
         avatarUrl,
         phone,
         fullName,
@@ -197,9 +198,16 @@ export default function ProfilPage() {
         achievements,
         portfolioImage1,
         portfolioImage2,
+        companyName: user?.recruiterProfile?.companyName,
+        sector: user?.recruiterProfile?.sector,
+        companyDescription: user?.recruiterProfile?.description,
         quotaExhausted,
       }),
     [
+      user?.role,
+      user?.recruiterProfile?.companyName,
+      user?.recruiterProfile?.sector,
+      user?.recruiterProfile?.description,
       avatarUrl,
       phone,
       fullName,

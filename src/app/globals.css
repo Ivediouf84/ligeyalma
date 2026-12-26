@@ -253,10 +253,19 @@ body {
   animation: gradientShift 4.8s ease infinite;
 }
 
-/* Round ~2cm Wuutal ligeykat button with married green/white/black/gray border */
+/* Round ~2.2cm (+2mm) Wuutal ligeykat wheel button with married green/white/black/gray border */
+@keyframes wheelSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .btn-circle-wuutal {
-  width: 78px;
-  height: 78px;
+  width: 88px;
+  height: 88px;
   border-radius: 9999px;
   border: 3.5px solid transparent;
   background:
@@ -275,6 +284,9 @@ body {
 }
 .btn-circle-wuutal:active:not(:disabled) {
   transform: scale(0.95);
+}
+.btn-circle-wuutal.is-spinning {
+  animation: wheelSpin 0.65s linear infinite;
 }
 
 /* Ocean Blue Action Button */

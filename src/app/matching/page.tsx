@@ -51,6 +51,7 @@ export default function MatchingPage() {
   const [radiusKm, setRadiusKm] = useState(700);
   const [matches, setMatches] = useState<MatchResult[]>([]);
   const [loading, setLoading] = useState(true);
+  const [wheelSpinning, setWheelSpinning] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -75,8 +76,12 @@ export default function MatchingPage() {
   }, [user?.lat, user?.lng]);
 
   const runMatching = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, spinTriggered = false) => {
+      const spinStart = Date.now();
       setLoading(true);
+      if (spinTriggered) {
+        setWheelSpinning(true);
+      }
       try {
         let lat = gpsCoords?.lat ?? user?.lat ?? SENEGAL_LOCATIONS[0].lat;
         let lng = gpsCoords?.lng ?? user?.lng ?? SENEGAL_LOCATIONS[0].lng;
@@ -105,6 +110,15 @@ export default function MatchingPage() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          if (spinTriggered) {
+            const elapsed = Date.now() - spinStart;
+            const remainingSpin = Math.max(0, 650 - elapsed);
+            if (remainingSpin > 0) {
+              window.setTimeout(() => setWheelSpinning(false), remainingSpin);
+            } else {
+              setWheelSpinning(false);
+            }
+          }
         }
       }
     },
@@ -150,7 +164,7 @@ export default function MatchingPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          runMatching();
+          void runMatching(undefined, true);
         }}
         className="rounded-3xl bg-white p-4 sm:p-6 border border-emerald-900/10 shadow-card space-y-4"
       >
@@ -204,20 +218,27 @@ export default function MatchingPage() {
           </div>
         </div>
 
-        {/* Round ~2cm Wuutal ligeykat CTA button centered below Position GPS and Rayon */}
-        <div className="flex flex-col items-center justify-center pt-2">
+        {/* Round ~2.2cm Wuutal ligeykat spinning wheel CTA button */}
+        <div className="flex flex-col items-center justify-center pt-2 gap-1.5">
           <button
             type="submit"
             aria-label="Wuutal ligeykat"
-            className="btn-circle-wuutal flex flex-col items-center justify-center gap-0.5 text-center px-1.5 select-none"
+            className={`btn-circle-wuutal flex flex-col items-center justify-center gap-0.5 text-center px-1.5 select-none ${
+              wheelSpinning ? "is-spinning" : ""
+            }`}
           >
-            <Sparkles className="h-4 w-4 text-emerald-300 shrink-0" />
-            <span className="text-[10px] font-black leading-[1.1] tracking-tight text-white">
+            <Sparkles className="h-4.5 w-4.5 text-emerald-300 shrink-0" />
+            <span className="text-[11px] font-black leading-[1.1] tracking-tight text-white">
               Wuutal
               <br />
               ligeykat
             </span>
           </button>
+          {wheelSpinning && (
+            <span className="text-[11px] font-bold text-brand-700 animate-pulse">
+              Recherche des meilleurs talents...
+            </span>
+          )}
         </div>
       </form>
 
