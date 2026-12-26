@@ -28,7 +28,7 @@ import { JOB_CATEGORIES, SENEGAL_LOCATIONS, formatFCFA } from "@/lib/senegal";
 import { AvailabilityToggle } from "@/components/AvailabilityToggle";
 import { CredibilityBar } from "@/components/CredibilityBar";
 import { compressImageToDataUrl } from "@/lib/image-compress";
-import { computeProfileCredibility } from "@/lib/credibility";
+import { computeProfileCredibility, isFreeQuotaExhausted } from "@/lib/credibility";
 
 interface ProfileRequestItem {
   id: string;
@@ -59,7 +59,7 @@ interface ProfileProposalItem {
 }
 
 export default function ProfilPage() {
-  const { user, isAuthenticated, loading: authLoading, refreshUser } = useAuth();
+  const { user, isAuthenticated, loading: authLoading, quota, refreshUser } = useAuth();
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const photo1InputRef = useRef<HTMLInputElement | null>(null);
   const photo2InputRef = useRef<HTMLInputElement | null>(null);
@@ -181,7 +181,9 @@ export default function ProfilPage() {
     }
   }, [user]);
 
-  // Live Profile Credibility Progress Bar (0% -> 100%)
+  const quotaExhausted = useMemo(() => isFreeQuotaExhausted(quota), [quota]);
+
+  // Live Profile Credibility Progress Bar (0% -> 100%, capped at 90% if free quota exhausted)
   const credibility = useMemo(
     () =>
       computeProfileCredibility({
@@ -195,6 +197,7 @@ export default function ProfilPage() {
         achievements,
         portfolioImage1,
         portfolioImage2,
+        quotaExhausted,
       }),
     [
       avatarUrl,
@@ -207,6 +210,7 @@ export default function ProfilPage() {
       achievements,
       portfolioImage1,
       portfolioImage2,
+      quotaExhausted,
     ]
   );
 
@@ -561,7 +565,11 @@ export default function ProfilPage() {
                   </span>
                 ) : (
                   <span className="rounded-full bg-slate-100 text-slate-700 px-2.5 py-0.5 text-[11px] font-bold">
-                    {user.plan === "FREE" ? "Plan Gratuit" : user.plan}
+                    {user.plan === "FREE"
+                      ? "Plan Gratuit"
+                      : user.plan === "PASS_2000_5M"
+                      ? "Pass 5 mois (2 000 F)"
+                      : user.plan}
                   </span>
                 )}
               </div>
@@ -599,6 +607,18 @@ export default function ProfilPage() {
 
       {/* 3. Barre de progression + petit bouton "Effectivité du compte" */}
       <CredibilityBar credibility={credibility} />
+
+      {credibility.score < 100 && !credibility.requiresSubscription && (
+        <div className="flex justify-end">
+          <a
+            href="#profil-edit-form"
+            className="btn-modern btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
+          >
+            <UserCircle className="h-4 w-4" />
+            <span>Compléter mon profil ({credibility.score}% → 100%)</span>
+          </a>
+        </div>
+      )}
 
       {/* 4. Photos des réalisations ou logo — JUSTE APRÈS la barre (2 colonnes propres même sur mobile) */}
       {isTalentCapable && (
@@ -882,7 +902,7 @@ export default function ProfilPage() {
       </div>
 
       {/* Edit Form */}
-      <form onSubmit={handleSave} className="space-y-5">
+      <form id="profil-edit-form" onSubmit={handleSave} className="space-y-5">
         <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-card space-y-4">
           <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
             <MapPin className="h-4.5 w-4.5 text-brand-600" />

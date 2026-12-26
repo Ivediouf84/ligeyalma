@@ -14,7 +14,7 @@ import {
 } from "@/lib/security";
 
 const paymentSchema = z.object({
-  planCode: z.enum(["TALENT_1000", "PARTICULIER_1000", "ENTREPRISE_5000"]),
+  planCode: z.enum(["TALENT_1000", "PARTICULIER_1000", "PASS_2000_5M", "ENTREPRISE_5000"]),
   provider: z.enum(["SASPAY", "WAVE", "ORANGE_MONEY", "YAS_FREE", "PAYTECH_FREE_API"]),
   phone: z.string().trim().min(8, "Numéro de téléphone Sénégal requis (ex: 77 123 45 67)").max(30),
 });
@@ -89,6 +89,8 @@ export async function POST(req: Request) {
         ? settings.priceTalentFcfa
         : plan.code === "PARTICULIER_1000"
         ? settings.priceParticulierFcfa
+        : plan.code === "PASS_2000_5M"
+        ? plan.priceFcfa
         : settings.priceEntrepriseFcfa;
 
     const refSuffix = crypto.randomBytes(4).toString("hex").toUpperCase();

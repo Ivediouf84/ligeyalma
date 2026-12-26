@@ -47,6 +47,7 @@ interface ProfileData {
   isConnected?: boolean;
   isVerified: boolean;
   plan: string;
+  quotaExhausted?: boolean;
   talentProfile?: {
     title: string;
     category: string;
@@ -191,6 +192,7 @@ export default function UserProfileDetailPage() {
     achievements: tp?.achievements,
     portfolioImage1: tp?.portfolioImage1,
     portfolioImage2: tp?.portfolioImage2,
+    quotaExhausted: Boolean(profile.quotaExhausted),
   });
 
   return (

@@ -40,7 +40,7 @@ export function isPaidPlan(plan: string | null | undefined): boolean {
 }
 
 export function is1000Plan(plan: string | null | undefined): boolean {
-  return plan === "TALENT_1000" || plan === "PARTICULIER_1000";
+  return plan === "TALENT_1000" || plan === "PARTICULIER_1000" || plan === "PASS_2000_5M";
 }
 
 export function getStartOfCurrentMonth(): Date {

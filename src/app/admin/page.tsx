@@ -930,6 +930,7 @@ export default function AdminPage() {
                         <option value="FREE">Gratuit</option>
                         <option value="TALENT_1000">Travailleur 1 000 F</option>
                         <option value="PARTICULIER_1000">Particulier 1 000 F</option>
+                        <option value="PASS_2000_5M">Pass 5 mois 2 000 F</option>
                         <option value="ENTREPRISE_5000">Entreprise 5 000 F</option>
                       </select>
                     </td>

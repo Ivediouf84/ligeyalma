@@ -40,18 +40,16 @@ const PROVIDERS = [
 
 type PaymentProviderId = (typeof PROVIDERS)[number]["id"];
 
+type PlanCodeType = "TALENT_1000" | "PARTICULIER_1000" | "PASS_2000_5M" | "ENTREPRISE_5000";
+
 function PaiementContent() {
   const searchParams = useSearchParams();
-  const initialCode = searchParams.get("plan") as
-    | "TALENT_1000"
-    | "PARTICULIER_1000"
-    | "ENTREPRISE_5000"
-    | null;
+  const initialCode = searchParams.get("plan") as PlanCodeType | null;
   const returnStatus = searchParams.get("status");
   const returnRef = searchParams.get("ref");
 
   const { user, refreshUser } = useAuth();
-  const [planCode, setPlanCode] = useState<"TALENT_1000" | "PARTICULIER_1000" | "ENTREPRISE_5000">(
+  const [planCode, setPlanCode] = useState<PlanCodeType>(
     initialCode && LIGEYALMA_PLANS.some((p) => p.code === initialCode)
       ? initialCode
       : "TALENT_1000"
@@ -289,23 +287,45 @@ function PaiementContent() {
               </div>
             )}
 
-            {/* Plan Switcher */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+            {/* Plan Switcher — quick 1 000 F / mois & 2 000 F / 5 mois selection */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-700">
                 Forfait sélectionné
               </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPlanCode("TALENT_1000")}
+                  className={`rounded-xl p-2.5 text-left border transition ${
+                    planCode === "TALENT_1000" || planCode === "PARTICULIER_1000"
+                      ? "bg-emerald-50 border-brand-600 ring-1 ring-brand-500/30"
+                      : "bg-slate-50 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <p className="text-xs font-black text-slate-900">1 000 FCFA / mois</p>
+                  <p className="text-[10px] text-slate-500">Abonnement mensuel</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlanCode("PASS_2000_5M")}
+                  className={`rounded-xl p-2.5 text-left border transition ${
+                    planCode === "PASS_2000_5M"
+                      ? "bg-emerald-50 border-brand-600 ring-1 ring-brand-500/30"
+                      : "bg-slate-50 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <p className="text-xs font-black text-brand-700">2 000 FCFA / 5 mois</p>
+                  <p className="text-[10px] text-slate-500">Offre longue durée</p>
+                </button>
+              </div>
               <select
                 value={planCode}
-                onChange={(e) =>
-                  setPlanCode(
-                    e.target.value as "TALENT_1000" | "PARTICULIER_1000" | "ENTREPRISE_5000"
-                  )
-                }
+                onChange={(e) => setPlanCode(e.target.value as PlanCodeType)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none"
               >
                 {LIGEYALMA_PLANS.map((p) => (
                   <option key={p.code} value={p.code}>
-                    {p.name} — {p.badge}
+                    {p.name} — {p.badge} {p.periodLabel}
                   </option>
                 ))}
               </select>

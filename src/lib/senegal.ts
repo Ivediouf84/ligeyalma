@@ -56,11 +56,12 @@ export const ALL_SKILLS = [
 ];
 
 export interface PricingPlan {
-  code: "TALENT_1000" | "PARTICULIER_1000" | "ENTREPRISE_5000";
+  code: "TALENT_1000" | "PARTICULIER_1000" | "PASS_2000_5M" | "ENTREPRISE_5000";
   name: string;
   audience: string;
   priceFcfa: number;
   badge: string;
+  periodLabel: string;
   popular?: boolean;
   description: string;
   features: string[];
@@ -73,16 +74,36 @@ export const LIGEYALMA_PLANS: PricingPlan[] = [
     audience: "Travailleurs, artisans, freelances & chercheurs d'emploi",
     priceFcfa: 1000,
     badge: "1 000 FCFA",
+    periodLabel: "/ mois",
     popular: true,
     description:
       "Soyez visible sur la carte géolocalisée dans tout le Sénégal et répondez sans limite aux besoins près de chez vous.",
     features: [
       "10 publications (offres & besoins) par mois",
+      "Profil maintenu à 100 % sur la plateforme",
       "Visibilité prioritaire sur la Carte des Talents (14 régions)",
       "Badge « Travailleur Vérifié Ligéyalma »",
-      "Envoi illimité de devis et candidatures",
-      "Contact direct messagerie + téléphone & WhatsApp",
-      "Accès au Matching IA géolocalisé",
+      "Envoi illimité de devis et messages directs",
+      "Accès au matching géolocalisé Wuutal ligeykat",
+    ],
+  },
+  {
+    code: "PASS_2000_5M",
+    name: "Pass 5 Mois (2 000 F / 5 mois)",
+    audience: "Offre avantageuse — Travailleurs & Particuliers",
+    priceFcfa: 2000,
+    badge: "2 000 FCFA",
+    periodLabel: "/ 5 mois",
+    popular: true,
+    description:
+      "Payez 2 000 FCFA une seule fois et restez abonné pendant 5 mois complets avec votre profil à 100 % visible partout.",
+    features: [
+      "Valable 5 mois complets (400 FCFA / mois seulement)",
+      "10 publications (offres & besoins) par mois pendant 5 mois",
+      "Profil maintenu à 100 % et visible en priorité",
+      "Messagerie directe, devis & favoris illimités",
+      "Badge « Membre Vérifié Ligéyalma »",
+      "Accès complet à Wuutal ligeykat & Wonel sa ligey",
     ],
   },
   {
@@ -91,14 +112,16 @@ export const LIGEYALMA_PLANS: PricingPlan[] = [
     audience: "Particuliers qui cherchent un travailleur ou un service",
     priceFcfa: 1000,
     badge: "1 000 FCFA",
+    periodLabel: "/ mois",
     description:
       "Trouvez rapidement un plombier, électricien, ménage, mécanicien, prof ou tout autre métier dans votre rayon.",
     features: [
       "10 publications (offres & besoins) par mois",
+      "Profil maintenu à 100 % sur la plateforme",
       "Accès direct aux numéros & messagerie de tous les métiers",
-      "Filtres précis : Région, Arrondissement, Commune, Quartier & Rayon km",
+      "Filtres précis : Région, Commune, Quartier & Rayon km",
       "Comparaison illimitée de devis en FCFA",
-      "Matching IA instantané autour de votre position GPS",
+      "Matching instantané Wuutal ligeykat autour de votre GPS",
     ],
   },
   {
@@ -107,13 +130,14 @@ export const LIGEYALMA_PLANS: PricingPlan[] = [
     audience: "PME, Grandes Entreprises, Cabinets & Agences RH",
     priceFcfa: 5000,
     badge: "5 000 FCFA",
+    periodLabel: "/ illimité",
     description:
       "Recrutez efficacement dans toutes les 14 régions du Sénégal et apparaissez sur la Carte des Recruteurs vérifiés.",
     features: [
       "Badge « Entreprise Vérifiée » sur la Carte des Recruteurs",
       "Offres d'emploi & missions illimitées multi-domaines",
-      "Recherche avancée sur les 180+ métiers et 14 régions",
-      "Accès illimité au Matching IA multi-postes",
+      "Recherche avancée sur tous les métiers et 14 régions",
+      "Accès illimité à Wuutal ligeykat multi-postes",
       "Suivi des candidatures, favoris et messagerie directe",
     ],
   },

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Award, CheckCircle2, Circle, ChevronDown, ChevronUp } from "lucide-react";
+import Link from "next/link";
+import { Award, CheckCircle2, Circle, ChevronDown, ChevronUp, Crown, ArrowRight } from "lucide-react";
 import type { CredibilityResult } from "@/lib/credibility";
 
 export function CredibilityBar({ credibility }: { credibility: CredibilityResult }) {
@@ -108,6 +109,25 @@ export function CredibilityBar({ credibility }: { credibility: CredibilityResult
               <span className="text-[10px] font-bold shrink-0">+{item.points}%</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {credibility.requiresSubscription && (
+        <div className="rounded-xl bg-slate-950 text-white p-3 border border-emerald-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-start gap-2 text-xs">
+            <Crown className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+            <p className="leading-snug">
+              Quota gratuit épuisé : profil redescendu à <strong>90 %</strong>. Abonnez-vous pour
+              retrouver <strong>100 %</strong> et rester visible.
+            </p>
+          </div>
+          <Link
+            href="/abonnement?reason=quota"
+            className="btn-modern btn-primary inline-flex items-center justify-center gap-1 rounded-xl px-3.5 py-2 text-[11px] font-extrabold whitespace-nowrap shrink-0"
+          >
+            <span>Compléter mon profil (100 %)</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       )}
     </div>

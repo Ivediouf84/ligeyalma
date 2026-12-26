@@ -98,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ? pendingProposals + unreadLikes + unreadDomainListings
           : undefined,
     },
-    { href: "/matching", label: "Matching IA", icon: Sparkles },
+    { href: "/matching", label: "Wuutal ligeykat", icon: Sparkles },
     {
       href: "/messages",
       label: "Messages",
@@ -242,6 +242,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       ? "Administrateur"
                       : user.plan === "ENTREPRISE_5000"
                       ? "Entreprise 5 000 F"
+                      : user.plan === "PASS_2000_5M"
+                      ? "Pass 5 mois 2 000 F"
                       : user.plan === "TALENT_1000"
                       ? "Travailleur 1 000 F"
                       : user.plan === "PARTICULIER_1000"

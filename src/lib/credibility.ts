@@ -10,6 +10,28 @@ export interface CredibilityCheckInput {
   achievements?: string | null;
   portfolioImage1?: string | null;
   portfolioImage2?: string | null;
+  quotaExhausted?: boolean;
+}
+
+export interface QuotaCheckInput {
+  isPaid: boolean;
+  remaining?: {
+    messages: number | null;
+    publications: number | null;
+    proposals: number | null;
+    favorites: number | null;
+  } | null;
+}
+
+export function isFreeQuotaExhausted(quota?: QuotaCheckInput | null): boolean {
+  if (!quota || quota.isPaid || !quota.remaining) return false;
+  const remainingValues = [
+    quota.remaining.messages,
+    quota.remaining.publications,
+    quota.remaining.proposals,
+    quota.remaining.favorites,
+  ];
+  return remainingValues.some((v) => typeof v === "number" && v <= 0);
 }
 
 export interface CredibilityItem {
@@ -21,6 +43,8 @@ export interface CredibilityItem {
 
 export interface CredibilityResult {
   score: number;
+  rawScore: number;
+  requiresSubscription: boolean;
   isCertifiedCredible: boolean;
   levelLabel: string;
   items: CredibilityItem[];
@@ -91,19 +115,24 @@ export function computeProfileCredibility(
     },
   ];
 
-  const score = items.reduce((sum, item) => sum + (item.done ? item.points : 0), 0);
-  const isCertifiedCredible = score >= 85;
-  const levelLabel =
-    score >= 85
-      ? "Certifié Crédible"
-      : score >= 60
-      ? "Profil Avancé (presque certifié)"
-      : score >= 35
-      ? "Profil Intermédiaire"
-      : "Profil Débutant — À compléter";
+  const rawScore = items.reduce((sum, item) => sum + (item.done ? item.points : 0), 0);
+  const requiresSubscription = Boolean(input.quotaExhausted);
+  const score = requiresSubscription ? Math.min(rawScore, 90) : rawScore;
+  const isCertifiedCredible = !requiresSubscription && score >= 85;
+  const levelLabel = requiresSubscription
+    ? "Quota gratuit épuisé — Abonnez-vous (plafonné à 90 %)"
+    : score >= 85
+    ? "Certifié Crédible"
+    : score >= 60
+    ? "Profil Avancé (presque certifié)"
+    : score >= 35
+    ? "Profil Intermédiaire"
+    : "Profil Débutant — À compléter";
 
   return {
     score,
+    rawScore,
+    requiresSubscription,
     isCertifiedCredible,
     levelLabel,
     items,

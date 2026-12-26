@@ -38,7 +38,7 @@ const adminPatchSchema = z.discriminatedUnion("type", [
       isVerified: z.boolean().optional(),
       isOnline: z.boolean().optional(),
       isSuspended: z.boolean().optional(),
-      plan: z.enum(["FREE", "TALENT_1000", "PARTICULIER_1000", "ENTREPRISE_5000"]).optional(),
+      plan: z.enum(["FREE", "TALENT_1000", "PARTICULIER_1000", "PASS_2000_5M", "ENTREPRISE_5000"]).optional(),
       role: z.enum(["TALENT", "RECRUITER", "BOTH"]).optional(),
     }),
   }),

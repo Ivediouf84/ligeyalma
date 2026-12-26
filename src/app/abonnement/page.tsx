@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ArrowRight } from "lucide-react";
+import { CheckCircle2, ArrowRight, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { LIGEYALMA_PLANS } from "@/lib/senegal";
 
@@ -23,6 +23,14 @@ const FREE_PLAN = {
 
 export default function AbonnementPage() {
   const { user } = useAuth();
+  const [quotaReason, setQuotaReason] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      setQuotaReason(params.get("reason") === "quota");
+    }
+  }, []);
 
   if (user?.isAdmin) {
     return (
@@ -50,11 +58,30 @@ export default function AbonnementPage() {
           Forfaits &amp; Abonnements Ligéyalma Sénégal
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-emerald-50/90 max-w-2xl">
-          Démarrez gratuitement avec 3 publications/mois, puis passez à 1 000 FCFA ou 5 000 FCFA
-          via Wave, Orange Money ou Yas pour débloquer plus de publications et la messagerie illimitée.
+          Démarrez gratuitement avec 3 publications/mois, puis passez à{" "}
+          <strong>1 000 FCFA / mois</strong>, <strong>2 000 FCFA / 5 mois</strong> ou{" "}
+          <strong>5 000 FCFA</strong> via Wave ou Orange Money pour débloquer votre profil à 100 %
+          en illimité.
         </p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+
+      {quotaReason && (
+        <div className="rounded-2xl bg-slate-950 text-white p-4 border border-emerald-500/45 flex items-start gap-3 shadow-card">
+          <AlertTriangle className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm space-y-0.5">
+            <p className="font-black">
+              Quota gratuit épuisé — Votre profil est redescendu à 90 %
+            </p>
+            <p className="text-slate-300">
+              Choisissez un abonnement ci-dessous (<strong>1 000 FCFA / mois</strong> ou{" "}
+              <strong>2 000 FCFA pour 5 mois</strong>) pour repasser à <strong>100 %</strong> et
+              rester visible sur la plateforme.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 items-stretch">
         {/* 1. Plan Gratuit */}
         <div className="rounded-2xl bg-white p-5 border border-slate-200/90 shadow-card flex flex-col justify-between">
           <div>
@@ -113,9 +140,11 @@ export default function AbonnementPage() {
                 <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">{plan.description}</p>
 
                 <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-3xl font-extrabold text-slate-950">{plan.badge}</span>
+                  <span className="text-2xl sm:text-3xl font-extrabold text-slate-950">
+                    {plan.badge}
+                  </span>
                   <span className="text-xs font-semibold text-slate-500">
-                    {plan.code === "ENTREPRISE_5000" ? "/ illimité" : "/ mois"}
+                    {plan.periodLabel}
                   </span>
                 </div>
 

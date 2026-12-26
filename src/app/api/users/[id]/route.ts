@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { checkMaintenanceBlock, checkRateLimit, getClientIp } from "@/lib/security";
 import { isUserConnected } from "@/lib/presence";
+import { getUserQuotaStatus } from "@/lib/quotas";
+import { isFreeQuotaExhausted } from "@/lib/credibility";
 
 export async function GET(
   _req: Request,
@@ -77,6 +79,7 @@ export async function GET(
       isFavorite = Boolean(fav);
     }
 
+    const targetQuota = await getUserQuotaStatus(user.id, user.plan, false);
     const hasPhone = Boolean(user.phone && user.phone.trim().length >= 8);
     const { lastSeenAt, ...restUser } = user;
     const safeUser = {
@@ -84,6 +87,7 @@ export async function GET(
       isConnected: isUserConnected(lastSeenAt),
       phone: currentUser ? user.phone : null,
       hasPhone,
+      quotaExhausted: isFreeQuotaExhausted(targetQuota),
     };
 
     return NextResponse.json({ user: safeUser, isFavorite });
