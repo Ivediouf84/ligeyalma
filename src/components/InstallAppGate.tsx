@@ -12,6 +12,7 @@ import {
   Loader2,
   BellRing,
   Sparkles,
+  ExternalLink,
 } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -37,6 +38,7 @@ export function InstallAppGate() {
   const [installing, setInstalling] = useState(false);
   const [showManualSteps, setShowManualSteps] = useState(false);
   const [isIos, setIsIos] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
   const [isInAppBrowser, setIsInAppBrowser] = useState(false);
 
   const promptRef = useRef<BeforeInstallPromptEvent | null>(null);
@@ -69,6 +71,7 @@ export function InstallAppGate() {
     const iosDevice =
       /iphone|ipad|ipod/.test(ua) && !(window as unknown as { MSStream?: unknown }).MSStream;
     setIsIos(iosDevice);
+    setIsAndroid(/android/.test(ua));
     setIsInAppBrowser(/fban|fbav|instagram|whatsapp|tiktok|snapchat|line\/|wv\)/.test(ua));
 
     // Pick up early beforeinstallprompt captured before React hydration
@@ -238,7 +241,10 @@ export function InstallAppGate() {
     setReminderSnoozed(true);
   };
 
-  if (stage === "none") return null;
+  if (stage === "none" || pathname === "/installer") return null;
+
+  const chromeIntentHref =
+    "intent://ligeyalma.netlify.app/?install=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fligeyalma.netlify.app%2Fdownload%2Fligeyalma.apk;end";
 
   // Full-screen install prompt (initial gate BEFORE web app, or when user taps "Installer" on reminder for manual guide)
   if (stage === "gate" || showManualSteps) {
@@ -311,25 +317,59 @@ export function InstallAppGate() {
                 </div>
 
                 <div className="space-y-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleInstall}
-                    disabled={installing}
-                    className="btn-modern btn-primary btn-sheen w-full inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold text-sm py-3.5 px-5 disabled:opacity-75"
-                  >
-                    {installing ? (
-                      <Loader2 className="h-4.5 w-4.5 animate-spin" />
-                    ) : (
-                      <Download className="h-4.5 w-4.5" />
-                    )}
-                    <span>
-                      {installing
-                        ? "Installation en cours..."
-                        : deferredPrompt
-                        ? "Installer maintenant"
-                        : "Installer l'application"}
-                    </span>
-                  </button>
+                  {isAndroid && isInAppBrowser ? (
+                    <>
+                      <a
+                        href="/download/ligeyalma.apk"
+                        download="Ligeyalma.apk"
+                        className="btn-modern btn-primary btn-sheen w-full inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold text-sm py-3.5 px-5"
+                      >
+                        <Download className="h-4.5 w-4.5" />
+                        <span>Installer l&apos;APK Android (4,5 Mo)</span>
+                      </a>
+
+                      <a
+                        href={chromeIntentHref}
+                        className="btn-modern w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-brand-700 font-extrabold text-xs py-3 px-4"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        <span>Ouvrir dans Chrome (installation 1 clic)</span>
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleInstall}
+                        disabled={installing}
+                        className="btn-modern btn-primary btn-sheen w-full inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold text-sm py-3.5 px-5 disabled:opacity-75"
+                      >
+                        {installing ? (
+                          <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                        ) : (
+                          <Download className="h-4.5 w-4.5" />
+                        )}
+                        <span>
+                          {installing
+                            ? "Installation en cours..."
+                            : deferredPrompt
+                            ? "Installer maintenant"
+                            : "Installer l'application"}
+                        </span>
+                      </button>
+
+                      {isAndroid && (
+                        <a
+                          href="/download/ligeyalma.apk"
+                          download="Ligeyalma.apk"
+                          className="btn-modern w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-brand-700 font-bold text-xs py-2.5 px-4"
+                        >
+                          <Smartphone className="h-4 w-4" />
+                          <span>Télécharger le fichier APK Android (4,5 Mo)</span>
+                        </a>
+                      )}
+                    </>
+                  )}
 
                   <button
                     type="button"
@@ -372,22 +412,43 @@ export function InstallAppGate() {
                     </li>
                   </ol>
                 ) : isInAppBrowser ? (
-                  <ol className="space-y-2.5 text-xs text-slate-700 bg-slate-50 rounded-2xl p-4 border border-slate-200">
-                    <li className="flex items-start gap-2">
-                      <span className="font-extrabold text-brand-700">1.</span>
-                      <span>
-                        Appuyez sur les 3 points{" "}
-                        <MoreVertical className="inline h-3.5 w-3.5 text-slate-700 -mt-0.5" /> en
-                        haut à droite → <strong>« Ouvrir dans Chrome / le navigateur »</strong>.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="font-extrabold text-brand-700">2.</span>
-                      <span>
-                        Puis appuyez sur <strong>« Installer l&apos;application »</strong> !
-                      </span>
-                    </li>
-                  </ol>
+                  <div className="space-y-3">
+                    {isAndroid && (
+                      <div className="space-y-2">
+                        <a
+                          href="/download/ligeyalma.apk"
+                          download="Ligeyalma.apk"
+                          className="btn-modern btn-primary w-full inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold text-sm py-3 px-4"
+                        >
+                          <Download className="h-4 w-4" />
+                          <span>Télécharger l&apos;APK directement (4,5 Mo)</span>
+                        </a>
+                        <a
+                          href={chromeIntentHref}
+                          className="btn-modern w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 text-brand-700 font-bold text-xs py-2.5 px-4"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                          <span>Ouvrir dans Google Chrome</span>
+                        </a>
+                      </div>
+                    )}
+                    <ol className="space-y-2.5 text-xs text-slate-700 bg-slate-50 rounded-2xl p-4 border border-slate-200">
+                      <li className="flex items-start gap-2">
+                        <span className="font-extrabold text-brand-700">1.</span>
+                        <span>
+                          Appuyez sur les 3 points{" "}
+                          <MoreVertical className="inline h-3.5 w-3.5 text-slate-700 -mt-0.5" /> en
+                          haut à droite → <strong>« Ouvrir dans Chrome / le navigateur »</strong>.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-extrabold text-brand-700">2.</span>
+                        <span>
+                          Puis appuyez sur <strong>« Installer l&apos;application »</strong> !
+                        </span>
+                      </li>
+                    </ol>
+                  </div>
                 ) : (
                   <ol className="space-y-2.5 text-xs text-slate-700 bg-slate-50 rounded-2xl p-4 border border-slate-200">
                     <li className="flex items-start gap-2">

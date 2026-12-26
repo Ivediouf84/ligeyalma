@@ -15,7 +15,7 @@ import {
 
 const paymentSchema = z.object({
   planCode: z.enum(["TALENT_1000", "PARTICULIER_1000", "ENTREPRISE_5000"]),
-  provider: z.enum(["WAVE", "ORANGE_MONEY", "YAS_FREE", "PAYTECH_FREE_API"]),
+  provider: z.enum(["SASPAY", "WAVE", "ORANGE_MONEY", "YAS_FREE", "PAYTECH_FREE_API"]),
   phone: z.string().trim().min(8, "Numéro de téléphone Sénégal requis (ex: 77 123 45 67)").max(30),
 });
 
@@ -94,18 +94,100 @@ export async function POST(req: Request) {
     const refSuffix = crypto.randomBytes(4).toString("hex").toUpperCase();
     const reference = `LIG-SN-${Date.now().toString().slice(-6)}-${refSuffix}`;
 
+    const saspayApiKey = process.env.SASPAY_API_KEY;
+    const saspayBaseUrl = (process.env.SASPAY_BASE_URL || "https://api.saspay.me/api/v1").replace(
+      /\/$/,
+      ""
+    );
     const paytechApiKey = process.env.PAYTECH_API_KEY;
     const paytechApiSecret = process.env.PAYTECH_API_SECRET;
     let checkoutUrl: string | null = null;
+    let gatewayMode: "saspay_live" | "paytech_live" | "manual_verification_pending" =
+      "manual_verification_pending";
 
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://ligeyalma-5z4y.vercel.app").replace(/\/$/, "");
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://ligeyalma.netlify.app").replace(
+      /\/$/,
+      ""
+    );
+    const canonicalPhone = formatCanonicalPhone(parsed.data.phone);
+
+    if (parsed.data.provider === "SASPAY") {
+      if (!saspayApiKey) {
+        return NextResponse.json(
+          {
+            error:
+              "La passerelle SasPay n'est pas encore activée (SASPAY_API_KEY manquante). Choisissez Wave ou Orange Money ci-dessous.",
+          },
+          { status: 503 }
+        );
+      }
+
+      const customerEmail =
+        user.email && user.email.includes("@") ? user.email : `client-${user.id}@ligeyalma.sn`;
+
+      try {
+        const spRes = await fetch(`${saspayBaseUrl}/checkout-sessions/`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${saspayApiKey}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": reference,
+          },
+          body: JSON.stringify({
+            amount: livePriceFcfa.toFixed(2),
+            currency: "XOF",
+            description: `Ligéyalma — ${plan.name}`,
+            customer_email: customerEmail,
+            customer_name: user.fullName || "Client Ligéyalma",
+            return_url: `${appUrl}/paiement?plan=${plan.code}&status=success&ref=${encodeURIComponent(reference)}&gateway=saspay`,
+            cancel_url: `${appUrl}/paiement?plan=${plan.code}&status=cancel&ref=${encodeURIComponent(reference)}&gateway=saspay`,
+            metadata: {
+              ligeyalma_reference: reference,
+              user_id: user.id,
+              plan_code: plan.code,
+              phone: canonicalPhone,
+            },
+          }),
+          signal: AbortSignal.timeout(12_000),
+        });
+
+        const spData = (await spRes.json().catch(() => null)) as {
+          checkout_url?: string;
+          message?: string;
+          error?: { message?: string };
+          data?: { checkout_url?: string };
+        } | null;
+
+        if (!spRes.ok) {
+          const detail =
+            spData?.error?.message ||
+            spData?.message ||
+            "La passerelle SasPay est momentanément indisponible. Réessayez plus tard.";
+          return NextResponse.json({ error: detail }, { status: 502 });
+        }
+
+        checkoutUrl = spData?.data?.checkout_url || spData?.checkout_url || null;
+        if (!checkoutUrl) {
+          return NextResponse.json(
+            { error: "Impossible d'initialiser la session de paiement SasPay." },
+            { status: 502 }
+          );
+        }
+        gatewayMode = "saspay_live";
+      } catch {
+        return NextResponse.json(
+          { error: "Erreur de connexion à la passerelle SasPay. Aucun montant débité." },
+          { status: 502 }
+        );
+      }
+    }
 
     if (parsed.data.provider === "PAYTECH_FREE_API") {
       if (!paytechApiKey || !paytechApiSecret) {
         return NextResponse.json(
           {
             error:
-              "La passerelle PayTech n'est pas encore activée. Choisissez Wave, Orange Money ou Yas / Free Money pour une validation manuelle.",
+              "La passerelle PayTech n'est pas encore activée. Choisissez SasPay, Wave ou Orange Money.",
           },
           { status: 503 }
         );
@@ -127,8 +209,8 @@ export async function POST(req: Request) {
             command_name: `Ligéyalma — ${plan.name}`,
             env: process.env.PAYTECH_ENV || "prod",
             ipn_url: `${appUrl}/api/payments/webhook`,
-            success_url: `${appUrl}/paiement?plan=${plan.code}&status=success`,
-            cancel_url: `${appUrl}/paiement?plan=${plan.code}&status=cancel`,
+            success_url: `${appUrl}/paiement?plan=${plan.code}&status=success&ref=${encodeURIComponent(reference)}`,
+            cancel_url: `${appUrl}/paiement?plan=${plan.code}&status=cancel&ref=${encodeURIComponent(reference)}`,
           }),
           signal: AbortSignal.timeout(10_000),
         });
@@ -146,6 +228,7 @@ export async function POST(req: Request) {
             { status: 502 }
           );
         }
+        gatewayMode = "paytech_live";
       } catch {
         return NextResponse.json(
           { error: "Erreur de connexion à la passerelle PayTech. Aucun montant débité." },
@@ -154,7 +237,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // Security Fix C-02: NEVER auto-complete payments without verified IPN webhook or Admin approval!
+    // Security Fix C-02: NEVER auto-complete payments without verified webhook or Admin approval!
     const payment = await prisma.payment.create({
       data: {
         userId: user.id,
@@ -163,7 +246,7 @@ export async function POST(req: Request) {
         planLabel: plan.name,
         amountFcfa: livePriceFcfa,
         provider: parsed.data.provider,
-        phone: formatCanonicalPhone(parsed.data.phone),
+        phone: canonicalPhone,
         status: "PENDING",
       },
     });
@@ -172,7 +255,7 @@ export async function POST(req: Request) {
       {
         payment,
         checkoutUrl,
-        mode: checkoutUrl ? "paytech_live" : "manual_verification_pending",
+        mode: gatewayMode,
       },
       { status: 201 }
     );

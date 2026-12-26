@@ -27,11 +27,18 @@ interface PaymentRecord {
 }
 
 const PROVIDERS = [
-  { id: "WAVE" as const, label: "Wave Sénégal", desc: "Paiement mobile instantané" },
-  { id: "ORANGE_MONEY" as const, label: "Orange Money", desc: "Code #144# / Mobile Money" },
+  {
+    id: "SASPAY" as const,
+    label: "SasPay (Wave & Orange Money Auto)",
+    desc: "Activation automatique instantanée du Pass",
+  },
+  { id: "WAVE" as const, label: "Wave Sénégal (Direct)", desc: "Transfert avec validation manuelle" },
+  { id: "ORANGE_MONEY" as const, label: "Orange Money (Direct)", desc: "Code #144# / validation manuelle" },
   { id: "YAS_FREE" as const, label: "Yas / Free Money", desc: "Paiement mobile Sénégal" },
-  { id: "PAYTECH_FREE_API" as const, label: "PayTech (API gratuite)", desc: "Passerelle Sénégal 0 frais fixes" },
+  { id: "PAYTECH_FREE_API" as const, label: "PayTech (API)", desc: "Passerelle Sénégal alternative" },
 ];
+
+type PaymentProviderId = (typeof PROVIDERS)[number]["id"];
 
 function PaiementContent() {
   const searchParams = useSearchParams();
@@ -40,6 +47,8 @@ function PaiementContent() {
     | "PARTICULIER_1000"
     | "ENTREPRISE_5000"
     | null;
+  const returnStatus = searchParams.get("status");
+  const returnRef = searchParams.get("ref");
 
   const { user, refreshUser } = useAuth();
   const [planCode, setPlanCode] = useState<"TALENT_1000" | "PARTICULIER_1000" | "ENTREPRISE_5000">(
@@ -47,7 +56,7 @@ function PaiementContent() {
       ? initialCode
       : "TALENT_1000"
   );
-  const [provider, setProvider] = useState<"WAVE" | "ORANGE_MONEY" | "YAS_FREE" | "PAYTECH_FREE_API">("WAVE");
+  const [provider, setProvider] = useState<PaymentProviderId>("SASPAY");
   const [phone, setPhone] = useState("+221 77 ");
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,12 +68,15 @@ function PaiementContent() {
   const userPhone = user?.phone ?? null;
 
   const loadHistory = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) return [];
     const res = await fetch("/api/payments", { cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
-      setHistory(data.payments || []);
+      const list = (data.payments || []) as PaymentRecord[];
+      setHistory(list);
+      return list;
     }
+    return [] as PaymentRecord[];
   }, [userId]);
 
   useEffect(() => {
@@ -74,6 +86,42 @@ function PaiementContent() {
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
+
+  useEffect(() => {
+    if (!userId || returnStatus !== "success") return;
+
+    let cancelled = false;
+    let attempts = 0;
+
+    const checkConfirmation = async () => {
+      const list = await loadHistory();
+      if (cancelled) return;
+
+      const matched = returnRef
+        ? list.find((item) => item.reference === returnRef)
+        : list[0];
+
+      if (matched) {
+        setReceipt(matched);
+        if (matched.status === "COMPLETED") {
+          await refreshUser();
+          return;
+        }
+      }
+
+      attempts += 1;
+      if (attempts < 4 && !cancelled) {
+        setTimeout(() => {
+          void checkConfirmation();
+        }, 2500);
+      }
+    };
+
+    void checkConfirmation();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, returnStatus, returnRef, loadHistory, refreshUser]);
 
   if (user?.isAdmin) {
     return (
@@ -121,7 +169,8 @@ function PaiementContent() {
     }
 
     if (data.checkoutUrl) {
-      window.open(data.checkoutUrl, "_blank");
+      window.location.assign(data.checkoutUrl);
+      return;
     }
 
     setReceipt(data.payment);
@@ -223,9 +272,16 @@ function PaiementContent() {
             <div>
               <h1 className="text-xl font-extrabold text-slate-900">Finaliser votre paiement</h1>
               <p className="text-xs text-slate-500 mt-1">
-                Paiement mobile sécurisé via API gratuite au Sénégal (0 frais fixes)
+                Paiement sécurisé Wave &amp; Orange Money via SasPay avec activation automatique
               </p>
             </div>
+
+            {returnStatus === "cancel" && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-bold text-amber-800">
+                Paiement annulé. Aucun montant n&apos;a été débité — vous pouvez réessayer à tout
+                moment.
+              </div>
+            )}
 
             {error && (
               <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700">
