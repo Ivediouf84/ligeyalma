@@ -59,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } | null>(null);
 
   React.useEffect(() => {
+    if (pathname === "/installer") return;
     const CACHE_KEY = "ligeyalma_settings_cache_v1";
     try {
       const raw = sessionStorage.getItem(CACHE_KEY);
@@ -136,6 +137,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setDemoLoading(false);
     router.refresh();
   };
+
+  if (pathname === "/installer") {
+    return (
+      <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#042412] via-[#0a4c25] to-[#16a34a] px-4 py-6">
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#dcf5e5] via-[#e8f9ee] to-[#d4f2df] overflow-x-hidden">
